@@ -2,3 +2,4 @@
 *.translation
 export/
 *.tmp
+__pycache__/
