@@ -64,7 +64,11 @@ var audio: GameAudio
 var hud: Hud
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.load_all()
 	_setup_input()
+	Input.joy_connection_changed.connect(_on_joy)
+	using_pad = not Input.get_connected_joypads().is_empty()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	audio = GameAudio.new()
 	add_child(audio)
@@ -97,34 +101,71 @@ func _ready() -> void:
 	audio.play_music("musica_fase")
 	_update_camera(1.0)
 
-## Teclas e botões definidos aqui, para ficarem num lugar só.
+const KEYS := {
+	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+	"attack": [KEY_J, KEY_Z], "strong": [KEY_K, KEY_X], "jump": [KEY_SPACE], "toy": [KEY_I, KEY_V], "special": [KEY_L, KEY_C],
+	"run": [KEY_SHIFT], "pause": [KEY_ENTER, KEY_ESCAPE, KEY_P]}
+const PAD_MOVES := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN}
+const STICKS := {"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0], "move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0]}
+## Botões padrão do controle; o jogador pode trocar na pausa (ver Settings.pad).
+const PAD_DEFAULT := {"attack": JOY_BUTTON_X, "strong": JOY_BUTTON_Y, "jump": JOY_BUTTON_A, "toy": JOY_BUTTON_RIGHT_SHOULDER, "special": JOY_BUTTON_B,
+	"run": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START}
+const KEY_NAMES := {"attack": "J", "strong": "K", "jump": "ESPAÇO", "toy": "I", "special": "L", "run": "SHIFT", "pause": "ENTER"}
+const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "BACK", 6: "START", 7: "L3", 8: "R3", 9: "LB", 10: "RB"}
+
+## O último aparelho usado decide quais dicas de botão aparecem na tela.
+var using_pad: bool = false
+
+## Teclas e botões definidos aqui, para ficarem num lugar só. Vale para qualquer controle ligado,
+## antes ou depois de o jogo abrir.
 func _setup_input() -> void:
-	var keys := {
-		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-		"attack": [KEY_J, KEY_Z], "strong": [KEY_K, KEY_X], "jump": [KEY_SPACE], "toy": [KEY_I, KEY_V], "special": [KEY_L, KEY_C],
-		"run": [KEY_SHIFT], "pause": [KEY_ENTER, KEY_ESCAPE, KEY_P]}
-	var pads := {
-		"move_left": [JOY_BUTTON_DPAD_LEFT], "move_right": [JOY_BUTTON_DPAD_RIGHT], "move_up": [JOY_BUTTON_DPAD_UP], "move_down": [JOY_BUTTON_DPAD_DOWN],
-		"attack": [JOY_BUTTON_X], "strong": [JOY_BUTTON_Y], "jump": [JOY_BUTTON_A], "toy": [JOY_BUTTON_RIGHT_SHOULDER], "special": [JOY_BUTTON_B],
-		"run": [JOY_BUTTON_LEFT_SHOULDER], "pause": [JOY_BUTTON_START]}
-	var sticks := {"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0], "move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0]}
-	for action in keys:
+	for action in KEYS:
 		if InputMap.has_action(action):
 			InputMap.erase_action(action)
-		InputMap.add_action(action, 0.3)
-		for k in keys[action]:
+		InputMap.add_action(action, 0.35)
+		for k in KEYS[action]:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
-		for b in pads[action]:
+		var button: int = PAD_MOVES.get(action, int(Settings.pad.get(action, PAD_DEFAULT.get(action, -1))))
+		if button >= 0:
 			var ev := InputEventJoypadButton.new()
-			ev.button_index = b
+			ev.device = -1
+			ev.button_index = button
 			InputMap.action_add_event(action, ev)
-		if sticks.has(action):
+		if STICKS.has(action):
 			var ev := InputEventJoypadMotion.new()
-			ev.axis = sticks[action][0]
-			ev.axis_value = sticks[action][1]
+			ev.device = -1
+			ev.axis = STICKS[action][0]
+			ev.axis_value = STICKS[action][1]
 			InputMap.action_add_event(action, ev)
+
+## Nome do botão de uma ação no aparelho em uso, para as dicas da tela.
+func label(action: String) -> String:
+	if not using_pad:
+		return KEY_NAMES[action]
+	var b := int(Settings.pad.get(action, PAD_DEFAULT[action]))
+	return PAD_NAMES.get(b, "BOTÃO %d" % b)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		using_pad = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.6:
+		using_pad = true
+	elif event is InputEventKey and event.pressed:
+		using_pad = false
+
+func _on_joy(device: int, connected: bool) -> void:
+	if connected:
+		using_pad = true
+		audio.sfx("pega", 0.0)
+		_show_banner("CONTROLE CONECTADO" if Input.is_joy_known(device) else "CONTROLE NOVO: CONFIGURE OS BOTÕES NA PAUSA")
+	elif Input.get_connected_joypads().is_empty():
+		_show_banner("CONTROLE DESCONECTADO")
+		if using_pad and mode == Mode.PLAY:
+			# Sem controle no meio da luta: o jogo espera.
+			get_tree().paused = true
+		using_pad = false
 
 # --- cenário -----------------------------------------------------------
 
@@ -215,6 +256,10 @@ func _input_state() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
+	banner_t = maxf(banner_t - delta, 0.0)
+	if get_tree().paused:
+		hud.queue_redraw()
+		return
 	mode_t += delta
 	var pad := _input_state()
 	var confirm: bool = pad.get("attack", false) or pad.get("jump", false)
@@ -242,9 +287,10 @@ func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and mode == Mode.PLAY:
+	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused:
 		get_tree().paused = true
-		hud.queue_redraw()
+		hud.open_menu()
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -336,7 +382,6 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		hits = 0
 	last_enemy_t = maxf(last_enemy_t - delta, 0.0)
 	go_timer = maxf(go_timer - delta, 0.0)
-	banner_t = maxf(banner_t - delta, 0.0)
 
 func _tick_respawn(delta: float) -> void:
 	player.visible = false

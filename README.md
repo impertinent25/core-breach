@@ -17,7 +17,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 | Golpe forte | K ou X | Y |
 | Usar o brinquedo | I ou V | RB |
 | Especial, com dez frutas | L ou C | B |
-| Pausa | Enter, Esc ou P | Start |
+| Pausa, volume e botões do controle | Enter, Esc ou P | Start |
 | Tela cheia | F11 | |
 
 - Combos: J J J J; J e depois K joga o zumbi para o alto; K K K termina num giro. Dá para emendar médio em forte no meio do combo e pular atrás de quem subiu.
@@ -25,6 +25,33 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 - Zumbi derrotado solta frutas. Dez frutas enchem a energia e liberam o especial.
 - Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
 - Quem perde as três vidas continua do mesmo ponto, com metade dos pontos.
+
+## Controle
+
+Qualquer controle que o Windows reconheça funciona, ligado antes ou depois de abrir o jogo. Um aviso aparece quando ele conecta, as dicas de botão da tela mudam sozinhas entre teclado e controle, e o jogo pausa se o controle cair no meio da luta. Se os botões vierem trocados, a pausa tem "Configurar controle", que pede um botão para cada ação e guarda a escolha.
+
+## Volume e sons
+
+A pausa tem volumes separados de música e efeitos, salvos entre as partidas. Um limitador no canal final segura os picos.
+
+Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Os que não tiverem arquivo continuam com o som original.
+
+| Nome | Quando toca |
+|---|---|
+| `soco`, `chute`, `marreta` | golpe leve, chute e golpe forte acertando |
+| `vento`, `vento_forte` | golpe saindo, antes de acertar |
+| `pulo`, `pouso` | pulo e queda no chão ou na parede |
+| `dor` | a Isis leva um golpe |
+| `mordida`, `latido`, `uivo` | zumbi mordendo, Maria Flor mordendo e uivando no especial |
+| `fruta`, `energia` | pega uma fruta; energia cheia e começo do especial |
+| `explosao` | fim do especial, mergulho e patinho caindo |
+| `cura` | zumbi volta ao normal |
+| `quebra`, `pega` | caixa quebrando; pega maçã ou brinquedo |
+| `bolha`, `estouro` | bolha saindo e estourando |
+| `quack`, `ioio`, `giz`, `vacina` | patinho, ioiô, bicho de giz e Vacina Maluca |
+| `fala`, `vai` | letras das falas; seta de seguir em frente |
+| `vitoria`, `derrota` | fim da fase; fim das vidas |
+| `musica_fase` | música da fase, em laço |
 
 ## Organização
 
@@ -39,6 +66,7 @@ A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pi
 ```
 godot --headless --import
 godot --headless -s tests/test_combat.gd
+godot --headless -s tests/test_controle.gd
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --lento
 ```
