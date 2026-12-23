@@ -1,8 +1,8 @@
 # Isis e Maria Flor contra os zumbis fofinhos
 
-Beat 'em up original em Godot 4.8. A máquina de sorvete do Parque Lua Doce enlouqueceu e quem provou virou zumbi. A Isis ganhou uma marreta no jogo de força, a loba de pelúcia Maria Flor nunca sai do lado dela, e uma marretada bem dada faz os visitantes voltarem ao normal.
+Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque enlouqueceu e quem provou virou zumbi fofinho. A Isis e a loba de pelúcia Maria Flor, que nunca sai do lado dela, entram nos bastidores do carrossel para curar todo mundo.
 
-A fase 1 tem sete ondas e o minichefe Sorvetão, e dura uns 5 minutos.
+Esta versão tem a primeira área da fase 1: oito ondas, uns 5 minutos de jogo.
 
 ## Como jogar
 
@@ -10,16 +10,20 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 
 | Ação | Teclado | Controle |
 |---|---|---|
-| Andar | WASD ou setas | direcional ou analógico |
-| Bater (soco, chute, marretada) | J ou Z | X |
-| Pular (bata no ar para dar a voadora) | K ou Espaço | A |
-| Uivo da Maria Flor, com a barra amarela cheia | L ou X | Y |
-| Pausa | Esc ou P | Start |
+| Andar em todas as direções | WASD ou setas | direcional ou analógico |
+| Correr | dois toques para o lado, ou Shift | LB |
+| Pular (segure para ir mais alto) | Espaço | A |
+| Golpe médio | J ou Z | X |
+| Golpe forte | K ou X | Y |
+| Usar o brinquedo | I ou V | RB |
+| Especial, com dez frutas | L ou C | B |
+| Pausa | Enter, Esc ou P | Start |
 | Tela cheia | F11 | |
 
-- Caixas de brindes guardam maçã do amor, que cura, e osso, que enche a barra.
-- O Sorvetão mostra no chão a faixa do jato antes de cuspir. Saia da faixa ou pule.
-- Depois de três ataques o cérebro dele congela, e o dano dobra.
+- Combos: J J J J; J e depois K joga o zumbi para o alto; K K K termina num giro. Dá para emendar médio em forte no meio do combo e pular atrás de quem subiu.
+- No ar, J dá um chute e K mergulha no chão. Correndo, J vira carrinho.
+- Zumbi derrotado solta frutas. Dez frutas enchem a energia e liberam o especial.
+- Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
 - Quem perde as três vidas continua do mesmo ponto, com metade dos pontos.
 
 ## Organização
@@ -28,7 +32,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 - `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
 - `tests/`: `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
 
-A lógica usa 320×180 unidades e a tela tem 640×360 pixels, com escala inteira.
+A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
 
 ## Testes
 
@@ -39,16 +43,24 @@ godot --headless --fixed-fps 60 -s tests/test_playthrough.gd
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --lento
 ```
 
+Para gravar quadros do jogo (precisa de tela, por exemplo com `xvfb-run`):
+
+```
+godot --fixed-fps 60 -s tests/test_playthrough.gd -- --demo --shots=pasta --cada=2 --ate=60
+```
+
 ## Refazer a arte e o som
 
-A arte é modelada em 3D por código e renderizada no Blender como sprite. Precisa de Python 3.13, `bpy`, `numpy`, `pillow` e, para a música, `ffmpeg`. Rode de dentro de `tools/`, nesta ordem:
+Os personagens são bonecos 3D feitos por código, renderizados no Blender e convertidos em pixel art com poucas cores por material. Precisa de Python 3.13, `bpy`, `numpy`, `pillow` e, para a música, `ffmpeg`. Rode de dentro de `tools/`:
 
 ```
-python3 gen_dolls.py     # personagens (demora; --rapido para rascunho)
-python3 gen_park.py      # cenário
-python3 gen_ui.py        # efeitos, retratos e fonte
+python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
+python3 stage32.py       # cenário
+python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # sons e música
 ```
+
+Os outros arquivos de `tools/` são a base que esses usam e os estudos de estilo anteriores.
 
 ## Versão para Windows
 

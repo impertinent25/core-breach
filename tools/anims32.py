@@ -1,0 +1,308 @@
+"""Animações da versão 32 bits. Cada golpe tem preparo, impacto, sobra e volta; os quadros do meio
+saem da mistura entre poses-chave, com aceleração e freada."""
+from math import sin, cos, pi
+
+ISIS = dict(hip=(0, 0), lean=0, head=0, la=(35, 100), ra=(-6, 92), ll=(8, 2), rl=(-8, -12), arm=1.0, face="on", tool="back", tool_ang=0, reach=20, rot=0,
+            off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False, sq=0.0, item="", legk=1.0)
+ZUMBI = dict(hip=(0, 0), lean=6, head=0, la=(70, 84), ra=(60, 78), ll=(8, 2), rl=(-8, -12), face="sleepy", rot=0, off=(0, 0), mouth=.4, br=0.0, turn=0.0, swing=0.0, prop=170.0,
+             sq=0.0, cured=False)
+FLOR = dict(z=0.0, fl=0, bl=0, tail=30, head=0, face="on", rot=0, off=(0, 0), ears=0, sit=0, sq=0.0)
+BOLA = dict(sq=0.0, z=0.0, leg=0, face="on", rot=0, off=(0, 0), mouth=.5, lean=0)
+
+EASE = {
+    "lin": lambda t: t,
+    "in": lambda t: t * t,                                  # sai devagar: preparo
+    "out": lambda t: 1 - (1 - t) ** 2,                      # chega devagar: assentar
+    "io": lambda t: t * t * (3 - 2 * t),
+    "snap": lambda t: 1 - (1 - t) ** 4,                     # quase tudo no primeiro quadro: golpe
+    "over": lambda t: 1 + 1.9 * (t - 1) ** 3 + .9 * (t - 1) ** 2,   # passa do ponto e volta
+}
+
+
+def J(*parts, **more):
+    """Junta poses; a da direita vence."""
+    out = {}
+    for p in parts:
+        out.update(p)
+    out.update(more)
+    return out
+
+
+def mix(a, b, t):
+    if isinstance(a, (tuple, list)):
+        return tuple(mix(x, y, t) for x, y in zip(a, b))
+    if isinstance(a, bool) or isinstance(a, str):
+        return a if t < .5 else b
+    return a + (b - a) * t
+
+
+def tw(base, keys):
+    """keys: [(pose, quadros até a próxima, ease)]. A última pose entra uma vez."""
+    full = [dict(base, **k[0]) for k in keys]
+    out = []
+    for i, k in enumerate(keys[:-1]):
+        n, e = k[1], EASE[k[2] if len(k) > 2 else "io"]
+        for j in range(n):
+            t = e(j / n)
+            out.append({q: mix(full[i][q], full[i + 1][q], t) for q in full[i]})
+    out.append(full[-1])
+    return out
+
+
+def legs(t, amp, lift):
+    def leg(s, k): return (amp * s, amp * s - max(0, k) * lift)
+    return leg(sin(t), cos(t)), leg(-sin(t), -cos(t))
+
+
+# ------------------------------------------------------------------ ISIS
+GUARD = dict(la=(35, 100), ra=(-6, 92))
+
+
+def isis():
+    A = {}
+    f = []
+    for i in range(16):
+        t = i / 16 * 2 * pi
+        f.append(dict(ISIS, br=.7 + .7 * sin(t), hip=(0, -.5 * sin(t)), la=(35 + 3 * sin(t), 100 - 4 * sin(t)), ra=(-6 - 2 * sin(t), 92 + 3 * sin(t)), head=1.5 * sin(t - .8),
+                      hair=.06 + .05 * sin(t - 1.2), phase=.4 * sin(t), sway=.6 * sin(t - .5), face="blink" if i == 13 else "on"))
+    A["idle"] = (9, True, f)
+    f = []
+    for i in range(12):
+        t = i / 12 * 2 * pi
+        r, l = legs(t, 44, 56)
+        f.append(dict(ISIS, lean=9, hip=(0, 1.4 - 3.6 * sin(t) ** 2), rl=r, ll=l, ra=(-44 * sin(t), -44 * sin(t) + 58), la=(44 * sin(t), 44 * sin(t) + 58), turn=6 * sin(t),
+                      head=-2 * cos(2 * t), hair=.5 + .2 * cos(2 * t - .9), sway=-3 + 1.5 * sin(2 * t), phase=t))
+    A["walk"] = (26, True, f)
+    f = []
+    for i in range(8):
+        t = i / 8 * 2 * pi
+        r, l = legs(t, 54, 84)
+        f.append(dict(ISIS, lean=23, hip=(2, -1 + 3.4 * abs(sin(t))), rl=r, ll=l, ra=(-62 * sin(t) + 10, -62 * sin(t) + 105), la=(62 * sin(t) + 10, 62 * sin(t) + 105), turn=10 * sin(t),
+                      head=-6, hair=1.0 + .15 * cos(2 * t - .9), sway=-6 + 1.5 * sin(2 * t), phase=t * 1.5))
+    A["run"] = (21, True, f)
+    A["stop"] = (20, False, tw(ISIS, [
+        (dict(lean=-16, hip=(-4, -3), ll=(46, 12), rl=(18, -30), la=(60, 80), ra=(44, 70), hair=1.2, sway=5), 2, "out"),
+        (dict(lean=-8, hip=(-2, -2), ll=(30, 6), rl=(4, -20), la=(50, 90), ra=(24, 84), hair=.5, sway=2), 2, "out"),
+        (dict(GUARD, hair=-.1), 1)]))
+    A["turn"] = (22, False, [dict(ISIS, turn=52, lean=-4, hip=(-1, -1), la=(20, 60), ra=(10, 50), hair=.5, sway=4, ll=(10, 0), rl=(-6, -14)),
+                             dict(ISIS, turn=92, hip=(0, -1.5), la=(24, 50), ra=(14, 40), hair=.2, ll=(6, 0), rl=(-2, -8)),
+                             dict(ISIS, turn=48, lean=4, hip=(1, -1), la=(30, 80), ra=(0, 70), hair=-.4, sway=-4)])
+    A["squat"] = (30, False, [dict(ISIS, sq=.07, hip=(0, -3), ll=(34, -30), rl=(14, -44), la=(-20, 20), ra=(-40, 0), lean=12),
+                              dict(ISIS, sq=.14, hip=(0, -6), ll=(46, -44), rl=(22, -60), la=(-40, 0), ra=(-60, -20), lean=16)])
+    A["jump"] = (10, False, [
+        dict(ISIS, sq=-.1, lean=4, la=(150, 172), ra=(130, 165), ll=(6, -8), rl=(-18, -34), hair=-.5, sway=-3, face="yell"),
+        dict(ISIS, sq=-.05, lean=6, la=(132, 160), ra=(100, 140), ll=(26, -22), rl=(-10, -40), hair=-.2, sway=-2, face="yell"),
+        dict(ISIS, lean=6, la=(110, 140), ra=(-50, -10), ll=(56, -44), rl=(6, -48), hair=.3, sway=1),
+        dict(ISIS, lean=2, la=(120, 150), ra=(-80, -40), ll=(36, -26), rl=(-8, -40), hair=.9, sway=4, phase=1),
+        dict(ISIS, sq=-.06, lean=-2, la=(140, 165), ra=(-100, -70), ll=(20, -8), rl=(-12, -26), hair=1.3, sway=6, phase=2)])
+    A["land"] = (22, False, tw(ISIS, [
+        (dict(sq=.17, hip=(0, -7), lean=18, ll=(50, -46), rl=(24, -62), la=(60, 30), ra=(30, 10), hair=.9, sway=5), 1, "out"),
+        (dict(sq=.08, hip=(0, -3), lean=10, ll=(30, -24), rl=(8, -34), la=(46, 70), ra=(10, 50), hair=.2), 2, "out"),
+        (dict(GUARD), 1)]))
+    # --- golpes médios: soco, chute, giro e tacada ---------------------
+    A["m1"] = (24, False, tw(ISIS, [
+        (dict(lean=-3, la=(40, 110), ra=(-62, 70), hip=(-2, 0), face="mad", turn=-8), 1, "snap"),
+        (dict(lean=19, hip=(7, -1), la=(-30, 60), ra=(86, 90), arm=1.5, ll=(30, 6), rl=(-28, -38), face="mad", hair=.7, turn=18, sway=-3), 1, "lin"),
+        (dict(lean=16, hip=(6, -1), la=(-30, 60), ra=(84, 92), arm=1.36, ll=(30, 6), rl=(-28, -38), face="mad", hair=.3, turn=13, sway=-1), 1, "lin"),
+        (dict(lean=9, hip=(3, 0), la=(10, 80), ra=(40, 110), ll=(15, 0), rl=(-12, -16), face="mad", hair=.1), 2, "out"),
+        (dict(GUARD), 1)]))
+    A["m2"] = (24, False, tw(ISIS, [
+        (dict(lean=-5, hip=(1, 1), la=(-30, 40), ra=(50, 110), ll=(-4, -8), rl=(58, -34), face="mad"), 1, "snap"),
+        (dict(lean=-21, hip=(9, 2), la=(-60, -20), ra=(30, 100), ll=(-14, -12), rl=(98, 95), legk=1.55, face="mad", hair=.6, sway=5, turn=11), 1, "lin"),
+        (dict(lean=-18, hip=(8, 2), la=(-60, -20), ra=(30, 100), ll=(-14, -12), rl=(94, 90), legk=1.55, face="mad", hair=.3, sway=2, turn=8), 1, "lin"),
+        (dict(lean=-6, hip=(3, 0), la=(-20, 40), ra=(20, 90), ll=(-4, -8), rl=(50, 0), face="mad"), 2, "out"),
+        (dict(GUARD), 1)]))
+    A["m3"] = (24, False, tw(ISIS, [
+        (dict(lean=4, hip=(0, -2), turn=-40, la=(60, 60), ra=(-40, 30), ll=(20, -20), rl=(-10, -30), face="mad", hair=-.3), 1, "in"),
+        (dict(lean=-6, hip=(2, 1), turn=70, la=(80, 40), ra=(-70, -10), ll=(0, -4), rl=(60, 20), face="yell", hair=.8, sway=6), 1, "lin"),
+        (dict(lean=-16, hip=(6, 2), turn=200, la=(90, 60), ra=(-80, -30), ll=(-6, -8), rl=(100, 98), legk=1.55, face="yell", hair=1.2, sway=8), 1, "lin"),
+        (dict(lean=-16, hip=(7, 2), turn=345, la=(70, 60), ra=(-60, -20), ll=(-8, -10), rl=(96, 92), legk=1.55, face="yell", hair=1.0, sway=6), 1, "lin"),
+        (dict(lean=-10, hip=(5, 1), turn=372, la=(30, 70), ra=(-20, 40), ll=(-6, -8), rl=(70, 30), face="mad", hair=.4, sway=2), 2, "out"),
+        (dict(GUARD, turn=360), 1)]))
+    two = dict(tool="two", face="mad")
+    A["m4"] = (24, False, tw(ISIS, [
+        (dict(two, tool_ang=282, reach=14, lean=-10, hip=(-5, -2), ll=(24, -12), rl=(-18, -30), turn=-24, hair=-.3), 2, "in"),
+        (dict(two, tool_ang=300, reach=16, lean=-14, hip=(-6, -3), ll=(26, -14), rl=(-20, -32), turn=-30, hair=-.4), 1, "snap"),
+        (dict(two, tool_ang=410, reach=24, lean=22, hip=(10, -3), ll=(44, 0), rl=(-38, -50), turn=22, hair=1.1, sway=-6, face="yell"), 1, "lin"),
+        (dict(two, tool_ang=475, reach=22, lean=14, hip=(9, -1), ll=(40, 0), rl=(-34, -44), turn=34, hair=.6, sway=3, face="yell"), 2, "out"),
+        (dict(two, tool_ang=500, reach=18, lean=6, hip=(5, 0), ll=(24, 0), rl=(-20, -24), turn=20, hair=.1), 2, "io"),
+        (dict(GUARD, tool_ang=500), 1)]))
+    # --- golpes fortes: marretada, sobe-marreta e pião ------------------
+    A["s1"] = (24, False, tw(ISIS, [
+        (dict(two, tool_ang=222, lean=-14, hip=(-4, -1), ll=(22, -10), rl=(-20, -34), reach=15, hair=-.1), 2, "out"),
+        (dict(two, tool_ang=190, lean=-12, hip=(0, 8), ll=(34, -26), rl=(-10, -56), reach=19, face="yell", hair=-.3, sway=-4, sq=-.06), 2, "in"),
+        (dict(two, tool_ang=80, lean=24, hip=(10, -2), ll=(42, 2), rl=(-36, -48), reach=22, face="yell", hair=1.2, sway=-6), 1, "lin"),
+        (dict(two, tool_ang=48, lean=31, hip=(12, -6), ll=(52, -4), rl=(-44, -58), reach=20, face="yell", hair=.6, sway=2, sq=.06), 2, "out"),
+        (dict(two, tool_ang=54, lean=25, hip=(10, -4), ll=(46, -2), rl=(-38, -50), reach=19, hair=.1), 2, "io"),
+        (dict(two, tool_ang=120, lean=6, hip=(3, 0), ll=(16, 0), rl=(-12, -14), reach=15), 1)]))
+    A["s2"] = (24, False, tw(ISIS, [
+        (dict(two, tool_ang=318, reach=16, lean=22, hip=(2, -7), ll=(48, -40), rl=(10, -56), hair=.2, sq=.1), 2, "in"),
+        (dict(two, tool_ang=400, reach=22, lean=10, hip=(6, -2), ll=(34, -10), rl=(-20, -40), hair=.9, face="yell"), 1, "lin"),
+        (dict(two, tool_ang=500, reach=23, lean=-8, hip=(7, 9), ll=(14, -6), rl=(-22, -40), hair=-.5, sway=-5, face="yell", sq=-.1), 1, "lin"),
+        (dict(two, tool_ang=545, reach=20, lean=-14, hip=(6, 11), ll=(24, -20), rl=(-10, -44), hair=-.2, face="yell", sq=-.05), 2, "out"),
+        (dict(two, tool_ang=560, reach=16, lean=-4, hip=(3, -3), ll=(30, -24), rl=(4, -34), hair=.8, sq=.08), 2, "io"),
+        (dict(GUARD, tool_ang=560), 1)]))
+    A["s3"] = (22, False, [dict(ISIS, tool="two", tool_ang=92, reach=21, lean=5, hip=(0, 2 + (i % 2)), ll=(28, -4), rl=(-28, -38), face="yell", turn=-30 + i * 60, hair=1.0, sway=6, phase=i) for i in range(7)]
+               + tw(ISIS, [(dict(two, tool_ang=100, reach=18, lean=4, turn=30, hair=.5), 2, "out"), (dict(GUARD), 1)])[1:])
+    A["dash"] = (20, False, tw(ISIS, [
+        (dict(lean=-30, hip=(2, -6), ll=(70, 40), rl=(60, -40), la=(-60, -30), ra=(-40, -10), face="mad", hair=1.0), 1, "snap"),
+        (dict(lean=-48, hip=(6, -12), rl=(88, 86), legk=1.5, ll=(70, -50), la=(-80, -50), ra=(-50, -20), face="yell", hair=1.3, sway=-4), 2, "lin"),
+        (dict(lean=-46, hip=(6, -12), rl=(86, 84), legk=1.5, ll=(66, -46), la=(-76, -46), ra=(-46, -16), face="yell", hair=1.0, sway=-2), 2, "lin"),
+        (dict(lean=-20, hip=(2, -8), ll=(70, 20), rl=(40, -60), la=(-20, 20), ra=(-10, 30), face="mad", hair=.3), 2, "out"),
+        (dict(GUARD), 1)]))
+    A["airkick"] = (20, False, tw(ISIS, [
+        (dict(lean=-8, la=(-40, 20), ra=(40, 110), ll=(64, -44), rl=(40, -40), face="mad", hair=.6), 1, "snap"),
+        (dict(lean=-25, la=(-70, -30), ra=(20, 100), ll=(44, -64), rl=(76, 74), legk=1.55, face="yell", hair=1.2, sway=-5, turn=11), 2, "lin"),
+        (dict(lean=-24, la=(-70, -30), ra=(20, 100), ll=(44, -64), rl=(72, 70), legk=1.55, face="yell", hair=1.0, sway=-4, turn=10), 1)]))
+    A["pound"] = (18, False, tw(ISIS, [
+        (dict(two, tool_ang=186, reach=20, lean=-10, ll=(50, -50), rl=(20, -60), hair=-.4, face="yell", sq=-.05), 2, "in"),
+        (dict(two, tool_ang=24, reach=23, lean=10, ll=(-30, -70), rl=(-50, -90), hair=-1.0, sway=-6, face="yell", sq=-.1), 1, "lin"),
+        (dict(two, tool_ang=18, reach=24, lean=12, ll=(-34, -76), rl=(-54, -96), hair=-1.2, sway=-7, face="yell", sq=-.1), 1)]))
+    A["pound_land"] = (20, False, tw(ISIS, [
+        (dict(two, tool_ang=58, reach=20, lean=30, hip=(8, -8), ll=(56, -40), rl=(-30, -70), hair=1.2, face="yell", sq=.16), 2, "out"),
+        (dict(two, tool_ang=62, reach=19, lean=24, hip=(7, -5), ll=(46, -24), rl=(-30, -56), hair=.3, sq=.06), 2, "io"),
+        (dict(GUARD, tool_ang=110), 1)]))
+    # --- especial: junta a energia das frutas, gira e termina no alto ---
+    sp = tw(ISIS, [
+        (dict(two, tool_ang=120, reach=12, lean=14, hip=(0, -6), ll=(40, -36), rl=(16, -52), hair=.2, sq=.1), 3, "out"),
+        (dict(two, tool_ang=150, reach=10, lean=18, hip=(0, -8), ll=(46, -42), rl=(20, -58), hair=-.6, sway=-3, face="yell", sq=.14), 3, "io"),
+        (dict(two, tool_ang=140, reach=12, lean=10, hip=(0, -4), ll=(40, -34), rl=(14, -48), hair=-.9, face="yell", sq=.05), 1)])
+    sp += [dict(ISIS, tool="two", tool_ang=92, reach=22, lean=5, hip=(0, 2 + (i % 2)), ll=(28, -4), rl=(-28, -38), face="yell", turn=i * 45, hair=1.1, sway=6, phase=i) for i in range(16)]
+    sp += tw(ISIS, [
+        (dict(two, tool_ang=120, reach=20, lean=0, hip=(0, 0), face="yell", hair=.6), 2, "in"),
+        (dict(two, tool_ang=186, reach=22, lean=-8, hip=(0, 10), ll=(30, -30), rl=(-6, -50), face="happy", hair=-.5, sq=-.1), 3, "out"),
+        (dict(two, tool_ang=176, reach=20, lean=-4, hip=(0, 2), face="happy", hair=.4), 2, "io"),
+        (dict(GUARD), 1)])
+    A["special"] = (20, False, sp)
+    # --- brinquedos ----------------------------------------------------
+    A["toss"] = (22, False, tw(ISIS, [
+        (dict(lean=-12, hip=(-4, -1), turn=-18, ra=(-96, -40), la=(70, 90), ll=(18, -4), rl=(-16, -26), hair=-.2), 2, "in"),
+        (dict(lean=18, hip=(7, -1), turn=16, ra=(104, 98), arm=1.3, la=(-30, 30), ll=(34, 4), rl=(-30, -42), hair=.9, sway=-4, face="happy"), 1, "lin"),
+        (dict(lean=14, hip=(6, -1), turn=12, ra=(92, 96), arm=1.2, la=(-24, 36), ll=(30, 4), rl=(-26, -38), hair=.3, face="happy"), 3, "out"),
+        (dict(GUARD), 1)]))
+    A["raise"] = (16, False, tw(ISIS, [
+        (dict(hip=(0, -4), la=(40, 60), ra=(30, 50), ll=(30, -26), rl=(8, -40), sq=.08), 1, "in"),
+        (dict(hip=(0, 7), la=(150, 172), ra=(140, 170), ll=(24, -24), rl=(-8, -44), face="happy", hair=-.4, sq=-.08, tool="none"), 2, "out"),
+        (dict(hip=(0, 2), la=(146, 168), ra=(136, 166), face="happy", hair=.5, tool="none"), 3, "io"),
+        (dict(GUARD), 1)]))
+    sy = dict(tool="two", item="seringa", tool_ang=90)
+    A["inject"] = (22, False, tw(ISIS, [
+        (dict(sy, reach=4, lean=-14, hip=(-7, -2), ll=(26, -8), rl=(-22, -30), turn=-16, hair=-.3, face="mad"), 3, "in"),
+        (dict(sy, reach=27, lean=27, hip=(14, -4), ll=(54, -4), rl=(-46, -60), turn=10, hair=1.2, sway=-6, face="yell"), 1, "lin"),
+        (dict(sy, reach=24, lean=24, hip=(13, -3), ll=(50, -4), rl=(-42, -56), turn=8, hair=.4, face="happy"), 4, "io"),
+        (dict(sy, reach=14, lean=6, hip=(3, 0), ll=(18, 0), rl=(-14, -16), face="happy"), 2, "out"),
+        (dict(GUARD, tool_ang=90), 1)]))
+    # --- dor, queda e festa --------------------------------------------
+    A["hurt"] = (18, False, tw(ISIS, [
+        (dict(lean=-26, head=-12, la=(74, 30), ra=(44, 0), ll=(18, 0), rl=(-12, -22), face="ko", hip=(-6, 0), hair=-.6, sway=4), 2, "out"),
+        (dict(lean=-13, head=-4, la=(45, 45), ra=(15, 25), ll=(14, 0), rl=(-10, -16), face="ko", hip=(-3, 0), hair=-.1), 2, "io"),
+        (dict(GUARD), 1)]))
+    A["fly"] = (8, False, [
+        dict(ISIS, rot=-45, la=(110, 140), ra=(90, 70), ll=(44, 0), rl=(20, -34), face="ko", hair=-.3, off=(0, 8)),
+        dict(ISIS, rot=-72, la=(130, 150), ra=(110, 90), ll=(34, 10), rl=(10, -24), face="ko", hair=.3, off=(0, 2))])
+    A["down"] = (6, False, [dict(ISIS, rot=-86, off=(6, -4), la=(150, 160), ra=(60, 40), ll=(10, 4), rl=(34, -24), face="ko", hurt=True)])
+    A["wake"] = (14, False, tw(ISIS, [
+        (dict(hip=(0, -10), lean=38, ll=(86, -34), rl=(-10, -90), la=(30, 10), ra=(20, 10), face="blink", hurt=True), 2, "io"),
+        (dict(hip=(0, -4), lean=16, ll=(56, -20), rl=(-6, -56), la=(20, 30), ra=(10, 20), hurt=True), 2, "out"),
+        (dict(GUARD), 1)]))
+    A["win"] = (12, True, tw(ISIS, [
+        (dict(la=(20, 60), ra=(120, 168), face="happy", tool="none", hip=(0, -3), ll=(26, -22), rl=(6, -34), sq=.08), 2, "out"),
+        (dict(la=(30, 70), ra=(150, 176), face="happy", tool="none", hip=(0, 9), ll=(34, -34), rl=(-10, -56), hair=-.4, sq=-.08), 2, "out"),
+        (dict(la=(24, 64), ra=(140, 172), face="happy", tool="none", hip=(0, 6), ll=(24, -16), rl=(-10, -36), hair=.5), 2, "in"),
+        (dict(la=(20, 60), ra=(120, 168), face="happy", tool="none", hip=(0, -3), ll=(26, -22), rl=(6, -34), sq=.08), 1)])[:-1])
+    return A
+
+
+# ----------------------------------------------------------- MARIA FLOR
+def flor():
+    A = {}
+    A["idle"] = (8, True, [dict(FLOR, z=.3 + .3 * sin(i / 8 * 2 * pi), tail=40 + 22 * sin(i / 8 * 4 * pi), head=-2 + 2 * sin(i / 8 * 2 * pi - 1)) for i in range(8)])
+    A["walk"] = (20, True, [dict(FLOR, z=2.8 * abs(sin(i / 8 * 2 * pi)), fl=44 * sin(i / 8 * 2 * pi), bl=-44 * sin(i / 8 * 2 * pi + .5), tail=24 + 14 * sin(i / 8 * 4 * pi), head=-4 * cos(i / 8 * 2 * pi), ears=14,
+                                 sq=-.05 * abs(sin(i / 8 * 2 * pi))) for i in range(8)])
+    A["bite"] = (20, False, tw(FLOR, [
+        (dict(z=0, fl=-10, bl=20, sq=.12, ears=-10, tail=50), 1, "snap"),
+        (dict(rot=8, z=3, fl=60, bl=-50, face="bite", ears=20, off=(5, 6), sq=-.1), 1, "lin"),
+        (dict(rot=-6, z=5, fl=70, bl=-60, face="bite", ears=24, off=(9, 8), tail=10), 2, "out"),
+        (dict(z=1, fl=20, bl=-10, off=(4, 0), sq=.06), 2, "io"), (dict(), 1)]))
+    A["howl"] = (8, True, [dict(FLOR, sit=1, head=-34 - 6 * (i % 2), face="howl", tail=10 + 20 * (i % 2), z=.6 * (i % 2)) for i in range(4)])
+    A["happy"] = (12, True, tw(FLOR, [(dict(tail=20, head=-6, sq=.1), 1, "out"), (dict(z=7, tail=70, fl=30, bl=-30, head=-10, sq=-.08), 2, "out"), (dict(z=6, tail=50, fl=20, bl=-20, head=-8), 2, "in"),
+                                      (dict(tail=20, head=-6, sq=.1), 1)])[:-1])
+    return A
+
+
+# ---------------------------------------------------------------- ZUMBIS
+def zumbi(run=False, big=False):
+    Z = dict(ZUMBI)
+    if big:
+        Z.update(la=(14, 34), ra=(30, 100))
+    A = {}
+    A["idle"] = (7, True, [dict(Z, br=.7 + .7 * sin(t), head=2.5 + 2.5 * sin(t - .6), swing=3 + 3 * sin(t - 1), mouth=.5 + .3 * sin(t)) for t in [i / 8 * 2 * pi for i in range(8)]])
+    f = []
+    n = 8
+    for i in range(n):
+        t = i / n * 2 * pi
+        r, l = legs(t, 40 if run else 22, 50 if run else 26)
+        if big:
+            f.append(dict(Z, rl=r, ll=l, lean=5, hip=(0, .6 - 2 * sin(t) ** 2), swing=5 * sin(t), la=(20 * sin(t), 30 + 10 * sin(t)), ra=(30, 100), prop=170 + 6 * sin(t)))
+        else:
+            f.append(dict(Z, rl=r, ll=l, lean=16 if run else 8, hip=(0, .6 - 2 * sin(t) ** 2), swing=8 * sin(t), head=4 * sin(t), la=(74 + 8 * sin(t), 86), ra=(62 - 8 * sin(t), 80), mouth=.4 + .3 * abs(sin(t))))
+    A["walk"] = (16 if run else 9, True, f)
+    if big:
+        A["windup"] = (8, True, [dict(Z, lean=-14, la=(-30, 30), ra=(190, 200), prop=212 + k, face="mad", mouth=.8, hip=(-4, 0), ll=(18, 4), rl=(-14, -24), br=k * .2) for k in (0, 6)])
+        A["attack"] = (18, False, tw(Z, [
+            (dict(lean=-10, ra=(170, 180), la=(-26, 26), prop=190, face="mad", mouth=1, hip=(-2, 0), ll=(20, 4), rl=(-16, -26)), 1, "snap"),
+            (dict(lean=30, ra=(74, 66), la=(-40, 0), prop=56, face="mad", mouth=1, ll=(38, 2), rl=(-30, -46), hip=(9, -4)), 2, "lin"),
+            (dict(lean=28, ra=(72, 64), la=(-36, 0), prop=58, face="mad", mouth=.8, ll=(38, 2), rl=(-30, -46), hip=(9, -4)), 3, "io"),
+            (dict(lean=10, ra=(50, 90), la=(0, 20), prop=130, mouth=.4, hip=(3, 0)), 1)]))
+    else:
+        A["windup"] = (10, True, [dict(Z, lean=-16, la=(120 + k, 150), ra=(110 + k, 140), face="mad", mouth=1, hip=(-4, -1), ll=(20, 4), rl=(-14, -26)) for k in (0, 10)])
+        A["attack"] = (18, False, tw(Z, [
+            (dict(lean=4, la=(110, 120), ra=(100, 112), face="mad", mouth=1, hip=(2, 0), ll=(26, 4), rl=(-20, -32)), 1, "snap"),
+            (dict(lean=36, la=(78, 60), ra=(66, 50), face="mad", mouth=.2, hip=(12, -2), ll=(46, 0), rl=(-40, -54)), 2, "lin"),
+            (dict(lean=30, la=(74, 60), ra=(62, 50), mouth=.3, hip=(10, -2), ll=(40, 0), rl=(-34, -46)), 3, "io"),
+            (dict(lean=12, hip=(4, 0), mouth=.4), 1)]))
+    ko = dict(face="ko", mouth=1)
+    A["hurt"] = (16, False, tw(Z, [
+        (dict(ko, lean=-28, head=-14, la=(104, 134), ra=(94, 124), hip=(-5, 0), ll=(18, 2), rl=(-10, -22), swing=-22, prop=200), 2, "out"),
+        (dict(ko, lean=-12, la=(60, 90), ra=(50, 80), mouth=.7, swing=-10, prop=180), 1)]))
+    A["hurt2"] = (16, False, tw(Z, [
+        (dict(ko, lean=30, head=16, la=(20, 40), ra=(10, 30), hip=(-3, -3), ll=(30, -20), rl=(6, -34), swing=14, prop=150), 2, "out"),
+        (dict(ko, lean=16, head=8, la=(40, 60), ra=(30, 50), mouth=.7, hip=(-1, -1), prop=160), 1)]))
+    A["fly"] = (9, True, [J(Z, ko, rot=-50, la=(140, 160), ra=(120, 150), ll=(40, 10), rl=(10, -30), prop=230, off=(0, 6)), J(Z, ko, rot=-80, la=(150, 165), ra=(130, 155), ll=(20, 0), rl=(40, 0), prop=240, off=(0, 4))])
+    A["down"] = (4, False, [J(Z, ko, rot=-88, lean=0, off=(4, -6 if not big else -2), la=(150, 170), ra=(120, 150), mouth=.8, ll=(8, 0), rl=(24, -10), prop=260)])
+    A["wake"] = (10, False, tw(Z, [(dict(ko, hip=(0, -7), lean=30, ll=(64, -30), rl=(-10, -74), la=(30, 20), ra=(20, 20), mouth=.5, prop=150), 2, "io"), (dict(hip=(0, -2), lean=14, ll=(30, -12), rl=(-8, -30)), 1)]))
+    # --- jeitos de ser derrotado ---------------------------------------
+    A["melt"] = (9, False, [J(Z, ko, sq=s, la=(40 + s * 60, 60), ra=(30 + s * 60, 50), lean=6 - s * 6, mouth=1 - s * .5) for s in (.16, .36, .56, .74, .88)])
+    A["splat"] = (8, False, [J(Z, ko, turn=150, lean=0, la=(150, 150), ra=(-150, -150), ll=(40, 30), rl=(-40, -30), hip=(0, 4), sq=-.06),
+                             J(Z, ko, turn=150, lean=0, la=(120, 100), ra=(-120, -100), ll=(30, 10), rl=(-30, -10), hip=(0, 2))])
+    A["dance"] = (10, True, [dict(Z, face="happy", mouth=1, lean=0, hip=(3 * sin(t), 2 * abs(sin(t))), la=(150 + 30 * sin(t), 170), ra=(150 - 30 * sin(t), 170), swing=14 * sin(t), turn=16 * sin(t),
+                                  ll=(20 * max(sin(t), 0), -30 * max(sin(t), 0)), rl=(20 * max(-sin(t), 0) - 8, -30 * max(-sin(t), 0) - 12), prop=200) for t in [i / 8 * 2 * pi for i in range(8)]])
+    A["puff"] = (8, True, [J(Z, ko, mouth=.2, lean=-4, la=(100 + k, 110), ra=(90 - k, 100), ll=(30 + k, 20), rl=(-30 - k, -20), sq=-.04, br=3) for k in (0, 8)])
+    cu = dict(cured=True, face="happy", lean=0, mouth=1, prop=190)
+    A["cured"] = (12, True, tw(Z, [
+        (dict(cu, hip=(0, -2), la=(110, 150), ra=(120, 160), ll=(26, -22), rl=(8, -36), sq=.08), 2, "out"),
+        (dict(cu, hip=(0, 8), la=(150, 176), ra=(160, 178), ll=(30, -30), rl=(-10, -48), sq=-.08), 2, "out"),
+        (dict(cu, hip=(0, 5), la=(150, 176), ra=(150, 178), ll=(16, -8), rl=(-10, -26)), 2, "in"),
+        (dict(cu, hip=(0, -2), la=(110, 150), ra=(120, 160), ll=(26, -22), rl=(8, -36), sq=.08), 1)])[:-1])
+    f = []
+    for i in range(8):
+        t = i / 8 * 2 * pi
+        r, l = legs(t, 46, 70)
+        f.append(J(Z, cu, rl=r, ll=l, lean=18, hip=(0, 2.6 * abs(sin(t))), la=(150 + 16 * sin(t), 170), ra=(150 - 16 * sin(t), 170), swing=6 * sin(t)))
+    A["crun"] = (18, True, f)
+    return A
+
+
+def bolinha():
+    B = BOLA
+    W = [dict(B, leg=38 * sin(i / 8 * 2 * pi), z=3 * abs(sin(i / 8 * 2 * pi)), sq=.12 * cos(i / 8 * 4 * pi), lean=6) for i in range(8)]
+    return {"idle": (8, True, [dict(B, sq=.06 + .06 * sin(i / 6 * 2 * pi)) for i in range(6)]), "walk": (17, True, W),
+            "windup": (10, True, [dict(B, sq=.26, face="mad", mouth=.2, lean=-10), dict(B, sq=.3, face="mad", mouth=.2, lean=-12)]),
+            "attack": (16, False, tw(B, [(dict(sq=.3, face="mad", lean=-14), 1, "snap"), (dict(sq=-.2, z=7, face="mad", mouth=1, lean=30, leg=40, off=(6, 0)), 2, "lin"),
+                                          (dict(sq=-.1, z=8, face="mad", mouth=1, lean=36, leg=40, off=(10, 0)), 1, "lin"), (dict(sq=.22, off=(8, 0), mouth=.6), 2, "out"), (dict(sq=.05, off=(3, 0)), 1)])),
+            "hurt": (14, False, tw(B, [(dict(sq=-.16, face="ko", mouth=1, lean=-26), 2, "out"), (dict(sq=.1, face="ko", lean=-10), 1)])),
+            "fly": (12, True, [dict(B, rot=-60 - i * 90, face="ko", mouth=1, leg=40 - i * 30, off=(0, 4)) for i in range(4)]),
+            "down": (4, False, [dict(B, sq=.52, face="ko", z=-6, leg=70)]), "wake": (8, False, [dict(B, sq=.3, face="blink", z=-2), dict(B, sq=.12, face="blink")]),
+            "melt": (9, False, [dict(B, sq=s, face="ko", z=-s * 8, leg=70) for s in (.3, .5, .66, .8, .9)]),
+            "dance": (10, True, [dict(B, face="blink", sq=.1 * sin(i / 6 * 4 * pi), lean=14 * sin(i / 6 * 2 * pi), z=2 * abs(sin(i / 6 * 2 * pi)), leg=30 * sin(i / 6 * 2 * pi)) for i in range(6)]),
+            "puff": (8, True, [dict(B, face="ko", sq=-.12 - k, leg=50) for k in (0, .04)])}

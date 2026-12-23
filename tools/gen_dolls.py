@@ -99,6 +99,32 @@ def mallet(d, hand, ang, s=1.0, y=0.0):
     d.obj(unit("star"), T(*c) @ rot @ T(0, -9.2 * s, 0) @ S(5.5 * s, 3 * s, 5.5 * s), M(("#fff0a0", .3, .4)))
 
 
+def tube(d, p, q, r, material):
+    """Cilindro reto entre dois pontos."""
+    p, q = Vector(p), Vector(q)
+    rot = Vector((0, 0, 1)).rotation_difference((q - p).normalized()).to_matrix().to_4x4()
+    d.obj(unit("cyl"), T(*p) @ rot @ S(r, r, (q - p).length), material)
+
+
+def syringe(d, hand, ang, s=1.0, y=0.0):
+    """Injeção gigante de brinquedo: ponta redonda e suco de fruta colorido dentro."""
+    a = radians(ang)
+    ux, uz = sin(a), -cos(a)
+    def p(u): return (hand[0] + ux * u * s, hand[1] + y, hand[2] + uz * u * s)
+    tube(d, p(-24), p(-4), 2.2 * s, mat("#fff3e8", .4))                      # haste do êmbolo
+    tube(d, p(-27), p(-23), 8 * s, M(DEEP))
+    tube(d, p(-5), p(-2), 10.5 * s, M(PINK))                                 # apoio dos dedos
+    tube(d, p(-2), p(38), 7.6 * s, mat("#c8f0ff", .2))                       # corpo transparente
+    for u0, u1, c in ((2, 12, "#ff5a8a"), (12, 21, "#ffc23d"), (21, 30, "#7ad85a")):
+        tube(d, p(u0), p(u1), 8 * s, mat(c, .3))                             # suco em camadas
+    tube(d, p(30), p(33), 8 * s, mat("#fff3e8", .4))
+    for u in (6, 16, 26):                                                    # marcas de dose
+        d.ell((p(u)[0], hand[1] + y - 8.2 * s, p(u)[2]), (1.2 * s, .8, 1.2 * s), mat("#ffffff", .2))
+    d.cap(p(38), p(41), 7.6 * s, 4 * s, M(PINK))
+    d.cap(p(41), p(52), 2.6 * s, 2.2 * s, mat("#fff3e8", .4))
+    d.ell(p(54), 4.2 * s, M(GOLD))
+
+
 def isis(d, p):
     g = dict(hip=(0, 0), lean=0, head=0, la=(18, 55), ra=(-14, 45), ll=(8, 2), rl=(-8, -12), arm=1.0, face="on", tool="back",
              tool_ang=0, reach=20, rot=0, off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False)
@@ -110,7 +136,8 @@ def isis(d, p):
     head = pol(neck, 180 - g["lean"] - g["head"], 17)
     # pernas com meia-calça e sapatinho
     for ang, y in ((g["ll"], 5), (g["rl"], -5)):
-        f = limb(d, (hip[0], y, hip[2]), *ang, 9.5, 9, (4.4, 3.8, 3.4), CREAM)
+        k = g.get("legk", 1.0) if y < 0 else 1.0          # perna da frente estica no chute
+        f = limb(d, (hip[0], y, hip[2]), *ang, 9.5 * k, 9 * k, (4.4, 3.8, 3.4), CREAM)
         fa = radians(ang[1] * .6)
         d.obj(unit("sphere"), T(f[0] + 2.4 * cos(fa), y, f[2] - .4) @ R("Y", -ang[1] * .6) @ S(6.2, 4.2, 3.7), M(DEEP))
         d.ell((f[0] + 4.5, y, f[2] + 2.6), (1.5, 2.2, 1.2), M(WHITE))
@@ -167,7 +194,7 @@ def isis(d, p):
     if g["tool"] == "two":
         a = radians(g["tool_ang"])
         hx, hz = chest[0] + sin(a) * g["reach"], chest[2] - 2 - cos(a) * g["reach"]
-        mallet(d, (hx, -3, hz), g["tool_ang"], 1.12)
+        (syringe if g.get("item") == "seringa" else mallet)(d, (hx, -3, hz), g["tool_ang"], 1.12)
         for s, u in ((ls, 4), (rs, -5)):
             e = (hx + sin(a) * u, -3 + (1.5 if s is ls else -1.5), hz - cos(a) * u)
             mid = [(s[i] + e[i]) / 2 for i in range(3)]

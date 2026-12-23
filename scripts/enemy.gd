@@ -1,17 +1,23 @@
 class_name Enemy
 extends Actor
-## Zumbis comuns: cercam a Isis e atacam em turnos (ver Game._assign_tokens).
+## Zumbis comuns: cercam a Isis, atacam em turnos (ver Game._assign_tokens) e somem de vários jeitos.
 
 const TYPES := {
-	"bocejo": {"name": "BOCEJO", "hp": 6, "speed": 36.0, "range": 26.0, "windup": 0.45, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 100, "cures": true,
-		"move": {"anim": "attack", "from": 0, "to": 1, "reach": 34.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 70.0, "launch": false, "step": 50.0, "sound": "mordida"}},
-	"rodinha": {"name": "RODINHA", "hp": 4, "speed": 84.0, "range": 38.0, "windup": 0.36, "cool": 1.4, "half": 8.0, "tall": 40.0, "score": 150, "cures": true,
-		"move": {"anim": "attack", "from": 0, "to": 2, "reach": 32.0, "top": 34.0, "tall": 28.0, "dmg": 1, "knock": 90.0, "launch": false, "step": 130.0, "sound": "chute"}},
-	"algodao": {"name": "ALGODÃO", "hp": 16, "speed": 27.0, "range": 44.0, "windup": 0.75, "cool": 1.6, "half": 14.0, "tall": 58.0, "score": 400, "armor": true, "cures": true,
-		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 56.0, "top": 44.0, "tall": 46.0, "dmg": 3, "knock": 160.0, "launch": true, "step": 20.0, "sound": "marreta", "heavy": true}},
-	"bolinha": {"name": "BOLINHA", "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "cures": false,
-		"move": {"anim": "attack", "from": 0, "to": 1, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "launch": false, "step": 90.0, "sound": "mordida"}},
+	"bocejo": {"name": "BOCEJO", "hp": 7, "speed": 36.0, "range": 26.0, "windup": 0.45, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 100, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 34.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 50.0, "sound": "mordida"}},
+	"rodinha": {"name": "RODINHA", "hp": 5, "speed": 84.0, "range": 38.0, "windup": 0.36, "cool": 1.4, "half": 8.0, "tall": 40.0, "score": 150, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 32.0, "top": 34.0, "tall": 28.0, "dmg": 1, "knock": 90.0, "lift": 0.0, "step": 130.0, "sound": "chute"}},
+	"algodao": {"name": "ALGODÃO", "hp": 18, "speed": 27.0, "range": 44.0, "windup": 0.75, "cool": 1.6, "half": 14.0, "tall": 58.0, "score": 400, "fruit": 3, "armor": true, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 56.0, "top": 44.0, "tall": 46.0, "dmg": 3, "knock": 160.0, "lift": 170.0, "step": 20.0, "sound": "marreta", "heavy": true}},
+	"bolinha": {"name": "BOLINHA", "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
 }
+## Efeitos sorteados da Vacina Maluca.
+const DOSES := ["balloon", "shrink", "dance", "hiccup"]
+
+## O jogo desenha o efeito pedido: poça, cabeça que salta, estouro, notas, confete...
+signal outro_fx(e: Enemy, what: String)
+signal died(e: Enemy)
 
 var kind: String = "bocejo"
 var info: Dictionary = {}
@@ -20,6 +26,19 @@ var cooldown: float = 0.6
 var winding: bool = false
 var slot: float = 0.0
 var wander: float = 0.0
+var walk_v: Vector2 = Vector2.ZERO
+
+## Jeito de sumir depois de derrotado e passo em que essa cena está.
+var death: String = ""
+var step: int = 0
+var step_t: float = 0.0
+var away: float = 1.0
+var cure_me: bool = false
+var bandage: bool = false
+var bubble_t: float = 0.0
+var dance_t: float = 0.0
+var flee_x: float = 0.0
+var bubble_node: Sprite2D
 
 func setup(p_kind: String, x: float, z: float) -> void:
 	kind = p_kind
@@ -33,7 +52,10 @@ func setup(p_kind: String, x: float, z: float) -> void:
 	slot = randf_range(-1.0, 1.0)
 	wander = randf() * TAU
 	cooldown = randf_range(0.3, 1.0)
+	bubble_node = Sheets.sprite("fx_bolha")
+	bubble_node.visible = false
 	build(kind, x, z)
+	add_child(bubble_node)
 
 func score_value() -> int:
 	return info["score"]
@@ -41,22 +63,160 @@ func score_value() -> int:
 func display_name() -> String:
 	return info["name"]
 
-func take_hit(from_x: float, damage: int, knock: float, launch: bool) -> void:
+func sync_view() -> void:
+	super.sync_view()
+	if death == "splat" and step > 0:
+		z_index = -5          # grudado na parede, atrás de todo mundo
+	bubble_node.visible = state == State.BUBBLE or death == "bubble"
+	if bubble_node.visible:
+		var s := maxf(body_height, 30.0) / 30.0
+		bubble_node.scale = Vector2(s, s) * Sheets.ART
+		bubble_node.position = Sheets.snap(Vector2(0, -body_height * 0.5))
+		bubble_node.frame = int(state_t * 5.0) % 2
+
+# --- dano --------------------------------------------------------------
+
+func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	if state == State.OUTRO:
+		return
+	if state == State.BUBBLE:
+		# Estourar a bolha derruba de mais alto.
+		outro_fx.emit(self, "pop")
+		damage += 1
+		lift = maxf(lift, 120.0)
 	# Blindado durante o preparo: golpe leve machuca, mas não interrompe.
-	if info.get("armor", false) and winding and not launch and hp > damage:
+	if info.get("armor", false) and winding and lift <= 0.0 and hp > damage:
 		hp -= damage
 		flash = 0.09
+		jolt = 0.16
 		return
 	winding = false
 	cooldown = maxf(cooldown, 0.45)
-	super.take_hit(from_x, damage, knock, launch)
+	var grounded := height <= 0.0
+	super.take_hit(from_x, damage, knock, lift, hint)
+	away = 1.0 if world_x >= from_x else -1.0
+	if dead:
+		_begin_death(hint, grounded and lift <= 0.0)
+
+func _begin_death(hint: String, light: bool) -> void:
+	death = hint
+	if death == "":
+		death = ["apart", "melt"].pick_random() if light else "fly"
+	if kind == "bolinha" and death in ["apart", "splat", "dance", "hiccup"]:
+		death = "melt"
+	step = 0
+	step_t = 0.0
+	died.emit(self)
+	if death in ["fly", "flat"] and height > 0.0:
+		return                 # termina a queda antes; ver _dead_down
+	_start_outro()
+
+func _start_outro() -> void:
+	set_state(State.OUTRO, "hurt")
+	match death:
+		"melt":
+			play("melt", true)
+		"flat":
+			play("melt", true)
+			anim_rate = 2.6
+		"apart":
+			outro_fx.emit(self, "head")
+			body.visible = false
+			shadow.visible = false
+		"splat":
+			play("fly", true)
+		"balloon", "bubble":
+			play("puff", true)
+		"shrink":
+			play("hurt", true)
+		"dance":
+			play("dance", true)
+		"hiccup":
+			play("puff", true)
+		"fruit":
+			_finish(true)
+
+func _dead_down() -> void:
+	if death == "flat":
+		_start_outro()
+	elif state_t > 0.4:
+		_finish(true)
+
+func _finish(cure: bool) -> void:
+	cure_me = cure and info.get("cures", false)
+	gone = true
+
+## Brinquedo de bolhas: prende no ar por um tempo; os fraquinhos saem flutuando de vez.
+func bubble() -> void:
+	if dead or state == State.OUTRO or state == State.BUBBLE:
+		return
+	winding = false
+	outro_fx.emit(self, "bubble")
+	if hp <= 2:
+		hp = 0
+		dead = true
+		death = "bubble"
+		died.emit(self)
+		_start_outro()
+		return
+	bubble_t = 3.2
+	set_state(State.BUBBLE, "puff")
+
+## Contágio da dança: fica dançando, sem atacar.
+func dance(t: float) -> void:
+	if dead or state in [State.OUTRO, State.BUBBLE, State.FLY, State.DOWN]:
+		return
+	winding = false
+	dance_t = t
+	set_state(State.DANCE, "dance")
+
+## Vacina Maluca: cada dose tem um efeito sorteado. Os grandões aguentam a primeira.
+func vaccinate(from_x: float) -> void:
+	if dead or state == State.OUTRO:
+		return
+	bandage = true
+	outro_fx.emit(self, "bandage")
+	if hp > 9:
+		take_hit(from_x, 9, 40.0, 0.0)
+		if not dead:
+			stun(1.6)
+		return
+	hp = 1
+	take_hit(from_x, 1, 0.0, 0.0, DOSES.pick_random())
+
+# --- vez de agir -------------------------------------------------------
 
 func tick(delta: float, target: Player) -> void:
+	match state:
+		State.OUTRO:
+			_tick_outro(delta, target)
+			return
+		State.BUBBLE:
+			anim_t += delta
+			state_t += delta
+			flash = maxf(flash - delta, 0.0)
+			height = move_toward(height, 30.0 + sin(state_t * 4.0) * 3.0, 70.0 * delta)
+			bubble_t -= delta
+			if bubble_t <= 0.0:
+				outro_fx.emit(self, "pop")
+				vy = 0.0
+				set_state(State.FLY, "fly")
+			return
+		State.DANCE:
+			anim_t += delta
+			state_t += delta
+			flash = maxf(flash - delta, 0.0)
+			jolt = maxf(jolt - delta, 0.0)
+			dance_t -= delta
+			if dance_t <= 0.0:
+				set_state(State.IDLE, "idle")
+			return
 	if height > 0.0 and state != State.FLY:
 		_drop(delta)
 		return
 	if tick_common(delta):
-		clamp_depth()
+		if state != State.FLY:
+			clamp_depth()
 		return
 	cooldown = maxf(cooldown - delta, 0.0)
 	if state == State.ATTACK:
@@ -89,6 +249,7 @@ func _tick_attack(delta: float) -> void:
 func begin_windup() -> void:
 	winding = true
 	move = {}
+	walk_v = Vector2.ZERO
 	set_state(State.ATTACK, "windup")
 
 func _think(delta: float, target: Player) -> void:
@@ -117,11 +278,124 @@ func _think(delta: float, target: Player) -> void:
 			dir = to.normalized() * 0.75
 	if dir.length() > 1.0:
 		dir = dir.normalized()
-	world_x += dir.x * speed * delta
-	world_z += dir.y * depth_speed * delta
-	if dir.length() > 0.1:
+	# O passo ganha e perde velocidade aos poucos, sem trancos.
+	walk_v = walk_v.move_toward(Vector2(dir.x * speed, dir.y * depth_speed), speed * 5.0 * delta)
+	world_x += walk_v.x * delta
+	world_z += walk_v.y * delta
+	if walk_v.length() > speed * 0.15:
 		state = State.WALK
 		play("walk")
+		anim_rate = clampf(walk_v.length() / speed, 0.5, 1.2)
 	else:
 		state = State.IDLE
 		play("idle")
+
+# --- cenas de derrota --------------------------------------------------
+
+func _next_step() -> void:
+	step += 1
+	step_t = 0.0
+
+func _tick_outro(delta: float, target: Player) -> void:
+	anim_t += delta * anim_rate
+	state_t += delta
+	step_t += delta
+	flash = maxf(flash - delta, 0.0)
+	jolt = maxf(jolt - delta, 0.0)
+	if height > 0.0 and not death in ["splat", "balloon", "bubble", "hiccup"]:
+		vy -= GRAVITY * delta
+		height = maxf(height + vy * delta, 0.0)
+	match death:
+		"melt":
+			# Derrete numa poça de calda, que depois some.
+			if step == 0 and anim_done():
+				outro_fx.emit(self, "puddle")
+				_next_step()
+			elif step == 1:
+				body.modulate.a = clampf(1.0 - step_t / 0.4, 0.0, 1.0)
+				if step_t > 0.4:
+					_finish(true)
+		"flat":
+			# Amassado feito panqueca; depois estufa de volta.
+			if step == 0 and anim_done():
+				outro_fx.emit(self, "squash")
+				_next_step()
+			elif step == 1:
+				if step_t > 0.35:
+					jolt = 0.1
+				if step_t > 0.65:
+					_finish(true)
+		"apart":
+			if step_t > 0.95:
+				_finish(true)
+		"splat":
+			# Voa para o fundo, gruda na parede e escorrega.
+			if step == 0:
+				world_x += away * 170.0 * delta
+				world_z = move_toward(world_z, Z_MAX + 6.0, 220.0 * delta)
+				height = move_toward(height, 50.0, 260.0 * delta)
+				if step_t > 0.24:
+					play("splat", true)
+					anim_rate = 0.0
+					outro_fx.emit(self, "paf")
+					shadow.visible = false
+					_next_step()
+			elif step == 1:
+				if step_t > 0.5:
+					hold_frame(1)
+					_next_step()
+			else:
+				height -= (20.0 + step_t * 90.0) * delta
+				if int(step_t * 12.0) != int((step_t - delta) * 12.0):
+					outro_fx.emit(self, "drip")
+				if height <= 8.0:
+					_finish(true)
+		"balloon":
+			# Incha feito balão e sobe até sumir.
+			grow = minf(1.0 + step_t * 1.1, 1.7) + sin(state_t * 22.0) * 0.03
+			if state_t > 0.6:
+				height += (30.0 + (state_t - 0.6) * 170.0) * delta
+				world_x += sin(state_t * 5.0) * 14.0 * delta
+				shadow.modulate.a = 0.3
+			if height > 200.0:
+				outro_fx.emit(self, "confetti")
+				_finish(false)
+		"bubble":
+			height += (20.0 + state_t * 60.0) * delta
+			world_x += sin(state_t * 4.0) * 10.0 * delta
+			if height > 200.0:
+				_finish(false)
+		"shrink":
+			# Encolhe e foge correndo para fora da tela.
+			if step == 0:
+				grow = maxf(1.0 - step_t * 1.6, 0.45)
+				if step_t > 0.45:
+					facing = 1 if world_x > target.world_x else -1
+					flee_x = world_x
+					play("walk", true)
+					anim_rate = 2.4
+					_next_step()
+			else:
+				world_x += facing * 150.0 * delta
+				if absf(world_x - flee_x) > 340.0:
+					_finish(false)
+		"dance":
+			# Dança sem parar e contagia quem está perto.
+			if step == 0 and step_t > 0.3:
+				outro_fx.emit(self, "infect")
+				_next_step()
+			if int(state_t * 3.0) != int((state_t - delta) * 3.0):
+				outro_fx.emit(self, "note")
+			if state_t > 2.4:
+				_finish(true)
+		"hiccup":
+			# Soluça bolhas: cada soluço dá um pulinho e solta uma bolha.
+			var t := fmod(state_t, 0.55)
+			height = maxf(sin(t / 0.3 * PI) * 12.0, 0.0) if t < 0.3 else 0.0
+			if int(state_t / 0.55) > step:
+				step += 1
+				jolt = 0.1
+				outro_fx.emit(self, "hic")
+			if state_t > 1.9:
+				height = 0.0
+				_finish(true)
