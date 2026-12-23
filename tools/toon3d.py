@@ -114,6 +114,7 @@ class Doll:
         self.base = base
         self.m = Matrix.Identity(4)
         self.col = bpy.context.scene.collection
+        self.base_faces = []
 
     def obj(self, me, m, material):
         o = bpy.data.objects.new("o", me)

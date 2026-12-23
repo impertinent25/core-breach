@@ -30,6 +30,12 @@ def limb(d, p, a0, a1, l0, l1, r, m0, m1=None, y=0.0):
     return e
 
 
+def mark(d, kind, r, mood, mouth=0.0):
+    """Anota onde ficam olhos e boca; o rosto é posto à mão depois, em pixels (ver faces.py)."""
+    pts = [(d.base @ d.m @ on(az, el, *r)) for az, el in ((-27, -2), (27, -2), (3, -27))]
+    d.base_faces.append((kind, mood, mouth, [(m.translation.copy(), m.to_3x3().col[0].normalized()) for m in pts]))
+
+
 class at_head:
     """Desenha dentro do referencial da cabeça, inclinado por tilt."""
     def __init__(self, d, pos, tilt, turn=0.0, size=1.0):
@@ -148,22 +154,7 @@ def isis(d, p):
         for y, s in ((-16.5, -1), (16.5, 1)):                    # mechas ao lado do rosto
             d.chain([(6, y, 7), (7 - h * 2, y * 1.06, -4), (4 - h * 5, y * 1.02 + s, -15), (6 - h * 8, y * .98, -23)], [5.4, 4.6, 3.6, 1.2], M(HAIR))
         fr = (17.4, 17.2, 16.4)
-        eyes(d, fr, g["face"] if g["face"] in ("blink", "ko", "happy", "mad") else "on", s=1.06)
-        for s in (-1, 1):
-            face_bit(d, 40 * s, -24, fr, (.7, 3.8, 2.4), ("#ffaa9c", .8), .1)
-            if g["face"] not in ("mad", "ko"):
-                face_bit(d, 25 * s, 20, fr, (.8, 3.6, .9), HAIR, .5, -8 * s)
-        face_bit(d, 2, -14, fr, (1.6, 1.5, 1.3), ("#f3a88c", .5), .4)
-        if g["face"] == "yell" or g["face"] == "mad":
-            face_bit(d, 3, -29, fr, (1.4, 3.8, 3.2), ("#8c2638", .5), 1.2); face_bit(d, 3, -25, fr, (1.2, 2.8, 1.0), WHITE, 2.0)
-        elif g["face"] == "ko":
-            face_bit(d, 3, -30, fr, (1.2, 2.0, 2.0), ("#8c2638", .5), 1.4)
-        else:
-            face_bit(d, 3, -28, fr, (1.0, 3.6 if g["face"] == "happy" else 2.6, .9), ("#c4485c", .5), 1.6)
-            for s in (-1, 1):
-                face_bit(d, 3 + s * 9, -26, fr, (.8, 1.2, .8), ("#c4485c", .5), 1.4, 35 * s)
-        if g["hurt"]:                                           # só curativo e arranhão
-            face_bit(d, -46, -13, fr, (1.2, 4.2, 1.7), ("#f3d9a8", .7), .8, 25); face_bit(d, -46, -13, fr, (1.0, 1.3, 1.3), ("#fff0d0", .7), 1.6, 25)
+        mark(d, "isis", fr, g["face"])
         # laço rosa
         bow = T(6.5, -14.5, 14.5) @ R("X", 40) @ R("Z", 52) @ S(1.15, 1.15, 1.15)
         for s in (-1, 1):
@@ -188,9 +179,6 @@ def isis(d, p):
             hands.append(limb(d, s, *ang, 9 * k, 9 * k, (4, 3.5, 3.1), CREAM, None, y))
     for i, e in enumerate(hands):
         d.ell(e, (3.7, 3.4, 3.6), M(SKIN))
-    for s, e, c in ((rs, hands[1], "#e86f95"), (rs, hands[1], "#6f8fd8")):
-        t = .35 if c == "#e86f95" else .62
-        d.ell([s[i] + (e[i] - s[i]) * t - (3.1 if i == 1 else 0) for i in range(3)], 1.2, mat(c, .6))
 
 
 def leg_cycle(i, n, amp=34, lift=52):
@@ -277,15 +265,11 @@ def flor(d, p):
             d.ell((5, 6.6 * s, -4), (6, 5.6, 5.4), M(FUR2))
         d.ell((9.5, 0, -3.5), (6.4, 5.4, 4.6), M(FUR2))
         d.ell((15.2, 0, -1.6), (2, 2.6, 1.9), M(BLACK))
+        mark(d, "flor", r, g["face"])
         if g["face"] == "howl":
             d.ell((12, 0, -8), (3.4, 3, 3.4), mat("#a83a50", .5))
         elif g["face"] == "bite":
             d.ell((11, 0, -8), (4.2, 3.4, 2.4), mat("#a83a50", .5))
-        for s in (-1, 1):
-            if g["face"] == "howl":
-                face_bit(d, 38 * s, 10, r, (.9, 3, .9), BLACK, .6, 20 * s)
-            else:
-                face_bit(d, 38 * s, 10, r, (1.4, 2.4, 3), BLACK, .3); face_bit(d, 38 * s - 6, 17, r, (.8, .9, .9), ("#ffffff", .2, 1.5), 1.6)
         d.ell((-3, -7, 11), (3.6, 3, 2.4), M(DEEP)); d.ell((3, -7, 11.6), (3.6, 3, 2.4), M(DEEP)); d.ell((0, -8, 11.4), 1.8, M(PINK))
     d.obj(unit("torus"), T(8, 0, b + 5) @ R("Y", 35) @ S(7, 7, 5), M(PINK))
     d.ell((14, -1, b + 2), 2.2, M(GOLD))
@@ -346,32 +330,9 @@ def zombie(d, p, st):
         for s in (-1, 1):
             d.ell((-1, s * hr, -2), (3, 2.4, 4), M(skin))
         f = g["face"]
-        if ok:
-            eyes(d, r, "happy" if f == "happy" else "on", az=26, el=0, s=hr / 16, iris="#5a4632", lash=False)
-        elif f == "ko":
-            eyes(d, r, "ko", az=27, el=0, s=hr / 15)
-        else:
-            # um olho maior que o outro, pálpebra pesada
-            for s, k in ((-1, 1.12), (1, .82)):
-                a = 28 * s
-                face_bit(d, a, 2, r, (1.4, 5 * k * hr / 16, 5.6 * k * hr / 16), WHITE, .2)
-                face_bit(d, a + 3, 0 if f == "sleepy" else 2, r, (1.2, 1.9, 2.1), ("#b3345a" if f == "mad" else "#3a2436", .3), 1.5)
-                face_bit(d, a, 14 if f == "sleepy" else 21, r, (2.0, 5.6 * k * hr / 16, 3.4 * k * hr / 16), ("#7fb06e", .6) if skin is SKIN_Z else skin, .5, (16 * s if f == "mad" else 0))
-                face_bit(d, a, -16, r, (.7, 4 * k, 1.1), ("#6d8f8a", .7), .3)
-        m = g["mouth"]
-        if ok:
-            face_bit(d, 3, -27, r, (1.3, 5, 3.2), ("#8c2638", .5), 1.2); face_bit(d, 3, -22, r, (1.2, 4.4, 1.2), WHITE, 2.2)
-        else:
-            face_bit(d, 3, -30, r, (1.6, 5.6, 1 + 4.4 * m), ("#5c2140", .6), 1.2)
-            face_bit(d, -8, -26, r, (1.2, 1.5, 1.7), WHITE, 2.4, 0, "box"); face_bit(d, 13, -25, r, (1.2, 1.2, 1.4), WHITE, 2.4, 0, "box")
-            if m > .6:
-                face_bit(d, 4, -37, r, (1.6, 3, 2), ("#e87a93", .5), 2.0)
-            # remendo e galo
-            for q in range(3):
-                face_bit(d, -54 + q * 5, 26 - q * 5, r, (.8, .7, 2), ("#4c7a52", .7), .5, 40)
-            face_bit(d, -48, 21, r, (.8, 5, .6), ("#4c7a52", .7), .5, -45)
-            if f == "ko":
-                d.ell((2, -4, hr * .98), (4.6, 4.6, 5), mat("#f08a9a", .5)); face_bit(d, 50, 18, r, (1.2, 5, 1.8), ("#f3d9a8", .7), .8, 30)
+        mark(d, "curado" if ok else "zumbi", r, f, g["mouth"])
+        if f == "ko" and not ok:
+            d.ell((2, -4, hr * .98), (4.6, 4.6, 5), mat("#f08a9a", .5))
         st["hat"](d, hr, ok, g)
 
 
@@ -478,8 +439,7 @@ def bolinha(d, p):
     d.ell((-1, 0, b + r[2] + 4), 3.6, M(RED)); d.cap((-1, 0, b + r[2] + 7), (-4, 0, b + r[2] + 12), .7, .5, mat("#4a7a3a", .6))
     fr = (r[0], r[1], r[2])
     with at_head(d, (0, 0, b), 0):
-        eyes(d, fr, g["face"], az=27, el=2, s=.82, iris="#5a3a8a", lash=False)
-        face_bit(d, 3, -28, fr, (1.3, 3.8, 1 + 2.6 * g["mouth"]), ("#8c2638", .5), .9); face_bit(d, -5, -23, fr, (1, 1, 1.4), WHITE, 1.7)
+        mark(d, "bolinha", fr, g["face"], g["mouth"])
 
 
 def bolinha_anims():
@@ -527,13 +487,7 @@ def sorvetao(d, p):
         r = (23, 24, 21)
         d.ell((0, 0, 0), r, M(SKIN_Z)); d.ell((5, 0, -8), (19, 21, 14), M(SKIN_Z))
         f = g["face"]
-        if f == "ko":
-            eyes(d, r, "ko", az=26, el=2, s=1.7)
-        else:
-            for s, k in ((-1, 1.15), (1, .85)):
-                face_bit(d, 27 * s, 4, r, (1.8, 7 * k, 7.6 * k), WHITE, .2)
-                face_bit(d, 27 * s + 3, 2, r, (1.4, 2.9, 3.2), ("#d6284e" if f == "mad" else "#3a2436", .3, .3 if f == "mad" else 0), 2)
-                face_bit(d, 27 * s, 19 if f == "mad" else 14, r, (2.6, 7.6 * k, 4.4 * k), ("#7fb06e", .6), .8, 18 * s if f == "mad" else 0)
+        mark(d, "sorvetao", r, f, g["mouth"])
         d.ell((25, 0, -3), (5.6, 6, 5), mat("#ef7f93", .5))
         for s in (-1, 1):                                   # bigode de chantili
             for q in range(4):

@@ -328,7 +328,7 @@ def far():
     def wheel(x, z, r):
         for y in (0, 14):
             for q in (r, r * .82):
-                s.obj(unit("torus"), T(x, y, z) @ R("X", 90) @ S(q, q, 7), M(B))
+                s.chain([(x + cos(a) * q, y, z + sin(a) * q) for a in np.linspace(0, 2 * pi, 49)], [2.6] * 49, M(B))
             for i in range(8):
                 a = i * pi / 4; s.cap((x, y, z), (x + cos(a) * r, y, z + sin(a) * r), 1.6, 1.6, M(B))
         for k in (-1, 1):
