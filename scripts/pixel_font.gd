@@ -32,7 +32,7 @@ static func draw(ci: CanvasItem, pos: Vector2, text: String, color: Color, size:
 	_draw_run(ci, pos, text, color, size)
 
 static func centered(ci: CanvasItem, y: float, text: String, color: Color, size: int = 1) -> void:
-	draw(ci, Vector2(160 - floori(width(text, size) / 2.0), y), text, color, size)
+	draw(ci, Vector2(240 - floori(width(text, size) / 2.0), y), text, color, size)
 
 static func _draw_run(ci: CanvasItem, pos: Vector2, text: String, color: Color, size: int) -> void:
 	var x := pos.x

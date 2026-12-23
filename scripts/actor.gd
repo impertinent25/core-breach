@@ -2,18 +2,19 @@ class_name Actor
 extends Node2D
 ## Base de quem luta: posição no chão (x, z), altura, animação, dano e queda.
 
-enum State { IDLE, WALK, JUMP, ATTACK, HURT, FLY, DOWN, WAKE, STUN }
+enum State { IDLE, WALK, JUMP, ATTACK, HURT, FLY, DOWN, WAKE, STUN, BUBBLE, DANCE, OUTRO }
 
 const Z_MIN := 2.0
 const Z_MAX := 52.0
 ## z = 0 é a borda da frente da tela; z maior fica mais ao fundo.
-const FRONT_Y := 174.0
-const DEPTH := 0.92
+const FRONT_Y := 175.0
+const DEPTH := 0.95
 const Z_TOL := 9.0
 const GRAVITY := 620.0
 
 signal landed(actor: Actor)
 signal attack_started(actor: Actor)
+signal bounced(actor: Actor)
 
 var sheet: String = "isis"
 var state: State = State.IDLE
@@ -30,10 +31,18 @@ var depth_speed: float = 54.0
 var invuln: float = 0.0
 var state_t: float = 0.0
 var flash: float = 0.0
+var jolt: float = 0.0
+var stun_t: float = 0.0
+var juggle: int = 0
 var dead: bool = false
 var gone: bool = false
 var half_width: float = 8.0
 var body_height: float = 42.0
+## Limites da arena: quem voa bate e volta.
+var bound_l: float = -INF
+var bound_r: float = INF
+## Tamanho do desenho: 1 é o normal. Usado em efeitos como inchar e encolher.
+var grow: float = 1.0
 
 ## Golpe em andamento; ver Player.MOVES e Enemy.TYPES para os campos.
 var move: Dictionary = {}
@@ -41,10 +50,12 @@ var already_hit: Array = []
 
 var anim: String = ""
 var anim_t: float = 0.0
+var anim_rate: float = 1.0
 var body: Sprite2D
 var shadow: Sprite2D
 var mat: ShaderMaterial
 var _info: Dictionary = {}
+var _hurt_alt: bool = false
 
 func build(p_sheet: String, x: float, z: float) -> void:
 	sheet = p_sheet
@@ -53,7 +64,7 @@ func build(p_sheet: String, x: float, z: float) -> void:
 	hp = max_hp
 	_info = Sheets.meta(sheet)
 	shadow = Sheets.sprite("shadow")
-	shadow.scale = Vector2(half_width * 2.6 / 52.0, Sheets.ART)
+	shadow.scale = Vector2(half_width * 2.6 / 40.0, 1.0) * Sheets.ART
 	add_child(shadow)
 	body = Sheets.sprite(sheet)
 	body.centered = false
@@ -66,17 +77,25 @@ func build(p_sheet: String, x: float, z: float) -> void:
 
 # --- animação ----------------------------------------------------------
 
+func has_anim(p_anim: String) -> bool:
+	return _info["anims"].has(p_anim)
+
 func play(p_anim: String, restart: bool = false) -> void:
 	if anim == p_anim and not restart:
 		return
 	anim = p_anim
 	anim_t = 0.0
+	anim_rate = 1.0
 
 func frame_index() -> int:
 	var a: Dictionary = _info["anims"][anim]
 	var i := int(anim_t * float(a["fps"]))
 	var n := int(a["n"])
 	return i % n if a["loop"] else mini(i, n - 1)
+
+## Para animações em que o quadro vem de outra medida, como a velocidade do pulo.
+func hold_frame(i: int) -> void:
+	anim_t = (i + 0.5) / float(_info["anims"][anim]["fps"])
 
 func anim_done() -> bool:
 	var a: Dictionary = _info["anims"][anim]
@@ -87,17 +106,26 @@ func set_state(s: State, p_anim: String) -> void:
 	state_t = 0.0
 	play(p_anim, true)
 
+func flipped() -> bool:
+	return facing < 0
+
 func sync_view() -> void:
-	position = Vector2(roundf(world_x * 2.0), roundf((feet_y() - height) * 2.0)) * 0.5
-	shadow.position = Vector2(0, roundf(height))
+	position = Sheets.snap(Vector2(world_x, feet_y() - height))
+	shadow.position = Sheets.snap(Vector2(0, height))
 	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
 	z_index = int(feet_y())
 	var a: Dictionary = _info["anims"][anim]
-	body.frame = int(a["row"]) * int(_info["cols"]) + frame_index()
-	body.flip_h = facing < 0
+	body.frame = int(a["start"]) + frame_index()
+	var flip := flipped()
+	body.flip_h = flip
+	var k := Sheets.ART * grow
 	var ox := float(_info["ox"])
-	body.position = Vector2(-ox if facing > 0 else ox - float(_info["w"]), -float(_info["oy"])) * Sheets.ART
+	body.scale = Vector2(k, k)
+	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * k
+	if jolt > 0.0:
+		# Tremida curta de quem levou o golpe.
+		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART
 	mat.set_shader_parameter("flash", 0.5 if flash > 0.0 else 0.0)
 
 # --- espaço ------------------------------------------------------------
@@ -123,10 +151,10 @@ func attack_active() -> bool:
 	return f >= int(move["from"]) and f <= int(move["to"])
 
 func can_be_hit() -> bool:
-	return not dead and invuln <= 0.0 and state != State.DOWN and state != State.WAKE
+	return not dead and invuln <= 0.0 and not state in [State.DOWN, State.WAKE, State.OUTRO]
 
 func is_busy() -> bool:
-	return dead or state in [State.HURT, State.FLY, State.DOWN, State.WAKE, State.STUN]
+	return dead or state in [State.HURT, State.FLY, State.DOWN, State.WAKE, State.STUN, State.BUBBLE, State.DANCE, State.OUTRO]
 
 # --- golpes e dano -----------------------------------------------------
 
@@ -136,37 +164,63 @@ func start_move(m: Dictionary) -> void:
 	set_state(State.ATTACK, m["anim"])
 	attack_started.emit(self)
 
-func take_hit(from_x: float, damage: int, knock: float, launch: bool) -> void:
+## lift > 0 joga para o alto com essa velocidade. hint diz como o inimigo some se for o golpe final.
+func take_hit(from_x: float, damage: int, knock: float, lift: float, _hint: String = "") -> void:
 	hp = maxi(hp - damage, 0)
 	flash = 0.09
+	jolt = 0.16
 	var away := 1.0 if world_x >= from_x else -1.0
 	facing = int(-away)
 	if hp <= 0:
 		dead = true
-	if launch or dead or height > 0.0:
-		vx = away * maxf(knock, 90.0)
-		vy = 170.0
+	if lift > 0.0 or dead or height > 0.0:
+		if height > 0.0:
+			juggle += 1
+		vx = away * maxf(knock, 70.0)
+		vy = lift if lift > 0.0 else 150.0
+		if juggle > 3:
+			vy = minf(vy, 90.0)      # depois de alguns golpes no ar, cai de vez
 		height = maxf(height, 0.1)
 		set_state(State.FLY, "fly")
 	else:
 		vx = away * knock
-		set_state(State.HURT, "hurt")
+		_hurt_alt = not _hurt_alt
+		set_state(State.HURT, "hurt2" if _hurt_alt and has_anim("hurt2") else "hurt")
+
+func stun(t: float) -> void:
+	stun_t = t
+	set_state(State.STUN, "hurt")
 
 ## Avança os estados comuns. Devolve true quando o estado controla o corpo.
 func tick_common(delta: float) -> bool:
-	anim_t += delta
+	anim_t += delta * anim_rate
 	state_t += delta
 	invuln = maxf(invuln - delta, 0.0)
 	flash = maxf(flash - delta, 0.0)
+	jolt = maxf(jolt - delta, 0.0)
 	match state:
 		State.HURT:
 			world_x += vx * delta
 			vx = move_toward(vx, 0.0, 420.0 * delta)
-			if state_t > 0.26:
+			if state_t > 0.3:
+				set_state(State.IDLE, "idle")
+			return true
+		State.STUN:
+			world_x += vx * delta
+			vx = move_toward(vx, 0.0, 600.0 * delta)
+			stun_t -= delta
+			if stun_t <= 0.0:
 				set_state(State.IDLE, "idle")
 			return true
 		State.FLY:
 			world_x += vx * delta
+			if (world_x < bound_l and vx < 0.0) or (world_x > bound_r and vx > 0.0):
+				world_x = clampf(world_x, bound_l, bound_r)
+				if absf(vx) > 80.0:
+					vx = -vx * 0.5
+					bounced.emit(self)
+				else:
+					vx = 0.0
 			vy -= GRAVITY * delta
 			height += vy * delta
 			if height <= 0.0:
@@ -177,22 +231,26 @@ func tick_common(delta: float) -> bool:
 					height = 0.1
 				else:
 					vx = 0.0
+					juggle = 0
 					set_state(State.DOWN, "down")
 				landed.emit(self)
 			return true
 		State.DOWN:
 			if dead:
-				if state_t > 0.45:
-					gone = true
+				_dead_down()
 			elif state_t > 0.5:
 				set_state(State.WAKE, "wake")
 			return true
 		State.WAKE:
-			if state_t > 0.28:
+			if anim_done() or state_t > 0.4:
 				invuln = maxf(invuln, wake_invuln())
 				set_state(State.IDLE, "idle")
 			return true
 	return false
+
+func _dead_down() -> void:
+	if state_t > 0.45:
+		gone = true
 
 func wake_invuln() -> float:
 	return 0.25

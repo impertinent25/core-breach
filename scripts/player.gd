@@ -1,131 +1,339 @@
 class_name Player
 extends Actor
-## Isis: soco, chute, marretada, voadora e o especial com o uivo da Maria Flor.
+## Isis: anda e corre em todas as direções, pula, encadeia golpes médios e fortes,
+## usa brinquedos e solta o especial quando junta a energia das frutas.
 
+const WALK := 66.0
+const RUN := 126.0
+const DEPTH_RATE := 0.62
+const JUMP_V := 236.0
+const METER_MAX := 10
+## Tempo em que um botão apertado cedo demais ainda vale.
+const BUFFER := 0.2
+
+## Campos: quadros ativos (from..to), cancel (quadro em que já dá para emendar), next (m: médio, s: forte),
+## step (avanço), lift (joga para o alto), kill (jeito de o zumbi sumir se for o golpe final).
 const MOVES := {
-	"jab": {"anim": "jab", "from": 1, "to": 2, "reach": 36.0, "dmg": 1, "knock": 60.0, "launch": false, "step": 26.0, "sound": "soco", "swing": "vento"},
-	"kick": {"anim": "kick", "from": 1, "to": 2, "reach": 36.0, "top": 34.0, "dmg": 1, "knock": 80.0, "launch": false, "step": 34.0, "sound": "chute", "swing": "vento"},
-	"slam": {"anim": "slam", "from": 2, "to": 3, "reach": 48.0, "top": 54.0, "tall": 56.0, "dmg": 3, "knock": 150.0, "launch": true, "step": 46.0, "z_tol": 15.0, "sound": "marreta", "swing": "vento_forte", "heavy": true},
-	"air": {"anim": "airkick", "from": 1, "to": 2, "reach": 34.0, "top": 34.0, "tall": 44.0, "dmg": 2, "knock": 130.0, "launch": true, "step": 0.0, "sound": "chute", "swing": "vento"},
-	"spin": {"anim": "spin", "from": 0, "to": 7, "reach": 105.0, "around": true, "dmg": 4, "knock": 190.0, "launch": true, "step": 0.0, "z_tol": 60.0, "sound": "marreta", "swing": "uivo", "heavy": true},
+	"m1": {"anim": "m1", "from": 1, "to": 2, "cancel": 3, "reach": 36.0, "dmg": 1, "knock": 50.0, "lift": 0.0, "step": 30.0, "sound": "soco", "swing": "vento", "next": {"m": "m2", "s": "s2"}},
+	"m2": {"anim": "m2", "from": 1, "to": 2, "cancel": 3, "reach": 38.0, "top": 34.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 34.0, "sound": "chute", "swing": "vento", "next": {"m": "m3", "s": "s1"}},
+	"m3": {"anim": "m3", "from": 2, "to": 3, "cancel": 4, "reach": 42.0, "dmg": 2, "knock": 90.0, "lift": 0.0, "step": 40.0, "z_tol": 12.0, "sound": "chute", "swing": "vento_forte", "next": {"m": "m4", "s": "s2"}},
+	"m4": {"anim": "m4", "from": 3, "to": 4, "cancel": 7, "reach": 52.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 250.0, "lift": 120.0, "step": 50.0, "z_tol": 13.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "splat", "next": {}},
+	"s1": {"anim": "s1", "from": 4, "to": 6, "cancel": 7, "reach": 48.0, "top": 54.0, "tall": 56.0, "dmg": 4, "knock": 90.0, "lift": 170.0, "step": 40.0, "z_tol": 15.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {"s": "s2"}},
+	"s2": {"anim": "s2", "from": 2, "to": 4, "cancel": 5, "reach": 42.0, "top": 76.0, "tall": 76.0, "dmg": 3, "knock": 30.0, "lift": 300.0, "step": 24.0, "z_tol": 13.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "jump_cancel": true, "next": {"s": "s3", "m": "m1"}},
+	"s3": {"anim": "s3", "from": 0, "to": 6, "cancel": 8, "reach": 50.0, "around": true, "dmg": 3, "knock": 200.0, "lift": 130.0, "step": 0.0, "z_tol": 20.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "splat", "next": {}},
+	"dash": {"anim": "dash", "from": 1, "to": 4, "cancel": 6, "reach": 34.0, "top": 22.0, "tall": 22.0, "dmg": 2, "knock": 110.0, "lift": 150.0, "step": 150.0, "sound": "chute", "swing": "vento_forte", "next": {"s": "s2", "m": "m2"}},
+	"airkick": {"anim": "airkick", "air": true, "from": 1, "to": 3, "cancel": 9, "reach": 36.0, "top": 34.0, "tall": 44.0, "dmg": 2, "knock": 140.0, "lift": 130.0, "step": 0.0, "sound": "chute", "swing": "vento", "next": {}},
+	"pound": {"anim": "pound", "air": true, "from": 2, "to": 3, "cancel": 9, "reach": 30.0, "top": 26.0, "tall": 56.0, "dmg": 3, "knock": 60.0, "lift": 150.0, "step": 0.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {}},
+	"pound_land": {"anim": "pound_land", "from": 0, "to": 1, "cancel": 3, "reach": 46.0, "around": true, "dmg": 2, "knock": 120.0, "lift": 190.0, "step": 0.0, "z_tol": 24.0, "sound": "marreta", "swing": "explosao", "heavy": true, "kill": "flat", "next": {}},
+	"special": {"anim": "special", "from": 7, "to": 22, "cancel": 30, "burst": 25, "reach": 56.0, "around": true, "dmg": 2, "knock": 60.0, "lift": 160.0, "step": 0.0, "z_tol": 40.0, "sound": "marreta", "swing": "energia", "heavy": true, "kill": "fruit", "next": {}},
+	"toss": {"anim": "toss", "from": 99, "to": 2, "cancel": 5, "fire": 2, "step": 0.0, "swing": "vento", "next": {}},
+	"raise": {"anim": "raise", "from": 99, "to": 2, "cancel": 6, "fire": 2, "step": 0.0, "swing": "giz", "next": {}},
+	"inject": {"anim": "inject", "from": 3, "to": 6, "cancel": 9, "lunge": 3, "reach": 54.0, "top": 40.0, "tall": 30.0, "dmg": 0, "knock": 0.0, "lift": 0.0, "step": 170.0, "z_tol": 12.0, "sound": "vacina", "swing": "vento_forte", "vaccine": true, "next": {}},
 }
-const CHAIN := ["jab", "kick", "slam"]
-const METER_MAX := 20
+## Brinquedos: quantas vezes dá para usar e que gesto a Isis faz.
+const TOYS := {
+	"bolhas": {"name": "BOLHAS", "uses": 3, "move": "toss", "icon": 0},
+	"giz": {"name": "GIZ DE CERA", "uses": 2, "move": "raise", "icon": 1},
+	"pato": {"name": "PATINHO", "uses": 2, "move": "toss", "icon": 2},
+	"ioio": {"name": "IOIÔ", "uses": 4, "move": "toss", "icon": 3},
+	"vacina": {"name": "VACINA MALUCA", "uses": 3, "move": "inject", "icon": 4},
+}
+
+signal jumped
+signal toy_fired(kind: String)
+signal special_burst
+signal pound_landed
 
 var meter: int = 0
-var combo_step: int = 0
-var combo_window: float = 0.0
-var attack_buffer: float = 0.0
-var jump_speed: float = 0.0
+var vel: Vector2 = Vector2.ZERO
+var running: bool = false
+var tap_dir: int = 0
+var tap_t: float = 0.0
+var had_dir: bool = false
+var buf: String = ""
+var buf_t: float = 0.0
+var squat_t: float = 0.0
+var jump_cut: bool = false
+var air_used: bool = false
+var pound_hang: float = 0.0
+var hit_confirm: bool = false
+var fired: bool = false
+var rehit_t: float = 0.0
 var hurt_chain: int = 0
+var toy: String = ""
+var toy_uses: int = 0
+var toy_in_use: String = ""
+## No giro de meia-volta, o primeiro quadro ainda olha para o lado antigo.
+var turn_from: int = 0
 
 func setup(x: float, z: float) -> void:
 	max_hp = 16
-	speed = 84.0
 	build("isis", x, z)
 
 func wake_invuln() -> float:
 	return 1.1
 
-func take_hit(from_x: float, damage: int, knock: float, launch: bool) -> void:
+func give_toy(kind: String) -> void:
+	toy = kind
+	toy_uses = int(TOYS[kind]["uses"])
+
+func flipped() -> bool:
+	if anim == "turn" and frame_index() == 0:
+		return turn_from < 0
+	return facing < 0
+
+func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	hurt_chain += 1
-	combo_step = 0
+	squat_t = 0.0
+	vel = Vector2.ZERO
+	running = false
+	buf = ""
 	# Depois de três golpes seguidos ela cai, para não ficar presa no canto.
-	var fall := launch or hurt_chain >= 3
+	var fall := lift > 0.0 or hurt_chain >= 3
 	if fall:
 		hurt_chain = 0
-	super.take_hit(from_x, damage, knock, fall)
+	super.take_hit(from_x, damage, knock, maxf(lift, 150.0) if fall else 0.0, hint)
 	if not fall:
 		invuln = 0.3
 
-func tick(delta: float, dir: Vector2, jump: bool, attack: bool, special: bool) -> void:
-	attack_buffer = 0.2 if attack else maxf(attack_buffer - delta, 0.0)
-	combo_window = maxf(combo_window - delta, 0.0)
+func start_move(m: Dictionary) -> void:
+	hit_confirm = false
+	fired = false
+	rehit_t = 0.0
+	super.start_move(m)
+
+# --- comandos ----------------------------------------------------------
+
+## pad: {dir, run, jump, jump_held, attack, strong, toy, special}
+func tick(delta: float, pad: Dictionary) -> void:
+	var dir: Vector2 = pad["dir"]
+	for k in ["attack", "strong", "jump", "toy", "special"]:
+		if pad.get(k, false):
+			buf = k
+			buf_t = BUFFER
+	buf_t = maxf(buf_t - delta, 0.0)
+	if buf_t <= 0.0:
+		buf = ""
+	_track_run(delta, dir, pad.get("run", false))
 	if state_t > 1.0:
 		hurt_chain = 0
 	if tick_common(delta):
 		clamp_depth()
 		return
-	if special and meter >= METER_MAX and height <= 0.0:
-		meter = 0
-		invuln = 0.6
-		start_move(MOVES["spin"])
-
 	match state:
 		State.ATTACK:
 			_tick_attack(delta, dir)
 		State.JUMP:
-			_tick_air(delta, dir)
+			_tick_air(delta, dir, pad.get("jump_held", false))
 		_:
-			_tick_ground(delta, dir, jump)
+			_tick_ground(delta, dir)
 	clamp_depth()
 
-func _tick_ground(delta: float, dir: Vector2, jump: bool) -> void:
-	if attack_buffer > 0.0:
-		attack_buffer = 0.0
-		_chain_attack(dir)
-		return
-	if jump:
-		vy = 212.0
-		height = 0.1
-		jump_speed = dir.x * speed * 1.15
-		set_state(State.JUMP, "jump")
-		return
-	if dir.length() > 0.1:
-		world_x += dir.x * speed * delta
-		world_z += dir.y * depth_speed * delta
-		if absf(dir.x) > 0.1:
-			facing = 1 if dir.x > 0.0 else -1
-		state = State.WALK
-		play("walk")
-	else:
-		state = State.IDLE
-		play("idle")
+func _take(k: String) -> bool:
+	if buf == k:
+		buf = ""
+		return true
+	return false
 
-func _chain_attack(dir: Vector2) -> void:
+## Corre com dois toques para o lado ou segurando o botão de correr.
+func _track_run(delta: float, dir: Vector2, hold: bool) -> void:
+	tap_t = maxf(tap_t - delta, 0.0)
+	var d := 0 if absf(dir.x) < 0.5 else (1 if dir.x > 0.0 else -1)
+	if d != 0 and not had_dir:
+		if d == tap_dir and tap_t > 0.0:
+			running = true
+		tap_dir = d
+		tap_t = 0.28
+	had_dir = d != 0
+	if hold and dir.length() > 0.5:
+		running = true
+
+func _face(dir: Vector2) -> void:
 	if absf(dir.x) > 0.1:
 		facing = 1 if dir.x > 0.0 else -1
-	if combo_window <= 0.0:
-		combo_step = 0
-	start_move(MOVES[CHAIN[combo_step]])
-	combo_step = (combo_step + 1) % CHAIN.size()
 
-func _tick_attack(delta: float, dir: Vector2) -> void:
-	if height > 0.0:
-		_fall(delta, dir)
+func _tick_ground(delta: float, dir: Vector2) -> void:
+	if squat_t > 0.0:
+		# Agachadinha curta antes de sair do chão: dá peso sem atrasar o pulo.
+		squat_t -= delta
+		world_x += vel.x * delta
+		world_z += vel.y * delta
+		if squat_t <= 0.0:
+			_launch()
 		return
-	if anim == "spin":
-		world_x += dir.x * speed * 0.8 * delta
-		world_z += dir.y * depth_speed * 0.8 * delta
-	elif frame_index() <= int(move["to"]):
-		world_x += facing * float(move["step"]) * delta
-	var can_cancel := frame_index() > int(move["to"]) and anim in ["jab", "kick"]
-	if can_cancel and attack_buffer > 0.0:
-		attack_buffer = 0.0
-		combo_window = 0.1
-		_chain_attack(dir)
-	elif anim_done():
-		combo_window = 0.3
-		set_state(State.IDLE, "idle")
-
-func _tick_air(delta: float, dir: Vector2) -> void:
-	if attack_buffer > 0.0:
-		attack_buffer = 0.0
-		start_move(MOVES["air"])
-	elif vy < 0.0:
-		anim_t = maxf(anim_t, 0.11)
+	if buf == "special" and meter < METER_MAX:
+		buf = ""
+	if buf == "toy" and toy == "":
+		buf = ""
+	if _take("special"):
+		meter = 0
+		invuln = 2.0
+		vel = Vector2.ZERO
+		start_move(MOVES["special"])
+		return
+	if _take("toy"):
+		_use_toy(dir)
+		return
+	if _take("attack"):
+		_face(dir)
+		start_move(MOVES["dash" if running and absf(vel.x) > 95.0 else "m1"])
+		return
+	if _take("strong"):
+		_face(dir)
+		start_move(MOVES["s1"])
+		return
+	if _take("jump"):
+		squat_t = 0.06
+		play("squat", true)
+		return
+	var moving := dir.length() > 0.1
+	if not moving and running:
+		running = false
+		if absf(vel.x) > 90.0:
+			play("stop", true)
+	var top := RUN if running else WALK
+	var want := Vector2(dir.x * top, dir.y * top * DEPTH_RATE)
+	# Arranque e freada curtos: responde na hora, mas sem tranco.
+	var rate := 640.0
+	if not moving:
+		rate = 420.0 if anim == "stop" else 760.0
+	elif dir.x * vel.x < 0.0:
+		rate = 1000.0
+	vel = vel.move_toward(want, rate * delta)
+	world_x += vel.x * delta
+	world_z += vel.y * delta
+	if absf(dir.x) > 0.1:
+		var f := 1 if dir.x > 0.0 else -1
+		if f != facing:
+			turn_from = facing
+			facing = f
+			play("turn", true)
+	var pace := absf(vel.x) + absf(vel.y) * 1.5
+	state = State.WALK if pace > 14.0 else State.IDLE
+	if anim in ["turn", "land", "stop", "squat"] and not anim_done() and not (moving and anim == "stop") and not (moving and anim == "land" and frame_index() >= 1):
+		return
+	if moving or pace > 14.0:
+		var a := "run" if running and pace > 84.0 else "walk"
+		play(a)
+		# O passo acompanha a velocidade de verdade, para o pé não patinar.
+		anim_rate = clampf(pace / (RUN if a == "run" else WALK), 0.5, 1.25)
 	else:
-		anim_t = 0.0
+		play("idle")
+
+func _launch() -> void:
+	vy = JUMP_V
+	height = 0.1
+	jump_cut = false
+	air_used = false
+	set_state(State.JUMP, "jump")
+	jumped.emit()
+
+func _use_toy(dir: Vector2) -> void:
+	_face(dir)
+	toy_in_use = toy
+	toy_uses -= 1
+	var m: Dictionary = MOVES[TOYS[toy]["move"]]
+	if toy_uses <= 0:
+		toy = ""
+	vel = Vector2.ZERO
+	start_move(m)
+
+func _tick_air(delta: float, dir: Vector2, held: bool) -> void:
+	# Soltar o botão cedo encurta o pulo.
+	if not held and not jump_cut and vy > 90.0:
+		vy *= 0.55
+		jump_cut = true
+	if _take("attack") and not air_used:
+		air_used = true
+		_face(dir)
+		start_move(MOVES["airkick"])
+		return
+	if _take("strong"):
+		_face(dir)
+		pound_hang = 0.13
+		vy = 50.0
+		vel.x *= 0.3
+		start_move(MOVES["pound"])
+		return
+	_face(dir)
+	hold_frame(0 if vy > 130.0 else (1 if vy > 50.0 else (2 if vy > -50.0 else (3 if vy > -140.0 else 4))))
 	_fall(delta, dir)
 
 func _fall(delta: float, dir: Vector2) -> void:
-	jump_speed = move_toward(jump_speed, dir.x * speed, 160.0 * delta)
-	world_x += jump_speed * delta
-	world_z += dir.y * depth_speed * 0.5 * delta
+	var top := maxf(absf(vel.x), WALK)
+	vel.x = move_toward(vel.x, dir.x * top, 300.0 * delta)
+	vel.y = move_toward(vel.y, dir.y * WALK * DEPTH_RATE * 0.8, 200.0 * delta)
+	world_x += vel.x * delta
+	world_z += vel.y * delta
 	vy -= GRAVITY * delta
 	height += vy * delta
 	if height <= 0.0:
 		height = 0.0
 		vy = 0.0
-		set_state(State.IDLE, "idle")
+		vel *= 0.8
+		set_state(State.IDLE, "land")
 		landed.emit(self)
+
+func _tick_attack(delta: float, dir: Vector2) -> void:
+	var f := frame_index()
+	if anim == "pound":
+		pound_hang -= delta
+		if pound_hang <= 0.0 and vy > -300.0:
+			vy = -430.0
+		height += vy * delta
+		vy -= GRAVITY * delta * (0.3 if pound_hang > 0.0 else 1.0)
+		world_x += facing * 26.0 * delta
+		if height <= 0.0:
+			height = 0.0
+			vy = 0.0
+			vel = Vector2.ZERO
+			start_move(MOVES["pound_land"])
+			pound_landed.emit()
+			landed.emit(self)
+		return
+	if move.get("air", false):
+		_fall(delta, dir * 0.5)
+		return
+	if anim == "special":
+		_tick_special(delta, dir, f)
+	elif f >= int(move.get("lunge", 0)) and f <= int(move["to"]):
+		# No carrinho o avanço perde força aos poucos.
+		var st := float(move["step"]) * (1.0 - 0.14 * f if anim == "dash" else 1.0)
+		world_x += facing * st * delta
+	if move.has("fire") and not fired and f >= int(move["fire"]):
+		fired = true
+		toy_fired.emit(toy_in_use)
+	var can := f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))
+	if can and buf != "":
+		var nx: String = move["next"].get("m" if buf == "attack" else ("s" if buf == "strong" else ""), "")
+		if nx != "":
+			buf = ""
+			_face(dir)
+			start_move(MOVES[nx])
+			return
+		if buf == "jump" and hit_confirm and move.get("jump_cancel", false):
+			# Depois de jogar o zumbi para o alto, dá para pular atrás dele.
+			buf = ""
+			vel = Vector2(facing * 30.0, 0.0)
+			_launch()
+			return
+	if anim_done():
+		vel = Vector2.ZERO
+		set_state(State.IDLE, "idle")
+	elif f > int(move["cancel"]) and dir.length() > 0.5 and move["next"].is_empty() == false:
+		# No fim do golpe, andar já tira a Isis da pose.
+		vel = Vector2.ZERO
+		set_state(State.WALK, "walk")
+
+func _tick_special(delta: float, dir: Vector2, f: int) -> void:
+	invuln = maxf(invuln, 0.2)
+	if f >= int(move["from"]) and f <= int(move["to"]):
+		world_x += dir.x * 46.0 * delta
+		world_z += dir.y * 30.0 * delta
+		rehit_t += delta
+		if rehit_t > 0.24:
+			rehit_t = 0.0
+			already_hit.clear()
+	if not fired and f >= int(move["burst"]):
+		fired = true
+		special_burst.emit()
