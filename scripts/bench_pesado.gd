@@ -1,10 +1,15 @@
 extends Node2D
 ## Cena de teste pesada (cena "pesada-v1"): o jogo inteiro mais um fundo animado e
-## muitos sprites se mexendo ao mesmo tempo. Não muda regras do jogo.
+## muitos sprites com a arte nova (efeitos e frutas) se mexendo ao mesmo tempo. Não muda regras do jogo.
 
 const N_SPRITES := 160
 const N_LINHAS := 400
-const TEXTURA := preload("res://assets/sprites/bolinha.png")
+const TEXTURAS := [
+	preload("res://assets/sprites/fx_star.png"),
+	preload("res://assets/sprites/fx_confete.png"),
+	preload("res://assets/sprites/fx_bolha.png"),
+	preload("res://assets/sprites/frutas.png"),
+]
 
 var fundo: Node2D
 var sprites: Array = []
@@ -17,7 +22,7 @@ func _ready() -> void:
 	add_child(fundo)
 	for i in N_SPRITES:
 		var s := Sprite2D.new()
-		s.texture = TEXTURA
+		s.texture = TEXTURAS[i % TEXTURAS.size()]
 		s.z_index = 5
 		s.position = Vector2(randf_range(0, 640), randf_range(0, 360))
 		add_child(s)
