@@ -18,6 +18,7 @@ const DOSES := ["balloon", "shrink", "dance", "hiccup"]
 ## O jogo desenha o efeito pedido: poça, cabeça que salta, estouro, notas, confete...
 signal outro_fx(e: Enemy, what: String)
 signal died(e: Enemy)
+signal growled(e: Enemy)
 
 var kind: String = "bocejo"
 var info: Dictionary = {}
@@ -247,6 +248,7 @@ func _tick_attack(delta: float) -> void:
 		set_state(State.IDLE, "idle")
 
 func begin_windup() -> void:
+	growled.emit(self)
 	winding = true
 	move = {}
 	walk_v = Vector2.ZERO

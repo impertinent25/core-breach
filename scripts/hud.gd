@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 
 # --- pausa: volume e controle ---------------------------------------------
 
-const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO"]
+const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO"]
 ## Ordem em que a configuração pede os botões, com o nome mostrado na tela.
 const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", "PULAR"], ["toy", "BRINQUEDO"], ["special", "ESPECIAL"], ["run", "CORRER"], ["pause", "PAUSA"]]
 
@@ -59,20 +59,22 @@ func _input(event: InputEvent) -> void:
 		_close_menu()
 	elif event.is_action_pressed("move_up"):
 		menu_i = posmod(menu_i - 1, MENU.size())
+		game.audio.sfx("menu", 0.0)
 	elif event.is_action_pressed("move_down"):
 		menu_i = posmod(menu_i + 1, MENU.size())
+		game.audio.sfx("menu", 0.0)
 	elif event.is_action_pressed("move_left") or event.is_action_pressed("move_right"):
 		_turn(1 if event.is_action_pressed("move_right") else -1)
 	elif event.is_action_pressed("attack") or event.is_action_pressed("jump"):
 		match menu_i:
 			0:
 				_close_menu()
-			1, 2:
+			1, 2, 3:
 				_turn(1)
-			3:
+			4:
 				remap_i = 0
 				remap_new = {}
-			4:
+			5:
 				Settings.pad = {}
 				game._setup_input()
 				Settings.save()
@@ -87,11 +89,15 @@ func _turn(step: int) -> void:
 		Settings.music = clampi(Settings.music + step, 0, Settings.STEPS)
 	elif menu_i == 2:
 		Settings.sfx = clampi(Settings.sfx + step, 0, Settings.STEPS)
+	elif menu_i == 3:
+		Settings.voice = clampi(Settings.voice + step, 0, Settings.STEPS)
 	else:
 		return
 	game.audio.apply_volume()
 	if menu_i == 2:
 		game.audio.sfx("soco", 0.0)
+	elif menu_i == 3:
+		game.audio.say("locutor", "v_loc_bom", 1.0, 0.0, true)
 
 ## Cada botão apertado no controle vira o botão da ação pedida. Esc desiste.
 func _remap_input(event: InputEvent) -> void:
@@ -121,14 +127,14 @@ func _draw_menu() -> void:
 		return
 	PixelFont.centered(self, 48, "PAUSA", GOLD, 3)
 	for i in MENU.size():
-		var y := 94 + i * 20
+		var y := 88 + i * 18
 		var on := i == menu_i
 		var color := GOLD if on else CREAM
 		if on:
 			PixelFont.draw(self, Vector2(134, y), ">", GOLD)
 		PixelFont.draw(self, Vector2(146, y), MENU[i], color)
-		if i == 1 or i == 2:
-			var level := Settings.music if i == 1 else Settings.sfx
+		if i >= 1 and i <= 3:
+			var level: int = [Settings.music, Settings.sfx, Settings.voice][i - 1]
 			for k in Settings.STEPS:
 				draw_rect(Rect2(232 + k * 11, y + 2, 9, 8), color if k < level else Color("43324c"))
 	var pads := Input.get_connected_joypads()

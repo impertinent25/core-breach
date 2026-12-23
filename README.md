@@ -32,26 +32,30 @@ Qualquer controle que o Windows reconheça funciona, ligado antes ou depois de a
 
 ## Volume e sons
 
-A pausa tem volumes separados de música e efeitos, salvos entre as partidas. Um limitador no canal final segura os picos.
+A pausa tem volumes separados de música, efeitos e vozes, salvos entre as partidas. Um limitador no canal final segura os picos.
 
-Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Os que não tiverem arquivo continuam com o som original.
+A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. A Isis, os zumbis, os visitantes curados e um locutor falam em português.
+
+Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...). Os que não tiverem arquivo continuam com o som original.
 
 | Nome | Quando toca |
 |---|---|
-| `soco`, `chute`, `marreta` | golpe leve, chute e golpe forte acertando |
+| `soco`, `chute`, `marreta`, `final` | golpe leve, chute, golpe forte e golpe que fecha o combo |
 | `vento`, `vento_forte` | golpe saindo, antes de acertar |
-| `pulo`, `pouso` | pulo e queda no chão ou na parede |
-| `dor` | a Isis leva um golpe |
+| `pulo`, `pouso`, `dor` | pulo, queda no chão e a Isis levando um golpe |
 | `mordida`, `latido`, `uivo` | zumbi mordendo, Maria Flor mordendo e uivando no especial |
-| `fruta`, `energia` | pega uma fruta; energia cheia e começo do especial |
-| `explosao` | fim do especial, mergulho e patinho caindo |
-| `cura` | zumbi volta ao normal |
-| `quebra`, `pega` | caixa quebrando; pega maçã ou brinquedo |
-| `bolha`, `estouro` | bolha saindo e estourando |
-| `quack`, `ioio`, `giz`, `vacina` | patinho, ioiô, bicho de giz e Vacina Maluca |
-| `fala`, `vai` | letras das falas; seta de seguir em frente |
+| `fruta`, `energia`, `explosao` | pega uma fruta; energia cheia e começo do especial; fim do especial |
+| `cura`, `quebra`, `pega` | zumbi volta ao normal; caixa quebrando; pega maçã ou brinquedo |
+| `bolha`, `estouro`, `quack`, `ioio`, `giz`, `vacina` | brinquedos |
+| `derrete`, `amassa`, `desmonta`, `gruda`, `balao`, `encolhe`, `danca`, `soluco` | cada jeito de o zumbi sumir |
+| `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
-| `musica_fase` | música da fase, em laço |
+| `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
+| `v_isis_*`, `v_zumbi_*`, `v_curado`, `v_loc_*` | vozes; os grupos e as falas estão em `tools/gen_voz.py` |
+
+### Créditos das vozes
+
+As vozes são sintéticas, feitas com o [Piper](https://github.com/rhasspy/piper) e a voz pt-br "edresson", treinada no [TTS-Portuguese Corpus](https://github.com/Edresson/TTS-Portuguese-Corpus) de Edresson Casanova, sob licença CC BY 4.0. Cada personagem é essa mesma voz com altura e velocidade mudadas; nenhuma imita uma pessoa de verdade.
 
 ## Organização
 
@@ -85,7 +89,8 @@ Os personagens são bonecos 3D feitos por código, renderizados no Blender e con
 python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
 python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
-python3 gen_audio.py     # sons e música
+python3 gen_audio.py     # efeitos e música
+python3 gen_voz.py       # vozes; precisa do Piper e da voz pt-br (caminhos no começo do arquivo)
 ```
 
 Os outros arquivos de `tools/` são a base que esses usam e os estudos de estilo anteriores.

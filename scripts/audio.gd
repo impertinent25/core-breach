@@ -1,6 +1,7 @@
 class_name GameAudio
 extends Node
-## Toca efeitos em vários canais e a música em laço.
+## Toca efeitos em vários canais, vozes em canais próprios e a música em laço.
+## Sons com variações (soco1, soco2...) estão listados em sons.json; o jogo sorteia uma delas.
 ## Para trocar um som sem mexer no jogo, ponha um arquivo com o mesmo nome (.wav, .ogg ou .mp3)
 ## numa pasta "sons" ao lado do executável. A lista de nomes está no README.
 
@@ -17,6 +18,12 @@ var current: String = ""
 var cache: Dictionary = {}
 var last_played: Dictionary = {}
 var folders: Array[String] = []
+## Quantas variações cada som tem, e qual tocou por último, para não repetir.
+var variants: Dictionary = {}
+var last_pick: Dictionary = {}
+## Um canal por quem fala: ninguém fala por cima de si mesmo.
+var speakers: Dictionary = {}
+var quiet_until: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -32,11 +39,19 @@ func _ready() -> void:
 		p.volume_db = -5.0
 		add_child(p)
 		voices.append(p)
+	for who in ["isis", "outros", "locutor"]:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Vozes"
+		p.volume_db = -4.0
+		add_child(p)
+		speakers[who] = p
+	if FileAccess.file_exists(DIR + "sons.json"):
+		variants = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sons.json"))
 	apply_volume()
 
 ## Música e efeitos em canais separados, e um limitador no fim para a soma nunca estourar.
 func _setup_buses() -> void:
-	for bus_name in ["Musica", "Efeitos"]:
+	for bus_name in ["Musica", "Efeitos", "Vozes"]:
 		if AudioServer.get_bus_index(bus_name) < 0:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -51,6 +66,7 @@ func _setup_buses() -> void:
 func apply_volume() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), Settings.db(Settings.music))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vozes"), Settings.db(Settings.voice))
 
 func _exit_tree() -> void:
 	music.stop()
@@ -80,11 +96,26 @@ func stream(sound: String) -> AudioStream:
 	cache[sound] = s
 	return s
 
+## Escolhe uma das variações do som, diferente da última. Um arquivo do jogador com o nome
+## sem número (soco.wav) vale no lugar de todas.
+func pick(sound: String) -> AudioStream:
+	var n := int(variants.get(sound, 0))
+	if n <= 0:
+		return stream(sound)
+	var own := stream(sound)
+	if own != null:
+		return own
+	var i := randi() % n
+	if n > 1 and i == int(last_pick.get(sound, -1)):
+		i = (i + 1) % n
+	last_pick[sound] = i
+	return stream(sound + str(i + 1))
+
 func sfx(sound: String, pitch_spread: float = 0.06) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(last_played.get(sound, -9.0)) < SAME_GAP:
 		return
-	var s := stream(sound)
+	var s := pick(sound)
 	if s == null:
 		return
 	last_played[sound] = now
@@ -92,6 +123,21 @@ func sfx(sound: String, pitch_spread: float = 0.06) -> void:
 	next_voice = (next_voice + 1) % VOICES
 	p.stream = s
 	p.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
+	p.play()
+
+## Fala de um grupo (v_isis_golpe, v_loc_onda...). chance evita repetição; rest é o descanso
+## desse grupo em segundos. must interrompe a fala anterior de quem fala.
+func say(who: String, group: String, chance: float = 1.0, rest: float = 0.0, must: bool = false) -> void:
+	var p: AudioStreamPlayer = speakers[who]
+	var now := Time.get_ticks_msec() / 1000.0
+	if (p.playing and not must) or now < float(quiet_until.get(group, 0.0)) or randf() > chance:
+		return
+	var s := pick(group)
+	if s == null:
+		return
+	quiet_until[group] = now + rest
+	p.stream = s
+	p.pitch_scale = randf_range(0.97, 1.03)
 	p.play()
 
 func play_music(track: String) -> void:

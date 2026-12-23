@@ -8,6 +8,7 @@ const STEPS := 10
 ## Volumes de 0 a 10. O padrão é baixo de propósito.
 static var music: int = 4
 static var sfx: int = 5
+static var voice: int = 6
 ## Botões do controle trocados pelo jogador: ação -> número do botão. Vazio usa o padrão.
 static var pad: Dictionary = {}
 
@@ -17,6 +18,7 @@ static func load_all() -> void:
 		return
 	music = clampi(int(f.get_value("som", "musica", music)), 0, STEPS)
 	sfx = clampi(int(f.get_value("som", "efeitos", sfx)), 0, STEPS)
+	voice = clampi(int(f.get_value("som", "vozes", voice)), 0, STEPS)
 	var saved: Variant = f.get_value("controle", "botoes", {})
 	if saved is Dictionary:
 		pad = saved
@@ -25,6 +27,7 @@ static func save() -> void:
 	var f := ConfigFile.new()
 	f.set_value("som", "musica", music)
 	f.set_value("som", "efeitos", sfx)
+	f.set_value("som", "vozes", voice)
 	f.set_value("controle", "botoes", pad)
 	f.save(PATH)
 

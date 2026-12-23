@@ -322,6 +322,8 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 				talk_next.call()
 
 func _begin_play() -> void:
+	audio.say("locutor", "v_loc_inicio")
+	audio.say("isis", "v_isis_inicio")
 	_set_mode(Mode.PLAY)
 	go_timer = 2.0
 
@@ -392,6 +394,7 @@ func _tick_respawn(delta: float) -> void:
 	if lives <= 0:
 		audio.play_music("")
 		audio.sfx("derrota", 0.0)
+		audio.say("locutor", "v_loc_over", 1.0, 0.0, true)
 		_set_mode(Mode.OVER)
 		return
 	_revive()
@@ -401,7 +404,7 @@ func _continue_here() -> void:
 	lives = 3
 	score /= 2
 	continues += 1
-	audio.play_music("musica_fase")
+	audio.play_music("musica_final" if wave >= Stage.WAVES.size() - 2 else "musica_fase")
 	_set_mode(Mode.PLAY)
 	_revive()
 
@@ -454,6 +457,9 @@ func _tick_waves() -> void:
 		else:
 			go_timer = 2.6
 			audio.sfx("vai", 0.0)
+			audio.say("locutor", "v_loc_onda", 1.0, 0.0, true)
+			if wave >= Stage.WAVES.size() - 2:
+				audio.play_music("musica_final")      # reta final: a música aperta
 
 func _spawn_group() -> void:
 	var list: Array = Stage.WAVES[wave]["groups"][group]
@@ -475,6 +481,9 @@ func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	e.landed.connect(_on_landed)
 	e.bounced.connect(_on_bounced)
 	e.died.connect(_on_died)
+	e.growled.connect(func(z: Enemy) -> void:
+		if z.kind != "bolinha":
+			audio.say("outros", "v_zumbi_ataque", 0.3, 3.0))
 	e.outro_fx.connect(_on_outro_fx)
 	world.add_child(e)
 	enemies.append(e)
@@ -508,6 +517,8 @@ func _separate(delta: float) -> void:
 func _finish_stage() -> void:
 	score += lives * 1000
 	audio.sfx("vitoria", 0.0)
+	audio.say("locutor", "v_loc_fim", 1.0, 0.0, true)
+	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
 	_set_mode(Mode.CLEAR)
 
 # --- golpes ------------------------------------------------------------
@@ -531,6 +542,13 @@ func _resolve_hits() -> void:
 
 func _count_hit(e: Enemy) -> void:
 	hits += 1
+	# O locutor comemora as sequências grandes.
+	if hits == 6:
+		audio.say("locutor", "v_loc_bom", 1.0, 6.0)
+	elif hits == 12:
+		audio.say("locutor", "v_loc_otimo", 1.0, 6.0, true)
+	elif hits == 20:
+		audio.say("locutor", "v_loc_incrivel", 1.0, 6.0, true)
 	best_hits = maxi(best_hits, hits)
 	hits_timer = 1.8
 	last_enemy = e
@@ -561,6 +579,7 @@ func _hurt_player(from_x: float, m: Dictionary) -> void:
 	hits = 0
 	_impact(player.world_x, player.feet_y() - player.height - 26.0, player.z_index, m.get("heavy", false), m["sound"])
 	audio.sfx("dor")
+	audio.say("isis", "v_isis_dor", 0.8, 0.0, true)
 
 func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
 	hitstop = 0.1 if heavy else 0.05
@@ -573,6 +592,11 @@ func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
 
 func _on_died(e: Enemy) -> void:
 	score += e.score_value() + hits * 10
+	if e.kind != "bolinha":
+		audio.say("outros", "v_zumbi_derrota", 0.35, 1.5)
+	var how: String = {"melt": "derrete", "balloon": "balao", "shrink": "encolhe", "dance": "danca"}.get(e.death, "")
+	if how != "":
+		audio.sfx(how)
 	if e.death != "fruit":
 		for i in int(e.info["fruit"]):
 			_add_item("fruta", e.world_x + randf_range(-8.0, 8.0), e.world_z + randf_range(-4.0, 4.0), e.height + e.body_height * 0.5)
@@ -589,7 +613,12 @@ func _bury() -> void:
 
 func _on_isis_attack(a: Actor) -> void:
 	audio.sfx(a.move["swing"])
+	if a.move.get("heavy", false) and a.anim != "special":
+		audio.say("isis", "v_isis_golpe", 0.45)
+	elif a.anim == "inject":
+		audio.say("isis", "v_isis_vacina", 0.9)
 	if a.anim == "special":
+		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
 		flor.howl(player)
 		_strip("fx_ring", player.world_x, player.feet_y() - 4.0, player.z_index - 1, 12.0)
 
@@ -623,6 +652,7 @@ func _tick_special_show(delta: float) -> void:
 func _on_special_burst() -> void:
 	audio.sfx("uivo", 0.0)
 	audio.sfx("explosao")
+	audio.say("locutor", "v_loc_especial", 1.0, 0.0, true)
 	shake = 3.0
 	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
 	# Chuva de frutas na tela toda.
@@ -636,6 +666,7 @@ func _on_special_burst() -> void:
 # --- brinquedos --------------------------------------------------------
 
 func _on_toy(kind: String) -> void:
+	audio.say("isis", "v_isis_" + kind, 0.8)
 	var f := player.facing
 	var z := player.world_z
 	match kind:
@@ -778,15 +809,15 @@ func _on_outro_fx(e: Enemy, what: String) -> void:
 			_strip("fx_poca", x, e.feet_y() - 3.0, z - 1, 5.0)
 			_drops(x, e.feet_y() - 8.0, z, 4)
 		"squash":
-			audio.sfx("pouso")
+			audio.sfx("amassa")
 			_strip("fx_dust", x - 10.0, e.feet_y() - 3.0, z + 1, 12.0)
 			_strip("fx_dust", x + 10.0, e.feet_y() - 3.0, z + 1, 12.0)
 			_stars(x, e.feet_y() - 8.0, z, 5)
 		"head":
 			_pieces(e)
-			audio.sfx("estouro")
+			audio.sfx("desmonta")
 		"paf":
-			audio.sfx("pouso")
+			audio.sfx("gruda")
 			shake = maxf(shake, 2.0)
 			_strip("fx_slam", x, mid + 10.0, -4, 16.0)
 			_drops(x, mid, -4, 6)
@@ -808,7 +839,7 @@ func _on_outro_fx(e: Enemy, what: String) -> void:
 		"note":
 			_add_fx("fx_nota", x + randf_range(-12.0, 12.0), mid - 20.0, z + 2, {"frame": randi() % 3, "life": 0.9, "vy": -34.0, "vx": randf_range(-14.0, 14.0)})
 		"hic":
-			audio.sfx("bolha", 0.3)
+			audio.sfx("soluco", 0.2)
 			_add_fx("fx_bolhinha", x + e.facing * 6.0, mid - 12.0, z + 2, {"fps": 5.0, "life": 1.1, "vy": -40.0, "vx": randf_range(-12.0, 12.0)})
 		"bandage":
 			_add_fx("fx_curativo", x, mid - 6.0, z + 3, {"life": 1.0, "vy": -10.0})
@@ -866,6 +897,7 @@ func _farewell(e: Enemy) -> void:
 	happy.play("cured")
 	cured.append(happy)
 	rescued += 1
+	audio.say("outros", "v_curado", 0.5, 1.2)
 	_puff(x, happy.feet_y() - 16.0, happy.z_index, 6)
 	_add_fx("fx_heart", x, happy.feet_y() - e.body_height - 14.0, 500, {"fps": 5.0, "life": 1.3, "vy": -14.0})
 	if e.bandage:
@@ -985,6 +1017,7 @@ func _pick(it: Dictionary) -> void:
 		audio.sfx("fruta", 0.12)
 		if player.meter == Player.METER_MAX and before < Player.METER_MAX:
 			audio.sfx("energia", 0.0)
+			audio.say("locutor", "v_loc_energia", 1.0, 0.0, true)
 			_show_banner("ENERGIA DAS FRUTAS CHEIA!")
 		return
 	score += 200
@@ -994,6 +1027,7 @@ func _pick(it: Dictionary) -> void:
 		_add_fx("fx_heart", player.world_x, player.feet_y() - 56.0, 500, {"fps": 5.0, "life": 1.0, "vy": -14.0})
 	else:
 		player.give_toy(kind)
+		audio.say("isis", "v_isis_pega", 0.8)
 		_show_banner("BRINQUEDO: " + str(Player.TOYS[kind]["name"]))
 
 func _show_banner(text: String) -> void:
