@@ -1,0 +1,40 @@
+{
+ "cols": 6,
+ "rows": 5,
+ "w": 84,
+ "h": 76,
+ "ox": 42,
+ "oy": 64,
+ "anims": {
+  "idle": {
+   "row": 0,
+   "n": 4,
+   "fps": 7,
+   "loop": true
+  },
+  "walk": {
+   "row": 1,
+   "n": 6,
+   "fps": 15,
+   "loop": true
+  },
+  "bite": {
+   "row": 2,
+   "n": 3,
+   "fps": 14,
+   "loop": false
+  },
+  "howl": {
+   "row": 3,
+   "n": 2,
+   "fps": 8,
+   "loop": true
+  },
+  "happy": {
+   "row": 4,
+   "n": 4,
+   "fps": 9,
+   "loop": true
+  }
+ }
+}

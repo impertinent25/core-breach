@@ -1,249 +1,201 @@
 class_name Actor
 extends Node2D
+## Base de quem luta: posição no chão (x, z), altura, animação, dano e queda.
 
-enum Kind { PLAYER, BRAWLER, RUNNER }
-enum State { IDLE, WALK, JUMP, ATTACK, HURT, DOWN, WAKE }
+enum State { IDLE, WALK, JUMP, ATTACK, HURT, FLY, DOWN, WAKE, STUN }
 
-const Z_MIN := 6.0
-const Z_MAX := 42.0
-const GROUND := 156.0
-const DEPTH := 0.78
+const Z_MIN := 2.0
+const Z_MAX := 52.0
+## z = 0 é a borda da frente da tela; z maior fica mais ao fundo.
+const FRONT_Y := 174.0
+const DEPTH := 0.92
 const Z_TOL := 9.0
-const GRAVITY := 480.0
+const GRAVITY := 620.0
 
-var kind: Kind = Kind.PLAYER
+signal landed(actor: Actor)
+signal attack_started(actor: Actor)
+
+var sheet: String = "isis"
 var state: State = State.IDLE
 var facing: int = 1
 var world_x: float = 40.0
 var world_z: float = 22.0
 var height: float = 0.0
+var vx: float = 0.0
 var vy: float = 0.0
-var hp: int = 8
-var max_hp: int = 8
+var hp: int = 12
+var max_hp: int = 12
+var speed: float = 80.0
+var depth_speed: float = 54.0
 var invuln: float = 0.0
 var state_t: float = 0.0
-var attack_step: int = 0
-var combo_queued: bool = false
-var hit_applied: bool = false
-var anim_t: float = 0.0
+var flash: float = 0.0
 var dead: bool = false
-var has_token: bool = false
-var speed: float = 62.0
-var depth_speed: float = 42.0
+var gone: bool = false
+var half_width: float = 8.0
+var body_height: float = 42.0
 
+## Golpe em andamento; ver Player.MOVES e Enemy.TYPES para os campos.
+var move: Dictionary = {}
+var already_hit: Array = []
+
+var anim: String = ""
+var anim_t: float = 0.0
 var body: Sprite2D
 var shadow: Sprite2D
-var frames: Dictionary = {}
+var mat: ShaderMaterial
+var _info: Dictionary = {}
 
-func setup(p_kind: Kind, x: float, z: float) -> void:
-	kind = p_kind
+func build(p_sheet: String, x: float, z: float) -> void:
+	sheet = p_sheet
 	world_x = x
 	world_z = z
-	if kind == Kind.PLAYER:
-		max_hp = 8
-		speed = 68.0
-	elif kind == Kind.BRAWLER:
-		max_hp = 4
-		speed = 34.0
-		facing = -1
-	else:
-		max_hp = 2
-		speed = 58.0
-		facing = -1
 	hp = max_hp
-	shadow = Sprite2D.new()
-	shadow.texture = Art.texture_from(Art.shadow())
-	shadow.centered = true
-	shadow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_info = Sheets.meta(sheet)
+	shadow = Sheets.sprite("shadow")
+	shadow.scale = Vector2(half_width * 2.6 / 52.0, Sheets.ART)
 	add_child(shadow)
-	body = Sprite2D.new()
-	body.centered = true
-	body.offset = Vector2(0, -20)
-	body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	body = Sheets.sprite(sheet)
+	body.centered = false
+	mat = ShaderMaterial.new()
+	mat.shader = preload("res://scripts/flash.gdshader")
+	body.material = mat
 	add_child(body)
-	_cache_frames()
-	_sync_view()
+	play("idle")
+	sync_view()
 
-func _cache_frames() -> void:
-	var poses := ["idle", "walk", "attack", "hurt", "jump", "down"]
-	for pose in poses:
-		var list: Array = []
-		var count := 4 if pose == "walk" else 2
-		for i in count:
-			if kind == Kind.PLAYER:
-				list.append(Art.texture_from(Art.hero_frame(pose, i)))
-			else:
-				var label := "brawler" if kind == Kind.BRAWLER else "runner"
-				list.append(Art.texture_from(Art.enemy_frame(label, pose, i)))
-		frames[pose] = list
+# --- animação ----------------------------------------------------------
+
+func play(p_anim: String, restart: bool = false) -> void:
+	if anim == p_anim and not restart:
+		return
+	anim = p_anim
+	anim_t = 0.0
+
+func frame_index() -> int:
+	var a: Dictionary = _info["anims"][anim]
+	var i := int(anim_t * float(a["fps"]))
+	var n := int(a["n"])
+	return i % n if a["loop"] else mini(i, n - 1)
+
+func anim_done() -> bool:
+	var a: Dictionary = _info["anims"][anim]
+	return not a["loop"] and anim_t * float(a["fps"]) >= float(a["n"])
+
+func set_state(s: State, p_anim: String) -> void:
+	state = s
+	state_t = 0.0
+	play(p_anim, true)
+
+func sync_view() -> void:
+	position = Vector2(roundf(world_x * 2.0), roundf((feet_y() - height) * 2.0)) * 0.5
+	shadow.position = Vector2(0, roundf(height))
+	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
+	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
+	z_index = int(feet_y())
+	var a: Dictionary = _info["anims"][anim]
+	body.frame = int(a["row"]) * int(_info["cols"]) + frame_index()
+	body.flip_h = facing < 0
+	var ox := float(_info["ox"])
+	body.position = Vector2(-ox if facing > 0 else ox - float(_info["w"]), -float(_info["oy"])) * Sheets.ART
+	mat.set_shader_parameter("flash", 0.5 if flash > 0.0 else 0.0)
+
+# --- espaço ------------------------------------------------------------
 
 func feet_y() -> float:
-	return GROUND - world_z * DEPTH
-
-func is_downed() -> bool:
-	return state == State.DOWN or state == State.WAKE or dead
-
-func can_be_hit() -> bool:
-	return invuln <= 0.0 and not dead and state != State.DOWN and state != State.WAKE
+	return FRONT_Y - world_z * DEPTH
 
 func hurt_box() -> Rect2:
-	var fy := feet_y() - height
-	return Rect2(world_x - 7.0, fy - 36.0, 14.0, 36.0)
+	return Rect2(world_x - half_width, -height - body_height, half_width * 2.0, body_height)
 
+## Caixa do golpe no plano x/altura; a profundidade é testada à parte.
 func attack_box() -> Rect2:
-	var reach := 16.0 if attack_step < 3 else 20.0
-	var fy := feet_y() - height
-	var x := world_x + (4.0 if facing > 0 else -4.0 - reach)
-	return Rect2(x, fy - 28.0, reach, 18.0)
+	var reach := float(move.get("reach", 0.0))
+	var x := world_x if facing > 0 else world_x - reach
+	if move.get("around", false):
+		return Rect2(world_x - reach, -height - 52.0, reach * 2.0, 60.0)
+	return Rect2(x, -height - float(move.get("top", 40.0)), reach, float(move.get("tall", 34.0)))
 
 func attack_active() -> bool:
-	if state != State.ATTACK or hit_applied:
+	if state != State.ATTACK or move.is_empty() or anim != move["anim"]:
 		return false
-	var start := 0.07
-	var finish := 0.16 if attack_step < 3 else 0.2
-	return state_t >= start and state_t <= finish
+	var f := frame_index()
+	return f >= int(move["from"]) and f <= int(move["to"])
 
-func request_attack() -> void:
-	if state == State.ATTACK and attack_step < 3 and state_t > 0.12:
-		combo_queued = true
-		return
-	if state == State.IDLE or state == State.WALK or state == State.JUMP:
-		_begin_attack(1)
+func can_be_hit() -> bool:
+	return not dead and invuln <= 0.0 and state != State.DOWN and state != State.WAKE
 
-func _begin_attack(step: int) -> void:
-	state = State.ATTACK
-	attack_step = step
-	state_t = 0.0
-	hit_applied = false
-	combo_queued = false
+func is_busy() -> bool:
+	return dead or state in [State.HURT, State.FLY, State.DOWN, State.WAKE, State.STUN]
+
+# --- golpes e dano -----------------------------------------------------
+
+func start_move(m: Dictionary) -> void:
+	move = m
+	already_hit.clear()
+	set_state(State.ATTACK, m["anim"])
+	attack_started.emit(self)
 
 func take_hit(from_x: float, damage: int, knock: float, launch: bool) -> void:
-	if not can_be_hit():
-		return
-	hp -= damage
-	facing = -1 if from_x > world_x else 1
-	invuln = 0.18
-	if hp <= 0 or launch:
-		state = State.DOWN
-		state_t = 0.0
-		height = 0.0
-		vy = 0.0
-		world_x += knock * (-facing)
-		if hp <= 0:
-			dead = true
+	hp = maxi(hp - damage, 0)
+	flash = 0.09
+	var away := 1.0 if world_x >= from_x else -1.0
+	facing = int(-away)
+	if hp <= 0:
+		dead = true
+	if launch or dead or height > 0.0:
+		vx = away * maxf(knock, 90.0)
+		vy = 170.0
+		height = maxf(height, 0.1)
+		set_state(State.FLY, "fly")
 	else:
-		state = State.HURT
-		state_t = 0.0
-		world_x += knock * 0.45 * (-facing)
+		vx = away * knock
+		set_state(State.HURT, "hurt")
 
-func tick(delta: float, move: Vector2, jump_pressed: bool, attack_pressed: bool) -> void:
-	if dead and state != State.DOWN:
-		return
+## Avança os estados comuns. Devolve true quando o estado controla o corpo.
+func tick_common(delta: float) -> bool:
 	anim_t += delta
-	invuln = max(invuln - delta, 0.0)
 	state_t += delta
-
-	if state == State.DOWN:
-		height = 0.0
-		if state_t > 0.7:
-			if dead:
-				visible = false
-			elif kind == Kind.PLAYER:
-				state = State.WAKE
-				state_t = 0.0
-				invuln = 0.7
-			else:
-				state = State.WAKE
-				state_t = 0.0
-				invuln = 0.45
-		_sync_view()
-		return
-
-	if state == State.WAKE:
-		if state_t > 0.28:
-			state = State.IDLE
-		_sync_view()
-		return
-
-	if state == State.HURT:
-		if state_t > 0.22:
-			state = State.IDLE
-		_apply_air(delta)
-		_sync_view()
-		return
-
-	if attack_pressed:
-		request_attack()
-
-	if state == State.ATTACK:
-		var dur := 0.26 if attack_step < 3 else 0.34
-		if combo_queued and state_t >= dur - 0.08 and attack_step < 3:
-			_begin_attack(attack_step + 1)
-		elif state_t >= dur:
-			state = State.IDLE
-			attack_step = 0
-		_apply_air(delta)
-		_sync_view()
-		return
-
-	if jump_pressed and height <= 0.0 and state != State.JUMP:
-		vy = 150.0
-		state = State.JUMP
-		height = 0.1
-
-	var moving := move.length() > 0.1
-	if height <= 0.0:
-		if moving:
-			state = State.WALK
-			world_x += move.x * speed * delta
-			world_z = clamp(world_z + move.y * depth_speed * delta, Z_MIN, Z_MAX)
-			if abs(move.x) > 0.1:
-				facing = 1 if move.x > 0.0 else -1
-		else:
-			state = State.IDLE
-	else:
-		world_x += move.x * speed * 0.7 * delta
-		world_z = clamp(world_z + move.y * depth_speed * 0.5 * delta, Z_MIN, Z_MAX)
-		if abs(move.x) > 0.1:
-			facing = 1 if move.x > 0.0 else -1
-
-	_apply_air(delta)
-	world_z = clamp(world_z, Z_MIN, Z_MAX)
-	_sync_view()
-
-func _apply_air(delta: float) -> void:
-	if height > 0.0 or vy > 0.0:
-		vy -= GRAVITY * delta
-		height += vy * delta
-		if height <= 0.0:
-			height = 0.0
-			vy = 0.0
-			if state == State.JUMP:
-				state = State.IDLE
-
-func _sync_view() -> void:
-	var fy := feet_y()
-	position = Vector2(world_x, fy - height)
-	shadow.position = Vector2(0, height)
-	shadow.modulate.a = 0.7 if height < 2.0 else 0.35
-	z_index = int(world_z)
-	var pose := "idle"
+	invuln = maxf(invuln - delta, 0.0)
+	flash = maxf(flash - delta, 0.0)
 	match state:
-		State.WALK:
-			pose = "walk"
-		State.ATTACK:
-			pose = "attack"
 		State.HURT:
-			pose = "hurt"
-		State.JUMP:
-			pose = "jump"
-		State.DOWN, State.WAKE:
-			pose = "down"
-	var list: Array = frames.get(pose, frames["idle"])
-	var idx := int(anim_t * 8.0) % list.size()
-	body.texture = list[idx]
-	body.flip_h = facing < 0
-	if invuln > 0.0 and int(anim_t * 20.0) % 2 == 0:
-		body.modulate = Color(1, 1, 1, 0.45)
-	else:
-		body.modulate = Color.WHITE
+			world_x += vx * delta
+			vx = move_toward(vx, 0.0, 420.0 * delta)
+			if state_t > 0.26:
+				set_state(State.IDLE, "idle")
+			return true
+		State.FLY:
+			world_x += vx * delta
+			vy -= GRAVITY * delta
+			height += vy * delta
+			if height <= 0.0:
+				height = 0.0
+				if vy < -150.0:
+					vy = -vy * 0.32
+					vx *= 0.5
+					height = 0.1
+				else:
+					vx = 0.0
+					set_state(State.DOWN, "down")
+				landed.emit(self)
+			return true
+		State.DOWN:
+			if dead:
+				if state_t > 0.45:
+					gone = true
+			elif state_t > 0.5:
+				set_state(State.WAKE, "wake")
+			return true
+		State.WAKE:
+			if state_t > 0.28:
+				invuln = maxf(invuln, wake_invuln())
+				set_state(State.IDLE, "idle")
+			return true
+	return false
+
+func wake_invuln() -> float:
+	return 0.25
+
+func clamp_depth() -> void:
+	world_z = clampf(world_z, Z_MIN, Z_MAX)

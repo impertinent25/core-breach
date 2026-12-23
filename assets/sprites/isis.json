@@ -1,0 +1,94 @@
+{
+ "cols": 8,
+ "rows": 14,
+ "w": 160,
+ "h": 140,
+ "ox": 68,
+ "oy": 124,
+ "anims": {
+  "idle": {
+   "row": 0,
+   "n": 6,
+   "fps": 7,
+   "loop": true
+  },
+  "walk": {
+   "row": 1,
+   "n": 8,
+   "fps": 14,
+   "loop": true
+  },
+  "jab": {
+   "row": 2,
+   "n": 4,
+   "fps": 20,
+   "loop": false
+  },
+  "kick": {
+   "row": 3,
+   "n": 4,
+   "fps": 20,
+   "loop": false
+  },
+  "slam": {
+   "row": 4,
+   "n": 6,
+   "fps": 17,
+   "loop": false
+  },
+  "jump": {
+   "row": 5,
+   "n": 2,
+   "fps": 10,
+   "loop": false
+  },
+  "airkick": {
+   "row": 6,
+   "n": 3,
+   "fps": 16,
+   "loop": false
+  },
+  "spin": {
+   "row": 7,
+   "n": 8,
+   "fps": 18,
+   "loop": false
+  },
+  "hurt": {
+   "row": 8,
+   "n": 2,
+   "fps": 12,
+   "loop": false
+  },
+  "fly": {
+   "row": 9,
+   "n": 2,
+   "fps": 8,
+   "loop": false
+  },
+  "down": {
+   "row": 10,
+   "n": 1,
+   "fps": 6,
+   "loop": false
+  },
+  "wake": {
+   "row": 11,
+   "n": 2,
+   "fps": 8,
+   "loop": false
+  },
+  "win": {
+   "row": 12,
+   "n": 4,
+   "fps": 7,
+   "loop": true
+  },
+  "hug": {
+   "row": 13,
+   "n": 2,
+   "fps": 5,
+   "loop": true
+  }
+ }
+}

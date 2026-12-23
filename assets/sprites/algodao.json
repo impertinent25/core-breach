@@ -1,0 +1,64 @@
+{
+ "cols": 6,
+ "rows": 9,
+ "w": 224,
+ "h": 184,
+ "ox": 92,
+ "oy": 158,
+ "anims": {
+  "idle": {
+   "row": 0,
+   "n": 4,
+   "fps": 5,
+   "loop": true
+  },
+  "walk": {
+   "row": 1,
+   "n": 6,
+   "fps": 8,
+   "loop": true
+  },
+  "windup": {
+   "row": 2,
+   "n": 2,
+   "fps": 8,
+   "loop": true
+  },
+  "attack": {
+   "row": 3,
+   "n": 4,
+   "fps": 14,
+   "loop": false
+  },
+  "hurt": {
+   "row": 4,
+   "n": 2,
+   "fps": 10,
+   "loop": false
+  },
+  "fly": {
+   "row": 5,
+   "n": 2,
+   "fps": 9,
+   "loop": true
+  },
+  "down": {
+   "row": 6,
+   "n": 1,
+   "fps": 4,
+   "loop": false
+  },
+  "wake": {
+   "row": 7,
+   "n": 1,
+   "fps": 6,
+   "loop": false
+  },
+  "cured": {
+   "row": 8,
+   "n": 4,
+   "fps": 8,
+   "loop": true
+  }
+ }
+}
