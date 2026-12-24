@@ -36,7 +36,7 @@ A pausa tem volumes separados de música, efeitos e vozes, salvos entre as parti
 
 A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. A Isis, os zumbis, os visitantes curados e um locutor falam em português.
 
-Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...). Os que não tiverem arquivo continuam com o som original.
+Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...); arquivos numerados (`soco1.wav`, `soco2.wav`...) viram as variações. Os que não tiverem arquivo continuam com o som original.
 
 | Nome | Quando toca |
 |---|---|
@@ -51,11 +51,12 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 | `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
 | `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
-| `v_isis_*`, `v_zumbi_*`, `v_curado`, `v_loc_*` | vozes; os grupos e as falas estão em `tools/gen_voz.py` |
+| `v_zumbi_*`, `v_curado`, `v_loc_*` | vozes sintéticas; os grupos e as falas estão em `tools/gen_voz.py` |
+| `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
 
 ### Créditos das vozes
 
-As vozes são sintéticas, feitas com o [Piper](https://github.com/rhasspy/piper) e a voz pt-br "edresson", treinada no [TTS-Portuguese Corpus](https://github.com/Edresson/TTS-Portuguese-Corpus) de Edresson Casanova, sob licença CC BY 4.0. Cada personagem é essa mesma voz com altura e velocidade mudadas; nenhuma imita uma pessoa de verdade.
+As vozes do locutor, dos zumbis e dos visitantes são sintéticas, feitas com o [Kokoro](https://github.com/hexgrad/kokoro) v1.0 (licença Apache 2.0), vozes pt-br `pm_alex` e `pm_santa`, pelo pacote [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Nenhuma imita uma pessoa de verdade.
 
 ## Organização
 
@@ -90,7 +91,7 @@ python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
 python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
-python3 gen_voz.py       # vozes; precisa do Piper e da voz pt-br (caminhos no começo do arquivo)
+python3 gen_voz.py       # vozes; precisa do kokoro-onnx e do modelo (ver o começo do arquivo)
 ```
 
 Os outros arquivos de `tools/` são a base que esses usam e os estudos de estilo anteriores.

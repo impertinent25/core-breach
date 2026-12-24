@@ -21,6 +21,8 @@ var folders: Array[String] = []
 ## Quantas variações cada som tem, e qual tocou por último, para não repetir.
 var variants: Dictionary = {}
 var last_pick: Dictionary = {}
+## Quantas variações numeradas o jogador pôs na pasta de sons para cada som.
+var own_count: Dictionary = {}
 ## Um canal por quem fala: ninguém fala por cima de si mesmo.
 var speakers: Dictionary = {}
 var quiet_until: Dictionary = {}
@@ -97,19 +99,34 @@ func stream(sound: String) -> AudioStream:
 	return s
 
 ## Escolhe uma das variações do som, diferente da última. Um arquivo do jogador com o nome
-## sem número (soco.wav) vale no lugar de todas.
+## sem número (soco.wav) vale no lugar de todas; numerados (soco1.wav, soco2.wav...) viram as
+## variações, quantos houver em sequência.
 func pick(sound: String) -> AudioStream:
-	var n := int(variants.get(sound, 0))
-	if n <= 0:
-		return stream(sound)
 	var own := stream(sound)
 	if own != null:
 		return own
+	if not own_count.has(sound):
+		var c := 0
+		while c < 9 and _own_file(sound + str(c + 1)):
+			c += 1
+		own_count[sound] = c
+	var n := int(own_count[sound])
+	if n <= 0:
+		n = int(variants.get(sound, 0))
+	if n <= 0:
+		return null
 	var i := randi() % n
 	if n > 1 and i == int(last_pick.get(sound, -1)):
 		i = (i + 1) % n
 	last_pick[sound] = i
 	return stream(sound + str(i + 1))
+
+func _own_file(sound: String) -> bool:
+	for folder in folders:
+		for type in TYPES:
+			if FileAccess.file_exists(folder.path_join(sound + "." + type)):
+				return true
+	return false
 
 func sfx(sound: String, pitch_spread: float = 0.06) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
