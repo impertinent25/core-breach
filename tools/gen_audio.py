@@ -98,6 +98,28 @@ def hit(i, body=170, drop=22, ln=.16, crack=.5, grit=.5, tail=.0, sub=.0):
     return np.tanh((a + b + c + d) * 1.6)
 
 
+def soco(i):
+    """Soco: "pof" curto e abafado, como almofada. Sem estalo agudo."""
+    v = (1.0, .92, 1.1)[i % 3]
+    n, t = T(.12)
+    tapa = filt(noise(n), 1100 * v) * np.exp(-t * 70) * .8
+    corpo = osc(125 * v * np.exp(-t * 16) + 55, n, "sin") * np.exp(-t * 38)
+    return filt(np.tanh((tapa + corpo) * 1.3), 2200)
+
+
+def chute(i):
+    """Chute: sopro curto e depois um "tum" mais grave e mais longo que o soco."""
+    v = (1.0, 1.07, .94)[i % 3]
+    n, t = T(.24)
+    d = .035                                                # o sopro vem antes da batida
+    sopro = filt(noise(n), (350 * v, 900 * v), "band") * np.clip(np.sin(np.pi * t / d), 0, 1) * (t < d) * .35
+    tb = np.maximum(t - d, 0)
+    on = t >= d
+    corpo = osc(82 * v * np.exp(-tb * 9) + 44, n, "sin") * np.exp(-tb * 17) * on
+    couro = filt(noise(n), (240 * v, 700 * v), "band") * np.exp(-tb * 45) * on * .9
+    return filt(np.tanh((sopro + corpo + couro) * 1.3), 1800)
+
+
 def whoosh(i, ln, f0, f1):
     n, t = T(ln * (1, .9, 1.1)[i % 3])
     x = noise(n)
@@ -128,8 +150,8 @@ def brass(notes, ln, n=None):
 
 
 def sfx():
-    save("soco", lambda i: hit(i, 190, 24, .13, .6, .45), .6, 3)
-    save("chute", lambda i: hit(i, 150, 18, .17, .5, .7, sub=.3), .65, 3)
+    save("soco", soco, .42, 3)
+    save("chute", chute, .46, 3)
     save("marreta", lambda i: hit(i, 120, 13, .26, .7, .9, tail=.1, sub=.7), .75, 3)
     # Golpe que fecha o combo: mais grave, com estalo de metal e cauda longa.
     def final(i):

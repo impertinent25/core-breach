@@ -33,18 +33,18 @@ func _ready() -> void:
 	folders = [OS.get_executable_path().get_base_dir().path_join("sons"), "user://sons"]
 	music = AudioStreamPlayer.new()
 	music.bus = "Musica"
-	music.volume_db = -11.0
+	music.volume_db = -15.0
 	add_child(music)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Efeitos"
-		p.volume_db = -5.0
+		p.volume_db = -11.0
 		add_child(p)
 		voices.append(p)
 	for who in ["isis", "outros", "locutor"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Vozes"
-		p.volume_db = -4.0
+		p.volume_db = -6.0
 		add_child(p)
 		speakers[who] = p
 	if FileAccess.file_exists(DIR + "sons.json"):

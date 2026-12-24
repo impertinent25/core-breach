@@ -450,7 +450,8 @@ func _tick_waves() -> void:
 			alive += 1
 	if group < groups.size() and alive <= 1:
 		_spawn_group()
-	elif group >= groups.size() and enemies.is_empty() and cured.is_empty():
+	# Libera a fase assim que o último cai: não espera a cena de derrota nem o visitante sair.
+	elif group >= groups.size() and alive == 0:
 		locked = false
 		wave += 1
 		if wave >= Stage.WAVES.size():
@@ -919,14 +920,14 @@ func _tick_cured(delta: float) -> void:
 	for a in cured.duplicate():
 		a.anim_t += delta
 		a.state_t += delta
-		if a.anim == "cured" and a.anim_done():
+		if a.anim == "cured" and a.state_t > 0.8:
 			# Sai correndo pelo lado mais perto da tela.
 			a.facing = 1 if a.world_x > cam_x + VIEW_W * 0.5 else -1
 			a.play("crun")
 		if a.anim == "crun":
-			a.world_x += a.facing * 130.0 * delta
+			a.world_x += a.facing * 210.0 * delta
 		a.sync_view()
-		if a.world_x < cam_x - 30.0 or a.world_x > cam_x + VIEW_W + 30.0 or a.state_t > 5.0:
+		if a.world_x < cam_x - 30.0 or a.world_x > cam_x + VIEW_W + 30.0 or a.state_t > 3.5:
 			a.queue_free()
 			cured.erase(a)
 
