@@ -35,7 +35,8 @@ static func light() -> Color:
 
 ## Passa a escolha para o desenho da personagem.
 static func apply(actor: Actor) -> void:
-	var who := actor.sheet
+	# Montada na loba gigante, a folha é outra, mas a roupa é a mesma da Isis.
+	var who := "isis" if actor.sheet == "loba" else actor.sheet
 	if not PARTS.has(who) or actor.mat == null:
 		return
 	var neon := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -44,6 +45,6 @@ static func apply(actor: Actor) -> void:
 		neon[i + 1] = 1.0 if is_on(who, i) else 0.0
 		edge[i + 1] = EDGES[who][i]
 	actor.mat.set_shader_parameter("edge", edge)
-	actor.mat.set_shader_parameter("parts", load(Sheets.DIR + who + "_pecas.png"))
+	actor.mat.set_shader_parameter("parts", load(Sheets.DIR + actor.sheet + "_pecas.png"))
 	actor.mat.set_shader_parameter("neon", neon)
 	actor.mat.set_shader_parameter("glow", light())

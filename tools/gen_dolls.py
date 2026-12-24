@@ -334,7 +334,7 @@ def flor(d, p):
             d.ell((5, 6.6 * s, -4), (6, 5.6, 5.4), M(FUR2))
         d.ell((9.5, 0, -3.5), (6.4, 5.4, 4.6), M(FUR2))
         d.ell((15.2, 0, -1.6), (2, 2.6, 1.9), M(BLACK))
-        mark(d, "flor", r, g["face"])
+        mark(d, g.get("kind", "flor"), r, g["face"])
         if g["face"] == "howl":
             d.ell((12, 0, -8), (3.4, 3, 3.4), mat("#a83a50", .5))
         elif g["face"] == "bite":
@@ -342,6 +342,21 @@ def flor(d, p):
         d.ell((-3, -7, 11), (3.6, 3, 2.4), M(F_BOW_B)); d.ell((3, -7, 11.6), (3.6, 3, 2.4), M(F_BOW_B)); d.ell((0, -8, 11.4), 1.8, M(F_BOW_A))
     d.obj(unit("torus"), T(8, 0, b + 5) @ R("Y", 35) @ S(7, 7, 5), M(F_COLLAR))
     d.ell((14, -1, b + 2), 2.2, M(F_TAG))
+
+
+def loba(d, p):
+    """Maria Flor gigante, com a Isis montada nas costas. p = {"w": pose da loba, "i": pose da Isis}."""
+    base, w, K = d.base, p["w"], 2.9
+    d.base = base @ S(K, K, K)
+    flor(d, dict(w, kind="loba"))
+    # A Isis vai sentada no lombo e acompanha a inclinação da loba.
+    b = 13 + w.get("z", 0)
+    seat = T(w["off"][0], 0, w["off"][1]) @ T(0, 0, b) @ R("Y", w["rot"]) @ T(-8.5, 0, 10.6 - 4 * w.get("sit", 0))
+    at = seat.translation * K
+    d.base = base @ T(at.x, 0, at.z) @ R("Y", w["rot"] * .7) @ T(0, 0, -9)
+    d.m = Matrix.Identity(4)
+    isis(d, p["i"])
+    d.base = base
 
 
 def flor_anims():
@@ -866,6 +881,7 @@ def mamae_anims():
 DOLLS = {
     "mamae": (mamae, mamae_anims, 128, 176, 62, 160, 22),
     "isis": (isis, isis_anims, 160, 140, 68, 124, 22), "flor": (flor, flor_anims, 84, 76, 42, 64, 22),
+    "loba": (loba, None, 292, 232, 132, 204, 22),
     "bocejo": (lambda d, p: zombie(d, p, BOCEJO), lambda: zombie_anims(), 132, 112, 62, 98, 22),
     "rodinha": (lambda d, p: zombie(d, p, RODINHA), lambda: zombie_anims(run=True), 124, 104, 58, 90, 22),
     "algodao": (lambda d, p: zombie(d, p, ALGODAO), lambda: zombie_anims(big=True), 224, 184, 92, 158, 22),
@@ -886,7 +902,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     quick = "--rapido" in sys.argv
     sample = "--amostra" in sys.argv              # só um quadro de cada, para olhar o modelo
-    names = [a for a in sys.argv[1:] if a in DOLLS] or list(DOLLS)
+    names = [a for a in sys.argv[1:] if a in DOLLS] or [k for k in DOLLS if DOLLS[k][1]]
     for n in names:
         build, anims, w, h, ox, oy, smp = DOLLS[n]
         A = anims()

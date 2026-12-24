@@ -44,6 +44,8 @@ var dead: bool = false
 var gone: bool = false
 var half_width: float = 8.0
 var body_height: float = 42.0
+## Folga na profundidade para acertar quem é muito largo (o coração da máquina).
+var deep: float = 0.0
 ## Limites da arena: quem voa bate e volta.
 var bound_l: float = -INF
 var bound_r: float = INF

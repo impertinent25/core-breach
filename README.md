@@ -14,7 +14,9 @@ Esta versão tem a fase 1 com nove lugares e 11 ondas, e o que se faz muda de um
 | Túnel dos espelhos | o reflexo mostra quais enfeites são zumbis disfarçados; um espelho se mexe ao contrário e, quebrado, puxa a Isis para dentro: um trecho se joga com a Maria Flor (mordida, bote e uivo) | Madame Reflexo: copia golpe repetido (mudar de golpe quebra a cópia) e se divide em três; só a verdadeira não tem reflexo |
 | Achados e Perdidos | juntar três peças da caixinha de música e defendê-la; bater no pião, no tambor e no urso faz os brinquedos ajudarem | |
 | Trem fantasma | luta em vagões abertos, com vãos e placas baixas; soltar o engate manda a horda embora e a locomotiva acorda com fome | |
-| Torre do parque | a última subida | Barão Algodão: voa numa nuvem e desce para bater |
+| Torre do parque | elevador de dois pratos que funciona como gangorra: cair com força de um lado joga para o alto quem está do outro; quatro andares abertos | Barão Algodão, no telhado: voa numa nuvem que fura com golpe forte ou pulo em cima, e a torre se inclina com ele |
+| Coração da máquina | as quatro peças dos capangas acordam o parque inteiro; as frutas fazem a Maria Flor virar loba gigante, com a Isis montada | a máquina: só apanha com a porta do coração aberta; suga e cospe caramelos, solta engrenagens, sobe a calda e copia golpe repetido. No fim, golpe médio e forte juntos |
+| Portão ao amanhecer | a onda de sorvete leva todos até a saída e o parque curado se despede | |
 
 Um lugar vira o outro aos poucos: a parede se desfaz em pontinhos, a cor muda devagar e as peças do lugar seguinte começam a aparecer antes.
 
@@ -136,6 +138,8 @@ python3 fase32.py        # portão, feira, trilho, poço, balão e peças de sub
 python3 fase32b.py       # espelhos, achados e perdidos e trem
 python3 passagens.py     # chão que troca aos poucos entre os lugares (depois dos dois de cima)
 python3 sons_lote2.py    # caixinha, canos, vidro e apito
+python3 fase32c.py       # torre, nuvens, coração da máquina, onda e amanhecer
+python3 sons_lote3.py    # gangorra, nuvens, máquina e onda de sorvete
 python3 passantes.py     # objetos que passam no trilho do fundo
 python3 logo.py          # logo do menu
 ```

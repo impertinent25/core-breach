@@ -2,32 +2,37 @@ class_name Stage
 extends RefCounted
 ## Dados da fase 1: os lugares do parque, as ondas, as peças de subir, as tarefas e as falas.
 
-const WIDTH := 18150.0
+const WIDTH := 19250.0
 const VIEW_W := 320.0
 ## Lugares da fase: [começo, nome, cor que tinge o fundo distante, tema]. O tema escolhe os objetos do trilho,
 ## as partículas e o evento de cenário: 0 carrossel, 1 calda, 2 espelhos, 3 torre.
 const ZONES := [[0.0, "PARQUE LUA DOCE", Color(1, 1, 1), 0], [940.0, "BASTIDORES DO CARROSSEL", Color(1, 1, 1), 0], [2500.0, "TRILHO DESGOVERNADO", Color(1, 1, 1), 0],
 	[10900.0, "TORRE DA CALDA DE MENTA", Color(0.62, 1.0, 0.82), 1], [11640.0, "VOO DE BALÃO", Color(0.62, 1.0, 0.82), 1],
 	[12650.0, "TÚNEL DOS ESPELHOS", Color(0.7, 0.85, 1.25), 2], [14300.0, "ACHADOS E PERDIDOS", Color(1.1, 0.85, 0.9), 2],
-	[14850.0, "TREM FANTASMA", Color(0.9, 0.75, 1.2), 3], [17050.0, "TORRE DO PARQUE", Color(1.2, 0.8, 1.05), 3]]
+	[14850.0, "TREM FANTASMA", Color(0.9, 0.75, 1.2), 3], [17050.0, "TORRE DO PARQUE", Color(1.2, 0.8, 1.05), 3],
+	[17600.0, "CORAÇÃO DA MÁQUINA", Color(1.2, 0.8, 1.05), 3], [18150.0, "PORTÃO AO AMANHECER", Color(1.2, 0.8, 1.05), 3]]
 ## O capanga de cada tema.
 const BOSSES := ["manivela", "canudo", "reflexo", "barao"]
 ## Paredes da fase, da esquerda para a direita, uma a cada 550 unidades. No meio, o trilho repete três peças.
 const TILE := 550.0
 const WALLS_IN := ["parede_p0", "parede_p1", "parede0", "parede1", "parede_t0"]
 const WALLS_RIDE := ["parede_t1", "parede_t3", "parede_t2"]
-const WALLS_OUT := ["parede_t4", "poco", "parede_v0", "parede_v1", "parede_e0", "parede_e1", "parede_e2", "parede_a0", "", "", "", "", "parede_d0", "parede_d1"]
-const TILES := 33
+const WALLS_OUT := ["parede_t4", "poco", "parede_v0", "parede_v1", "parede_e0", "parede_e1", "parede_e2", "parede_a0", "", "", "", "", "", "coracao", "parede_m0", "parede_p0"]
+const TILES := 35
 ## Trechos com cena própria: onde o cavalinho espera, onde o trilho acaba, a câmera do poço e o topo dele.
 const RIDE_X := 2400.0
 const RIDE_END := 10640.0
 const SHAFT_CAM := 11115.0
 const SHAFT_TOP := 408.0
 const FLIGHT_END := 12395.0
-## Câmera na chegada à torre do parque, depois do trem fantasma (as quatro peças vazias são dele).
+## Câmera no elevador da torre, no coração da máquina e no portão ao amanhecer. As peças vazias da parede são do
+## trem e do elevador, que desenham o próprio cenário.
 const TOWER := 17060.0
+const HEART := 17715.0
+const DAWN := 18170.0
+const DAWN_END := 18740.0
 ## Quanto do céu aberto aparece em cada ponto: [x, 0 a 1], ligado em linha reta de um ponto ao outro.
-const OPEN_SKY := [[0.0, 1.0], [640.0, 1.0], [1080.0, 0.0], [2330.0, 0.0], [2660.0, 1.0], [10620.0, 1.0], [10900.0, 0.0], [11500.0, 0.0], [11560.0, 1.0], [12480.0, 1.0], [12720.0, 0.0], [14060.0, 0.0], [14300.0, 1.0], [17000.0, 1.0], [17050.0, 0.0]]
+const OPEN_SKY := [[0.0, 1.0], [640.0, 1.0], [1080.0, 0.0], [2330.0, 0.0], [2660.0, 1.0], [10620.0, 1.0], [10900.0, 0.0], [11500.0, 0.0], [11560.0, 1.0], [12480.0, 1.0], [12720.0, 0.0], [14060.0, 0.0], [14300.0, 1.0]]
 
 static func wall_name(i: int) -> String:
 	if i < WALLS_IN.size():
@@ -102,33 +107,35 @@ const WAVES := [
 		[1, "MARIA FLOR", "AU! (OLHA! A CAIXINHA DE MÚSICA DA MAMÃE!)"],
 		[0, "ISIS", "FALTAM TRÊS PEÇAS. VAMOS MONTAR!"]],
 		"groups": []},
-	# --- torre do parque ---
-	{"cam": 17120.0, "after": "trem", "talk": [
-		[1, "MARIA FLOR", "SNIF... AUUU! (O ÚLTIMO CHEIRO VEM LÁ DE CIMA, DA TORRE!)"],
-		[0, "ISIS", "FALTA SÓ UM CAPANGA. VAMOS SUBIR!"]],
-		"groups": [
-		[["morcegoma", "T", 12.0], ["morcegoma", "T", 28.0], ["morcegoma", "T", 44.0], ["pirulito", "D", 30.0]],
-		[["chiclete", "D", 24.0], ["gelado", "E", 12.0], ["pipoca", "T", 40.0], ["pipoca", "T", 20.0]]]},
-	{"cam": 17760.0, "talk": [
+	# --- torre do parque: o elevador e o topo ficam no mesmo lugar (ver CenaTorre) ---
+	{"cam": TOWER, "after": "trem", "hold": "elevador", "talk": [
+		[1, "MARIA FLOR", "SNIF... AUUU! (O ÚLTIMO CHEIRO VEM LÁ DE CIMA!)"],
+		[0, "ISIS", "ESTE ELEVADOR É UMA GANGORRA!"]],
+		"groups": []},
+	{"cam": TOWER, "after": "elevador", "talk": [
 		[0, "ISIS", "BARÃO ALGODÃO! DESCE DESSA NUVEM!"],
-		[1, "MARIA FLOR", "GRRR... AU! (QUANDO ELE DESCER, É A NOSSA VEZ.)"]],
+		[1, "MARIA FLOR", "GRRR... AU! (ENTÃO A GENTE ESTOURA ELA!)"]],
 		"groups": [
-		[["barao", "D", 28.0]]]},
+		[["barao", "T", 28.0]]]},
+	# --- coração da máquina: ver CenaCoracao ---
+	{"cam": HEART, "after": "virada", "hold": "coracao", "talk": [
+		[0, "ISIS", "O PARQUE INTEIRO ERA A MÁQUINA! E ELA É ENORME!"],
+		[1, "MARIA FLOR", "AU! (ME DÁ AS FRUTAS. EU TAMBÉM VOU FICAR!)"]],
+		"groups": []},
+	# --- portão ao amanhecer: ver CenaManha ---
+	{"cam": DAWN_END, "after": "coracao", "hold": "amanhecer", "groups": []},
 ]
 
 ## Caixas de brindes: [x, z, item]. "maca" cura; os outros são brinquedos; "sorte" sorteia um brinquedo.
 const PROPS := [[250.0, 49.0, "vacina"], [490.0, 48.0, "lapis"], [860.0, 49.0, "maca"], [905.0, 48.0, "pato"], [1160.0, 49.0, "agua"], [1255.0, 48.0, "maca"],
 	[1465.0, 49.0, "bolhas"], [1685.0, 48.0, "vacina"], [1850.0, 49.0, "maca"], [1980.0, 48.0, "sorte"], [2160.0, 49.0, "maca"], [2300.0, 48.0, "sorte"],
-	[11165.0, 48.0, "maca"], [12660.0, 48.0, "maca"], [12740.0, 49.0, "agua"], [13060.0, 48.0, "maca"], [13290.0, 49.0, "sorte"], [13950.0, 48.0, "maca"], [14330.0, 48.0, "maca"],
-	[17210.0, 49.0, "agua"], [17350.0, 48.0, "maca"], [17630.0, 49.0, "sorte"],
-	[17690.0, 48.0, "maca"], [17900.0, 49.0, "vacina"], [18050.0, 48.0, "maca"]]
+	[11165.0, 48.0, "maca"], [12660.0, 48.0, "maca"], [12740.0, 49.0, "agua"], [13060.0, 48.0, "maca"], [13290.0, 49.0, "sorte"], [13950.0, 48.0, "maca"], [14330.0, 48.0, "maca"]]
 
 ## Peças de subir: [tipo, x, z, altura do pé]. As que se mexem levam o vaivém: [eixo, tamanho, segundos por volta].
 const PLATS := [
 	["andaime", 1330.0, 30.0, 0.0], ["caixote", 1286.0, 32.0, 0.0], ["engrenagem", 1500.0, 26.0, 24.0, ["y", 22.0, 5.0]], ["caixote", 1620.0, 32.0, 0.0],
 	["andaime", 1720.0, 30.0, 0.0], ["engrenagem", 1836.0, 28.0, 60.0, ["x", 14.0, 6.0]],
-	["caixote", 14440.0, 32.0, 0.0], ["andaime", 14482.0, 30.0, 0.0], ["balcao", 14658.0, 31.0, 0.0],
-	["caixote", 17260.0, 31.0, 0.0], ["tablado", 17480.0, 26.0, 0.0]]
+	["caixote", 14440.0, 32.0, 0.0], ["andaime", 14482.0, 30.0, 0.0], ["balcao", 14658.0, 31.0, 0.0]]
 
 ## Tarefas: [conjunto, tipo, x, z, altura, peça de PLATS que a carrega (opcional)]. A câmera não deixa para trás a que ainda falta.
 const TASKS := [["carrossel", "alavanca", 1385.0, 44.0, 36.0], ["carrossel", "alavanca", 1531.0, 42.0, 0.0, 2], ["carrossel", "alavanca", 1775.0, 44.0, 36.0]]
@@ -136,12 +143,12 @@ const GOALS := {
 	"carrossel": ["PUXE AS 3 ALAVANCAS", "ENGRENAGENS TRAVADAS! A DONA MANIVELA VEM AÍ!"],
 	"poco": ["FECHE AS 3 VÁLVULAS", "VÁLVULAS FECHADAS! A TAMPA DO TOPO ABRIU!"],
 	"disfarce": ["ACHE OS ZUMBIS PELO ESPELHO", ""], "espelho": ["QUEBRE O ESPELHO DO CONTRA", ""], "caixinha": ["JUNTE AS 3 PEÇAS", ""],
-	"corda": ["PROTEJA A CAIXINHA", ""], "engate": ["SOLTE O ENGATE", "TCHAU, HORDA!"]}
+	"elevador": ["SUBA OS 4 ANDARES", ""], "corda": ["PROTEJA A CAIXINHA", ""], "engate": ["SOLTE O ENGATE", "TCHAU, HORDA!"]}
 const COINS_FOR_LIFE := 25
 ## Fileiras de moedas: [x, z, altura, quantas, passo, arco]. O arco levanta o meio da fileira.
 const COINS := [[180.0, 20.0, 0.0, 5, 18.0, 0.0], [405.0, 26.0, 0.0, 4, 20.0, 34.0], [600.0, 14.0, 0.0, 5, 18.0, 30.0], [750.0, 34.0, 0.0, 4, 20.0, 0.0],
 	[1025.0, 26.0, 0.0, 5, 20.0, 30.0], [1345.0, 38.0, 36.0, 4, 22.0, 0.0], [1512.0, 36.0, 62.0, 3, 18.0, 0.0], [1660.0, 16.0, 0.0, 5, 18.0, 30.0], [1735.0, 38.0, 36.0, 4, 22.0, 0.0],
-	[1850.0, 38.0, 80.0, 2, 18.0, 0.0], [2230.0, 26.0, 0.0, 6, 20.0, 0.0], [13150.0, 20.0, 0.0, 5, 20.0, 0.0], [17495.0, 36.0, 20.0, 5, 20.0, 22.0]]
+	[1850.0, 38.0, 80.0, 2, 18.0, 0.0], [2230.0, 26.0, 0.0, 6, 20.0, 0.0], [13150.0, 20.0, 0.0, 5, 20.0, 0.0], [18330.0, 22.0, 0.0, 6, 20.0, 30.0], [18560.0, 34.0, 0.0, 6, 20.0, 30.0]]
 ## Estrelas de luz: a trilha que a mamãe deixou. [x, z, altura]
 const STARS := [[1862.0, 38.0, 100.0]]
 const LANTERN := [556.0, 48.0]
@@ -153,8 +160,8 @@ const INTRO := [
 	[1, "MARIA FLOR", "AU AU! (O CHEIRO DELA ENTRA PELO PORTÃO!)"],
 ]
 const ENDING := [
-	[0, "ISIS", "OS QUATRO CAPANGAS VOLTARAM AO NORMAL!"],
-	[1, "MARIA FLOR", "SNIF... AUUU! (AS QUATRO PEÇAS APONTAM PARA A FÁBRICA DO SORVETÃO!)"],
+	[0, "ISIS", "A MÁQUINA ENCOLHEU E FUGIU PARA A FÁBRICA!"],
+	[1, "MARIA FLOR", "SNIF... AUUU! (TODOS OS CANOS VÃO PARA LÁ. E O CHEIRO DELA TAMBÉM!)"],
 	[0, "ISIS", "ENTÃO É LÁ QUE A MAMÃE ESTÁ. ESPERA A GENTE, MAMÃE!"],
 ]
 const LANTERN_TALK := [

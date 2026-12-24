@@ -50,7 +50,25 @@ def lay(names, floor):
         a = read(n); a[F3:, :, :3] = floor[:, i * T:(i + 1) * T, :3]; f.save(a, n)
 
 
+def dawn():
+    """Parede do amanhecer: as barracas da feira de volta, emendando sem corte no portão de entrada (parede_p0)."""
+    gate, fair = read("parede_p0"), read("parede_p1")
+    o = np.zeros_like(gate); o[:, :480] = fair[:, :480]; o[:45, 415:480] = 0; o[:71, 440:480] = 0
+    fence = gate[:F3, 607:825].copy(); fence[:134, 78:] = 0          # o fio de luzes acaba no poste
+    w = fence.shape[1]
+    for x in (480, 480 + w - 1):
+        n = min(w, T - x); o[:F3, x:x + n] = fence[:, :n]
+        fence[:134, :56] = 0
+    tail = T - 480 - 2 * w + 1
+    if tail > 0:
+        o[:134, T - tail:] = 0; o[134:F3, T - tail:] = fence[134:, 90:90 + tail]
+    co = f.cobble(T * 2); near = co[:, :T][:, ::-1]                 # espelhado: a última pedra encontra a primeira do portão
+    a = f.blend(co[:, T:], near, T - 260, T - 40); a[:14] = near[:14]; o[F3:, :, :3] = a[..., :3]; o[F3:, :, 3] = 255
+    f.save(o, "parede_m0")
+
+
 def main():
+    dawn()
     metal = floor32(T * 4); co, tr = f.cobble(T * 4), f.track(T * 2)
     mint = np.asarray(f.shift(Image.fromarray(metal[:, :T]), .36, .9, 1.02))
     join = lambda *p: np.concatenate([q[..., :4] for q in p], 1)

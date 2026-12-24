@@ -9,7 +9,7 @@ var game: Node
 var frame: int = 0
 var shots: String = ""
 var every: int = 45
-var limit: float = 720.0
+var limit: float = 840.0
 var slow: bool = false
 var demo: bool = false
 var from_wave: int = 0
@@ -57,7 +57,7 @@ func _run() -> void:
 			for e in game.enemies:
 				print("     %s x=%.0f z=%.0f h=%.0f st=%s hp=%d dead=%s" % [e.kind, e.world_x, e.world_z, e.height, e.state, e.hp, e.dead])
 		# Parado no mesmo lugar por um minuto: travou.
-		var mark := [game.wave, game.group, int(game.cam_x / 40.0), game.achados.got, game.espelho.hidden_left(), game.poco.best, game.boss().hp if game.boss() != null else 0]
+		var mark := [game.wave, game.group, int(game.cam_x / 40.0), game.achados.got, game.espelho.hidden_left(), game.poco.best, int(game.torre.run / 40.0), game.torre.step, game.coracao.step, game.boss().hp if game.boss() != null else 0]
 		if mark != last_mark:
 			last_mark = mark
 			still = 0
@@ -93,17 +93,33 @@ func _skip_to(w: int) -> void:
 		game.scene_done["espelho"] = true
 	if w > 8:
 		game.scene_done["caixinha"] = true
+	if w > 8:
+		game.scene_done["trem"] = true
+	if w > 9:
+		game.torre.jump_to_roof()
+	if w > 10:
+		game.scene_done["virada"] = true
 	game.trilho.over = true
 	game.poco.landed = true
 	for t in game.tasks:
 		t["done"] = t["set"] != "engate"
-	game.cam_x = float(Stage.WAVES[w]["cam"]) - 60.0
+	game.cam_x = float(Stage.WAVES[w]["cam"]) - (0.0 if w > 8 else 60.0)
 	if w == 6:
 		game.cam_x -= 120.0
 	game.player.world_x = game.cam_x + 90.0
 	game.player.height = 0.0
 	game.player.ground = 0.0
 	game.flor.world_x = game.cam_x + 60.0
+	if OS.has_environment("VIRADA"):
+		game.wave = 11          # só para filmar a passagem
+	if w == 11:
+		game.torre.leave()
+	if w == 12:
+		game.torre.leave()
+		game.enemies.clear()
+		game.coracao.step = "fim"
+		game.scene_done["coracao"] = true
+		game.manha.enter()
 
 func _bot() -> Dictionary:
 	var out := {"dir": Vector2.ZERO, "run": false, "jump": false, "jump_held": false, "attack": false, "strong": false, "toy": false, "special": false, "dodge": false}
@@ -121,6 +137,8 @@ func _bot() -> Dictionary:
 		return _ride(out, p)
 	if game.trem.active() and game.achados.step == "fim":
 		return _train(out, p)
+	if p.is_loba():
+		return _giant(out, p)
 	var spot := _spot()
 	if spot != Vector3.ZERO:
 		return _go_hit(out, p, spot)
@@ -200,6 +218,18 @@ func _bot() -> Dictionary:
 				out["attack"] = true
 		if not slow and frame % 190 == 0:
 			out["jump"] = true
+	# No elevador, cai com força quando tem alguém no outro prato.
+	if game.torre.riding():
+		if p.height <= 0.0 and frame % 150 == 0:
+			out["jump"] = true
+			out["attack"] = false
+		elif p.height > 24.0:
+			out["strong"] = frame % 6 == 0
+	# O Barão está na nuvem: pula e chuta.
+	if best.kind == "barao" and best.height > 14.0 and absf(dx) < 46.0 and p.height <= 0.0:
+		out["jump"] = frame % 24 == 0
+	if best.kind == "barao" and p.height > 14.0 and absf(dx) < 44.0:
+		out["attack"] = frame % 6 == 0
 	out["jump_held"] = p.height > 0.0
 	return out
 
@@ -232,6 +262,44 @@ func _go_hit(out: Dictionary, p: Player, spot: Vector3) -> Dictionary:
 		out["jump"] = frame % 8 == 0 and p.height <= 0.0 and (p.bumped != null or (absf(dx) < 16.0 and p.ground < spot.z))
 	else:
 		out["attack"] = absf(dx) < 26.0 and absf(spot.y - p.world_z) < 9.0 and frame % 12 == 0
+	return out
+
+## Montada na gigante: rebate ou pula a engrenagem, sobe na tampa, varia os golpes no espelho e pula as balas.
+func _giant(out: Dictionary, p: Player) -> Dictionary:
+	var c: CenaCoracao = game.coracao
+	out["jump_held"] = true
+	if c.step == "final":
+		out["attack"] = frame % 30 == 0
+		out["strong"] = out["attack"]
+		return out
+	var goal := Vector2(CenaCoracao.BOSS.x - 84.0, 28.0)
+	if c.act == "calda" and c.act_t > 0.8:
+		var lid: Dictionary = c.lids[0]
+		goal = Vector2(lid["x"] + 37.0, 24.0)
+		out["jump"] = p.ground < 10.0 and lid["top"] > 6.0 and absf(goal.x - p.world_x) < 26.0 and frame % 10 == 0
+	elif c.act == "inclina":
+		goal.x = CenaCoracao.X + 150.0
+	if absf(goal.x - p.world_x) > 6.0:
+		out["dir"].x = signf(goal.x - p.world_x)
+	elif p.facing < 0:
+		out["dir"].x = 0.3
+	if absf(goal.y - p.world_z) > 6.0:
+		out["dir"].y = signf(goal.y - p.world_z)
+	for list: Array in [c.gears, game.torre.balls]:
+		for q: Dictionary in list:
+			if not q.get("back", false) and absf(q["z"] - p.world_z) < 18.0 and q["x"] > p.world_x and q["x"] - p.world_x < 62.0:
+				if randi() % 2 == 0:
+					out["attack"] = true
+				elif q["x"] - p.world_x < 44.0:
+					out["jump"] = p.height <= 0.0
+	if absf(CenaCoracao.BOSS.x - p.world_x) < 110.0 and frame % 14 == 0:
+		if c.act == "aberta":
+			out["strong" if (frame / 14) % 4 == 3 else "attack"] = true
+		elif c.act == "espelho":
+			match c.last_cat:
+				"mordida": out["strong"] = true
+				"forte": out["special" if p.howl_rest <= 0.0 else "attack"] = true
+				_: out["attack"] = true
 	return out
 
 ## No trem: pula os vãos, foge das placas, solta o engate e corre da locomotiva.

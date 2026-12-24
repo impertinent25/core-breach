@@ -15,13 +15,15 @@ func _run() -> void:
 	game.bot = func() -> Dictionary: return {"dir": Vector2.ZERO}
 	game._begin_play()
 	# O topo da torre da calda (Capitão Canudo) tem cena própria e fica em foto_cenas.gd.
-	var arenas := {0: 1880.0, 2: 13960.0, 3: 17760.0}
+	var arenas := {0: 1880.0, 2: 13960.0, 3: 17060.0}
 	for z: int in arenas:
 		var x: float = arenas[z]
 		game.wave = Stage.WAVES.size() - 1
 		game.locked = true
 		game.group = 99
 		game.cam_x = x
+		if z == 3:
+			game.torre.jump_to_roof()
 		game.player.world_x = x + 80.0
 		game.flor.world_x = x + 50.0
 		game.event_on[z] = true

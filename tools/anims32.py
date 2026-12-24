@@ -312,6 +312,44 @@ def flor():
     return A
 
 
+# ---------------------------------------- ISIS MONTADA NA MARIA FLOR GIGANTE
+def loba():
+    """Cada quadro junta uma pose da loba (w) e uma da Isis (i)."""
+    sit = dict(ISIS, ll=(66, -8), rl=(72, -2), la=(58, 86), ra=(46, 88), lean=6)
+    hit = dict(ISIS, tool="two", ll=(66, -8), rl=(72, -2), hair=.9)
+
+    def duo(ws, rs): return [dict(w=w, i=r) for w, r in zip(ws, rs)]
+    A = {}
+    c = [i / 8 * 2 * pi for i in range(8)]
+    A["idle"] = (8, True, duo([dict(FLOR, z=.3 + .3 * sin(t), tail=40 + 22 * sin(t * 2), head=-2 + 2 * sin(t - 1)) for t in c],
+                              [dict(sit, br=.6 * sin(t), hair=.2 + .05 * sin(t - 1), face="on") for t in c]))
+    A["walk"] = (15, True, duo([dict(FLOR, z=2.8 * abs(sin(t)), fl=44 * sin(t), bl=-44 * sin(t + .5), tail=24 + 14 * sin(t * 2), head=-4 * cos(t), ears=14, sq=0) for t in c],
+                               [dict(sit, br=.8 * sin(t * 2), head=3 * sin(t * 2), lean=10, hair=.9 + .2 * sin(t * 2 - 1), sway=-2 + sin(t), face="happy", phase=t) for t in c]))
+    A["bite"] = (18, False, duo(tw(FLOR, [
+        (dict(z=0, fl=-10, bl=20, ears=-10, tail=50, head=-10), 1, "snap"),
+        (dict(rot=8, z=2, fl=50, bl=-40, face="bite", ears=20, off=(4, 1)), 1, "lin"),
+        (dict(rot=-4, z=3, fl=60, bl=-50, face="bite", ears=24, off=(9, 2), tail=10), 2, "out"),
+        (dict(z=1, fl=20, bl=-10, off=(4, 0), face="bite"), 2, "io"), (dict(), 1)]),
+        tw(sit, [(dict(lean=-6, la=(20, 60)), 1, "snap"), (dict(lean=16, la=(100, 96), face="yell", hair=1.2), 3, "out"), (dict(lean=12, la=(96, 94), face="yell", hair=.8), 2, "io"), (dict(), 1)])))
+    A["slam"] = (17, False, duo(tw(FLOR, [
+        (dict(rot=-10, z=1, fl=20, bl=-8, ears=-8), 2, "out"),
+        (dict(rot=-34, z=5, fl=74, bl=-30, ears=-14, tail=60, face="howl", head=-8), 2, "io"),
+        (dict(rot=-36, z=6, fl=80, bl=-30, ears=-14, tail=66, face="howl", head=-10), 1, "in"),
+        (dict(rot=12, z=0, fl=34, bl=-16, off=(6, 0), ears=26, face="bite", tail=0), 3, "out"),
+        (dict(rot=6, z=0, fl=22, bl=-8, off=(3, 0), tail=20), 2, "io"), (dict(), 1)]),
+        tw(hit, [(dict(tool_ang=236, reach=15, lean=0, face="mad"), 2, "in"), (dict(tool_ang=206, reach=19, lean=22, face="yell"), 3, "io"),
+                 (dict(tool_ang=88, reach=24, lean=12, face="yell", hair=1.4), 3, "snap"), (dict(tool_ang=70, reach=20, lean=14, face="yell"), 2, "io"), (dict(tool_ang=120, reach=15, lean=6, face="happy"), 1)])))
+    A["howl"] = (9, True, duo([dict(FLOR, sit=1, head=-34 - 6 * (i % 2), face="howl", tail=10 + 20 * (i % 2), z=.4 * (i % 2)) for i in range(6)],
+                              [dict(sit, la=(150 + 8 * (i % 2), 172), ra=(120, 160 + 8 * (i % 2)), lean=-6, head=-8, face="yell", hair=.1) for i in range(6)]))
+    A["jump"] = (12, False, duo([dict(FLOR, **k) for k in (dict(z=-1, fl=-16, bl=20), dict(rot=-18, z=3, fl=60, bl=-56, ears=-8, tail=10), dict(rot=-6, z=4, fl=46, bl=-40, tail=30), dict(rot=8, z=3, fl=30, bl=-20, ears=26, tail=70), dict(rot=12, z=2, fl=44, bl=10, ears=30, tail=84))],
+                                [dict(sit, **k) for k in (dict(lean=14), dict(lean=14, face="yell", hair=.8), dict(la=(130, 160), face="happy", hair=.2), dict(la=(140, 166), face="yell", hair=-.5), dict(lean=2, face="yell", hair=-.6))]))
+    A["hurt"] = (12, False, duo([dict(FLOR, **k) for k in (dict(rot=-14, z=1, fl=40, bl=26, head=-16, ears=-20, tail=80, face="ko"), dict(rot=-8, z=0, fl=26, bl=14, head=-10, ears=-14, tail=60, face="ko"), dict(rot=-3, z=0, fl=10, bl=6, head=-4, tail=40, face="ko"))],
+                                [dict(sit, lean=-12 + 5 * k, la=(130 - 24 * k, 150), face="mad", hair=-.2) for k in range(3)]))
+    A["happy"] = (11, True, duo([dict(FLOR, z=6 * abs(sin(t / 2)), tail=45 + 25 * sin(t * 2), head=-8, fl=24 * sin(t), bl=-24 * sin(t)) for t in c],
+                                [dict(sit, la=(150 + 14 * sin(t * 2), 172), ra=(140 - 14 * sin(t * 2), 166), face="happy", hair=.3 * sin(t)) for t in c]))
+    return A
+
+
 # ---------------------------------------------------------------- ZUMBIS
 def zumbi(run=False, big=False):
     Z = dict(ZUMBI)

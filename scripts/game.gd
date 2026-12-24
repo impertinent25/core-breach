@@ -9,7 +9,7 @@ const ATTACKERS_EARLY := 2
 const ATTACKERS_LATE := 3
 const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina", "lapis", "agua"]
 ## Canos estourados na parede do fundo, em unidades.
-const FALLS := [1450.0, 17580.0]
+const FALLS := [1450.0]
 
 var mode: Mode = Mode.TITLE
 var player: Player
@@ -85,6 +85,9 @@ var poco: CenaPoco
 var espelho: CenaEspelho
 var achados: CenaAchados
 var trem: CenaTrem
+var torre: CenaTorre
+var coracao: CenaCoracao
+var manha: CenaManha
 ## Cano cor-de-rosa que acompanha a fase inteira, ao fundo ou preso na parede, com um calombo que corre por ele.
 var pipes: Array[Sprite2D] = []
 var lumps: Array[Sprite2D] = []
@@ -173,6 +176,9 @@ func _ready() -> void:
 	espelho = CenaEspelho.new(self)
 	achados = CenaAchados.new(self)
 	trem = CenaTrem.new(self)
+	torre = CenaTorre.new(self)
+	coracao = CenaCoracao.new(self)
+	manha = CenaManha.new(self)
 	_build_pipe()
 	audio.play_music("tema_menu")
 	_update_camera(1.0)
@@ -503,6 +509,9 @@ func _on_phase_up(e: Enemy) -> void:
 	shake = maxf(shake, 2.0)
 	_strip("fx_howl", e.world_x, e.feet_y() - e.height - 14.0, e.z_index + 3, 13.0)
 	var z := Stage.BOSSES.find(e.kind)
+	if e.kind == "coracao":
+		coracao.on_phase()
+		return
 	if e.kind == "reflexo" and espelho.here():
 		espelho.on_phase(e.phase)
 	if e.phase == 1 and z == 2:
@@ -832,12 +841,23 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		espelho.tick(delta)
 		_view_all()
 		return
+	if torre.busy() or coracao.busy():
+		torre.tick(delta)
+		coracao.tick(delta)
+		manha.tick(delta)
+		_bury()
+		_view_all()
+		return
 	trilho.carry(delta)
 	_tick_platforms(delta)
 	poco.tick(delta)
 	espelho.tick(delta)
 	achados.tick(delta)
 	trem.tick(delta)
+	torre.tick(delta)
+	coracao.pad = pad
+	coracao.tick(delta)
+	manha.tick(delta)
 	_tick_belt(delta)
 	if player.gone:
 		_tick_respawn(delta)
@@ -854,7 +874,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	if espelho.trapped:
 		flor.world_x = player.world_x
 		flor.world_z = player.world_z
-	elif not trilho.active and not achados.holds_flor():
+	elif not trilho.active and not achados.holds_flor() and not player.is_loba():
 		_tick_flor(delta)
 	_assign_tokens()
 	for e in enemies:
@@ -885,6 +905,28 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		hits = 0
 	last_enemy_t = maxf(last_enemy_t - delta, 0.0)
 	go_timer = maxf(go_timer - delta, 0.0)
+
+## Nas passagens as duas só olham o que está acontecendo.
+func idle_two(delta: float) -> void:
+	if player.height <= 0.0 and not player.anim in ["idle", "happy"]:
+		player.set_state(Actor.State.IDLE, "idle")
+	for a: Actor in [player, flor]:
+		a.anim_t += delta
+		a.flash = 0.0
+		a.jolt = 0.0
+	if not flor.anim in ["idle", "howl", "happy"]:
+		flor.play("idle")
+
+func items_off() -> void:
+	for it in items:
+		it["node"].queue_free()
+	items.clear()
+
+func hazards_off() -> void:
+	for h in hazards:
+		h["shadow"].queue_free()
+		h["drop"].queue_free()
+	hazards.clear()
 
 func _view_all() -> void:
 	player.sync_view()
@@ -931,6 +973,8 @@ func _revive() -> void:
 	poco.revive()
 	if trem.active():
 		trem.revive()
+	torre.revive()
+	coracao.revive()
 	player.height = 90.0
 	player.plat = Terrain.under(player.world_x, player.world_z, player.ground + 2.0)
 	player.set_state(Actor.State.JUMP, "jump")
@@ -974,6 +1018,8 @@ func _tick_waves() -> void:
 			audio.play_music("")
 			_start_talk(Stage.ENDING, _finish_stage)
 			return
+		if wave in [10, 11]:
+			return                       # a luta continua no mesmo lugar ou a virada já vem
 		go_timer = 2.6
 		audio.sfx("vai", 0.0)
 		_area_music()
@@ -986,8 +1032,10 @@ func _area_music() -> void:
 		audio.play_boss()
 	elif poco.flying:
 		audio.play_music("tema_menu")
-	elif trem.active():
+	elif trem.active() or (coracao.step != "espera" and not manha.active()):
 		audio.play_music("musica_final")
+	elif manha.active():
+		audio.play_music("area_achados")
 	else:
 		audio.play_music(["area1_carrossel", "area2_calda", "area3_espelhos", "area4_torre"][Stage.zone_of(cam_x + 60.0)])
 
@@ -1068,7 +1116,7 @@ func _touches(a: Actor, b: Actor) -> bool:
 	if b in a.already_hit or not b.can_be_hit():
 		return false
 	var tol := float(a.move.get("z_tol", Actor.Z_TOL))
-	return absf(a.world_z - b.world_z) <= tol and a.attack_box().intersects(b.hurt_box())
+	return absf(a.world_z - b.world_z) <= tol + b.deep and a.attack_box().intersects(b.hurt_box())
 
 func _resolve_hits() -> void:
 	if player.attack_active():
@@ -1104,7 +1152,7 @@ func _player_hits(e: Enemy) -> void:
 	var heavy: bool = m.get("heavy", false)
 	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
 		player.wear("lapis")
-	e.take_hit(player.world_x, espelho.judge(e, _move_kind(m), m["dmg"]), m["knock"], m["lift"], m.get("kill", ""))
+	e.take_hit(player.world_x, coracao.judge(e, _move_kind(m), espelho.judge(e, _move_kind(m), m["dmg"])), m["knock"], m["lift"], m.get("kill", ""))
 	_impact(x, y, e.z_index, heavy, m["sound"])
 	if player.anim == "special":
 		hitstop = 0.03
@@ -1184,6 +1232,7 @@ func _on_bounced(a: Actor) -> void:
 
 func _on_pound() -> void:
 	shake = maxf(shake, 3.0)
+	torre.on_pound()
 	_strip("fx_slam", player.world_x, player.feet_y() - 12.0, player.z_index + 1, 16.0)
 	_strip("fx_ring", player.world_x, player.feet_y() - 4.0, player.z_index - 1, 14.0)
 
@@ -1304,13 +1353,14 @@ func _on_moon_howl() -> void:
 
 ## Uivo dado pelo jogador, quando a Maria Flor é quem luta.
 func _on_flor_howl() -> void:
+	coracao.on_howl()
 	audio.sfx("uivo", 0.0)
 	shake = maxf(shake, 1.5)
 	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
 	for e in enemies:
 		if e.can_be_hit() and absf(e.world_x - player.world_x) < 150.0:
 			var boss_: bool = e.info.get("boss", false)
-			e.take_hit(player.world_x, espelho.judge(e, "uivo", 2), 60.0, 0.0)
+			e.take_hit(player.world_x, coracao.judge(e, "uivo", espelho.judge(e, "uivo", 2)), 60.0, 0.0)
 			if not e.dead and not boss_:
 				e.stun(1.8)
 			_stars(e.world_x, e.feet_y() - e.body_height - 6.0, e.z_index, 3)
@@ -1484,6 +1534,8 @@ func _on_outro_fx(e: Enemy, what: String) -> void:
 	var mid := e.feet_y() - e.height - e.body_height * 0.5
 	var z := e.z_index
 	match what:
+		"clang":
+			coracao.on_clang()
 		"blink":
 			_strip("fx_boom", x, mid, z + 2, 14.0)
 		"puddle":
@@ -1800,7 +1852,7 @@ func _tick_fx(delta: float) -> void:
 			node.modulate.a = (f["life"] - f["t"]) / 0.15
 
 func _update_camera(delta: float) -> void:
-	if not locked and not trilho.active and not poco.flying and not espelho.busy():
+	if not locked and not trilho.active and not poco.flying and not espelho.busy() and not torre.busy() and not coracao.busy():
 		var target := clampf(player.world_x - 124.0, 0.0, Stage.WIDTH - VIEW_W)
 		if wave < Stage.WAVES.size():
 			target = minf(target, float(Stage.WAVES[wave]["cam"]))
@@ -1810,6 +1862,8 @@ func _update_camera(delta: float) -> void:
 			target = minf(target, Stage.SHAFT_CAM + 191.0)
 		if trem.active():
 			target = trem.camera(target, delta)
+		if wave == 11 and not scene_done.has("virada"):
+			target = cam_x
 		# A tarefa que falta nunca fica para trás.
 		for t in tasks:
 			if not t["done"] and t["set"] == "carrossel":
@@ -1829,7 +1883,9 @@ func _update_camera(delta: float) -> void:
 	# O tremor é curto e só mexe para baixo, para nunca mostrar a borda do cenário.
 	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
 	var cam := Sheets.snap(Vector2(cam_x, cam_y))
-	world.position = Vector2(-cam.x, cam.y) + jolt
+	# Quando a torre inclina, o mundo entorta em volta do meio da tela; o céu fica no lugar.
+	var tilt := torre.lean if torre != null else 0.0
+	world.transform = Transform2D(Vector2(1.0, tilt), Vector2(0.0, 1.0), Vector2(-cam.x, cam.y - tilt * (cam.x + VIEW_W * 0.5)) + jolt)
 	for l in layers:
 		(l["node"] as Node2D).position.x = -roundf(cam.x * Sheets.PX * float(l["k"])) * Sheets.ART
 	front.region_rect = Rect2(roundf(cam.x * Sheets.PX * 1.5), 0, 480, 96)
@@ -1952,15 +2008,15 @@ func _place_task(t: Dictionary) -> void:
 func tasks_total(set_name: String) -> int:
 	if set_name == "disfarce":
 		return 3
-	if set_name in ["caixinha", "corda", "espelho"]:
-		return {"caixinha": 3, "corda": 6, "espelho": 1}[set_name]
+	if set_name in ["caixinha", "corda", "espelho", "elevador"]:
+		return {"elevador": CenaTorre.FLOORS, "caixinha": 3, "corda": 6, "espelho": 1}[set_name]
 	return tasks.filter(func(t: Dictionary) -> bool: return t["set"] == set_name).size()
 
 func tasks_done(set_name: String) -> int:
 	if set_name == "disfarce":
 		return 3 - espelho.hidden_left()
-	if set_name in ["caixinha", "corda", "espelho"]:
-		return {"caixinha": achados.got, "corda": int(achados.t / CenaAchados.DEFENSE * 6.0), "espelho": 0}[set_name]
+	if set_name in ["caixinha", "corda", "espelho", "elevador"]:
+		return {"elevador": torre.floor_now(), "caixinha": achados.got, "corda": int(achados.t / CenaAchados.DEFENSE * 6.0), "espelho": 0}[set_name]
 	return tasks.filter(func(t: Dictionary) -> bool: return t["set"] == set_name and t["done"]).size()
 
 ## anchor: peça que leva a moeda junto (o cesto do balão).

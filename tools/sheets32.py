@@ -7,7 +7,7 @@ from px32 import *
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "sprites")
 # nome: (boneco de gen_dolls, animações, largura, altura, origem x, origem y, colunas, amassa pelo boneco?)
 SHEETS = {
-    "isis": ("isis", an.isis, 144, 108, 54, 96, 12, False), "flor": ("flor", an.flor, 66, 60, 32, 50, 8, False),
+    "isis": ("isis", an.isis, 144, 108, 54, 96, 12, False), "flor": ("flor", an.flor, 66, 60, 32, 50, 8, False), "loba": ("loba", an.loba, 216, 168, 98, 150, 6, True),
     "bocejo": ("bocejo", lambda: an.zumbi(), 102, 90, 48, 78, 8, False), "rodinha": ("rodinha", lambda: an.zumbi(run=True), 96, 84, 45, 72, 8, False),
     "algodao": ("algodao", lambda: an.zumbi(big=True), 168, 140, 69, 120, 8, False), "bolinha": ("bolinha", an.bolinha, 60, 58, 29, 47, 8, True),
     "gelado": ("gelado", lambda: an.zumbi(), 102, 90, 48, 78, 8, False), "pirulito": ("pirulito", lambda: an.zumbi(run=True), 96, 96, 45, 84, 8, False),
@@ -24,6 +24,8 @@ TAG = {"#f7a3be": ("#f7a3bd", 1), "#e86f94": ("#e86f95", 1), "#e86f96": ("#e86f9
        "#fff3e7": ("#fff3e8", 4), "#e86f97": ("#e86f95", 5), "#fffffd": ("#ffffff", 5),
        "#f7a3bc": ("#f7a3bd", 1), "#e86f93": ("#e86f95", 1), "#f7a3bb": ("#f7a3bd", 1), "#f3f1f4": ("#f3f1f5", 3), "#f7a3ba": ("#f7a3bd", 4), "#ffc23e": ("#ffc23d", 4)}
 PART = {"isis": {"#f49fb4": 2, "#ffbcc4": 2, "#ffd3d2": 2, "#ffcfcf": 2, "#ffa9b4": 2, "#ffc4c4": 2}, "flor": {"#8d92a6": 2}}
+PART["loba"] = PART["isis"]
+LOBA_FORA = ("#f7a3bc", "#e86f93", "#f7a3bb", "#f3f1f4", "#f7a3ba", "#ffc23e")          # na folha montada, só a roupa da Isis troca de cor
 
 
 def voador():
@@ -51,6 +53,11 @@ FACES = {
     "zumbi": dict(px32.BK["zumbi"], happy=(["kkkkk", "k...k"], ["kkk", "k.k"], ["dddddd", "dtttd.", ".ddd.."])),
     "curado": {"on": (I_ON[0], I_ON[1], ["d...d", ".rrr."]), "happy": (ARC, [".lll.", "l...l"], ["ddddddd", "dwwwwwd", ".dtttd.", "..ddd.."])},
     "flor": dict(px32.BK["flor"], howl=(["k...k", ".kkk."], ["k..k", ".kk."], []), happy=([".kkk.", "k...k"], [".kk.", "k..k"], []), ko=(KO, KO, [])),
+    # A mesma carinha, desenhada maior para a loba gigante: olhar decidido, brilho grande.
+    "loba": {"on": (["kkkk.......", "kkkkkkk....", ".khhhkkkk..", ".hhhhkkkkk.", "khhhhkkkkkk", "kkhhkkkjkkk", "kkkkkkjjkkk", "kkkkkjjjkk.", ".kkkkjjkkk.", "..kkkkkkk..", "...kkkkk..."],
+                    [".....kkk", "...kkkkk", "..hhkkk.", ".hhhkkkk", "khhhkkkk", "kkhkkjkk", "kkkkjjkk", "kkkkjkkk", ".kkkkkk.", "..kkkk.."], []),
+             "ko": (["kk.......kk", "kkk.....kkk", ".kkk...kkk.", "..kkk.kkk..", "...kkkkk...", "....kkk....", "...kkkkk...", "..kkk.kkk..", ".kkk...kkk.", "kkk.....kkk"], ["kk...kk", "kkk.kkk", ".kkkkk.", "..kkk..", ".kkkkk.", "kkk.kkk", "kk...kk"], []),
+             "howl": (["kk.......kk", "kkk.....kkk", ".kkkk.kkkk.", "..kkkkkkk..", "....kkk...."], ["kk....kk", "kkk..kkk", ".kkkkkk.", "..kkkk.."], [])},
     "bolinha": {"on": ([".kkkk.", "kwhppk", "kwpppk", ".kkkk."], [".kkk.", "khppk", "kpppk", ".kkk."], ["ddddd", "dwtwd", ".ddd."]),
                 "mad": (["kk....", ".kkkk.", "kwmmkk", "kwmmk.", ".kkk.."], ["...kk", ".kkk.", "kmmk.", ".kk.."], ["dwdwdwd", "ddddddd", ".dtttd."]),
                 "blink": (["k....k", ".kkkk."], ["k...k", ".kkk."], ["dddd", ".dd."]), "ko": (KO, KO, [".ddd.", "dtttd", ".ddd."])},
@@ -100,7 +107,7 @@ def strip(doll, poses, cw, ch, ox, oy, own_sq):
     part = np.zeros((ch, W), np.uint8)
     for i, k in enumerate(ids):
         m = nu == i + 1
-        part[m] = TAG[k][1] if k in TAG else PART.get(doll, {}).get(k, 0)
+        part[m] = 0 if doll == "loba" and k in LOBA_FORA else TAG[k][1] if k in TAG else PART.get(doll, {}).get(k, 0)
         k = real(k)
         if k in ("#4a1c10", "#642a16", "#2f1713", "#3f2019"):
             v[m] = (v * .86 + .02 + (st - .5) * .5)[m]; r[m] = .2

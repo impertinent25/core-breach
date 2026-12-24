@@ -57,10 +57,16 @@ const FLOR_MOVES := {
 	"pounce": {"anim": "pounce", "from": 2, "to": 6, "cancel": 7, "reach": 34.0, "top": 38.0, "tall": 38.0, "dmg": 4, "knock": 170.0, "lift": 150.0, "step": 190.0, "z_tol": 13.0, "sound": "final", "swing": "latido", "heavy": true, "next": {"m": "bite"}},
 	"howl": {"anim": "howl", "from": 99, "to": 99, "cancel": 99, "step": 0.0, "swing": "latido", "next": {}},
 }
+## Isis montada na Maria Flor gigante (ver CenaCoracao): os mesmos três golpes, bem maiores.
+const LOBA_MOVES := {
+	"bite": {"anim": "bite", "from": 1, "to": 4, "cancel": 5, "reach": 66.0, "top": 62.0, "tall": 60.0, "dmg": 4, "knock": 130.0, "lift": 0.0, "step": 60.0, "z_tol": 18.0, "sound": "mordida", "swing": "vento", "next": {"m": "bite"}},
+	"pounce": {"anim": "slam", "from": 5, "to": 7, "cancel": 9, "reach": 74.0, "top": 74.0, "tall": 76.0, "dmg": 8, "knock": 200.0, "lift": 170.0, "step": 44.0, "z_tol": 22.0, "sound": "final", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {"m": "bite"}},
+	"howl": {"anim": "howl", "from": 99, "to": 99, "cancel": 99, "step": 0.0, "swing": "latido", "next": {}},
+}
 const FLOR_RUN := 118.0
 const HOWL_REST := 5.0
 ## Poses que só a Isis tem viram a mais parecida da Maria Flor.
-const FLOR_POSE := {"run": "walk", "fly": "hurt", "down": "hurt", "win": "happy", "squat": "idle", "land": "idle", "stop": "idle", "turn": "walk"}
+const FLOR_POSE := {"run": "walk", "fly": "hurt", "down": "hurt", "win": "happy", "squat": "idle", "land": "idle", "stop": "idle", "turn": "walk", "roll": "jump"}
 const TOYS := {
 	"bolhas": {"name": "BOLHAS", "uses": 3, "move": "toss", "icon": 0},
 	"giz": {"name": "GIZ DE CERA", "uses": 2, "move": "raise", "icon": 1},
@@ -135,7 +141,13 @@ func setup(x: float, z: float) -> void:
 	build("isis", x, z)
 
 func is_flor() -> bool:
-	return sheet == "flor"
+	return sheet in ["flor", "loba"]
+
+func is_loba() -> bool:
+	return sheet == "loba"
+
+func _flor_move(kind: String) -> Dictionary:
+	return (LOBA_MOVES if is_loba() else FLOR_MOVES)[kind]
 
 ## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
 func become(who: String) -> void:
@@ -145,8 +157,9 @@ func become(who: String) -> void:
 	body.frame = 0
 	body.hframes = int(_info["cols"])
 	body.vframes = int(_info["rows"])
-	half_width = 9.0 if is_flor() else 8.0
-	body_height = 24.0 if is_flor() else 42.0
+	half_width = {"flor": 9.0, "loba": 20.0}.get(who, 8.0)
+	body_height = {"flor": 24.0, "loba": 58.0}.get(who, 42.0)
+	shadow.scale = Vector2(half_width * 2.6 / 40.0, 1.0 if half_width < 12.0 else 1.6) * Sheets.ART
 	Outfit.apply(self)
 	vel = Vector2.ZERO
 	running = false
@@ -266,7 +279,11 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 		# A Maria Flor fica tonta por um instante, mas nada derruba ela.
 		vel = Vector2.ZERO
 		buf = ""
-		super.take_hit(from_x, 0, minf(knock, 110.0), 130.0 if lift > 0.0 else 0.0, hint)
+		# Montada, quem apanha é a Isis: aí a vida conta.
+		if is_loba():
+			super.take_hit(from_x, damage, minf(knock, 90.0), 0.0, hint)
+		else:
+			super.take_hit(from_x, 0, minf(knock, 110.0), 130.0 if lift > 0.0 else 0.0, hint)
 		invuln = 0.9
 		return
 	if riding and hp > damage:
@@ -355,7 +372,7 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 	if height > 0.0:
 		if state == State.JUMP and (_take("attack") or _take("strong")):
 			_face(dir)
-			start_move(FLOR_MOVES["pounce"])
+			start_move(_flor_move("pounce"))
 		vel.x = move_toward(vel.x, dir.x * FLOR_RUN, 420.0 * delta)
 		vel.y = move_toward(vel.y, dir.y * WALK * DEPTH_RATE, 260.0 * delta)
 		vy -= GRAVITY * delta
@@ -382,24 +399,24 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 		if buf == "attack" and (f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))):
 			buf = ""
 			_face(dir)
-			start_move(FLOR_MOVES["bite"])
+			start_move(_flor_move("bite"))
 		elif anim_done():
 			set_state(State.IDLE, "idle")
 		return
 	if _take("attack"):
 		_face(dir)
-		start_move(FLOR_MOVES["bite"])
+		start_move(_flor_move("bite"))
 		return
 	if _take("strong"):
 		_face(dir)
-		start_move(FLOR_MOVES["pounce"])
+		start_move(_flor_move("pounce"))
 		return
 	if buf in ["special", "toy"]:
 		buf = ""
 		if howl_rest <= 0.0:
 			howl_rest = HOWL_REST
 			vel = Vector2.ZERO
-			start_move(FLOR_MOVES["howl"])
+			start_move(_flor_move("howl"))
 			howled.emit()
 			return
 	if _take("jump"):

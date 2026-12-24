@@ -40,13 +40,15 @@ func _run() -> void:
 	dummy.queue_free()
 	game.enemies.clear()
 	# O Capitão Canudo briga no topo da torre da calda: quem o fotografa é foto_cenas.gd.
-	var arenas := {"manivela": 1880.0, "reflexo": 13960.0, "barao": 17760.0}
+	var arenas := {"manivela": 1880.0, "reflexo": 13960.0, "barao": 17060.0}
 	for kind: String in arenas:
 		var x: float = arenas[kind]
 		game.wave = 2
 		game.locked = true
 		game.group = 99
 		game.cam_x = x
+		if kind == "barao":
+			game.torre.jump_to_roof()
 		p.world_x = x + 120.0
 		p.world_z = 26.0
 		game.flor.world_x = x + 90.0

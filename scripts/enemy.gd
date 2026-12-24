@@ -28,8 +28,10 @@ const TYPES := {
 		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
 	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 136, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
-	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 150, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
+	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 106, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
+	# Não anda nem ataca sozinho: quem manda nele é a CenaCoracao.
+	"coracao": {"name": "CORAÇÃO DA MÁQUINA", "boss": true, "still": true, "hp": 130, "speed": 0.0, "range": 0.0, "windup": 1.0, "cool": 1.0, "half": 48.0, "tall": 116.0, "score": 10000, "fruit": 0, "cures": false, "move": {}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
 }
@@ -88,6 +90,10 @@ var special_cd: float = 4.0
 ## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
 var fake: bool = false
 var copy: String = ""
+## Quem voa e perdeu a nuvem fica no chão por este tempo (ver CenaTorre).
+var grounded: float = 0.0
+## Casca fechada: os golpes batem e não machucam.
+var shut: bool = false
 
 ## level: número da área. Cada área deixa os zumbis um pouco mais resistentes e rápidos.
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
@@ -131,6 +137,9 @@ func sync_view() -> void:
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	if state == State.OUTRO:
+		return
+	if info.get("still", false):
+		_hit_still(damage)
 		return
 	if fake:
 		dead = true
@@ -182,6 +191,21 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 	away = 1.0 if world_x >= from_x else -1.0
 	if dead:
 		_begin_death(hint, grounded and lift <= 0.0)
+
+## O coração da máquina não sai do lugar: ou a casca devolve o golpe, ou a vida cai. Quem encerra a luta é a cena.
+func _hit_still(damage: int) -> void:
+	if dead or damage <= 0:
+		return
+	if shut or phase_t > 0.0:
+		outro_fx.emit(self, "clang")
+		return
+	hp = maxi(hp - damage, 0)
+	flash = 0.09
+	jolt = 0.16
+	if hp > 0 and hp * 3 <= max_hp * (2 - phase) and phase < 2:
+		phase += 1
+		phase_t = 1.2
+		phase_up.emit(self)
 
 func _begin_death(hint: String, light: bool) -> void:
 	death = hint
@@ -275,6 +299,14 @@ func vaccinate(from_x: float) -> void:
 # --- vez de agir -------------------------------------------------------
 
 func tick(delta: float, target: Player) -> void:
+	if info.get("still", false):
+		anim_t += delta
+		state_t += delta
+		phase_t = maxf(phase_t - delta, 0.0)
+		flash = maxf(flash - delta, 0.0)
+		jolt = maxf(jolt - delta, 0.0)
+		return
+	grounded = maxf(grounded - delta, 0.0)
 	match state:
 		State.OUTRO:
 			_tick_outro(delta, target)
@@ -317,13 +349,13 @@ func tick(delta: float, target: Player) -> void:
 		state_t += delta
 		flash = maxf(flash - delta, 0.0)
 		jolt = maxf(jolt - delta, 0.0)
-		if info.get("fly", false):
+		if info.get("fly", false) and grounded <= 0.0:
 			height = move_toward(height, float(info["hover"]), 62.0 * delta)
 		if casting <= 0.0:
 			special_cd = 9.0
 			stun(1.8)
 		return
-	var flier: bool = info.get("fly", false)
+	var flier: bool = info.get("fly", false) and grounded <= 0.0
 	if height > 0.0 and state != State.FLY and not flier:
 		_drop(delta)
 		return
