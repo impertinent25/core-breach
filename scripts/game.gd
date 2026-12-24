@@ -845,6 +845,7 @@ func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	var e := Enemy.new()
 	e.setup(kind, x, z, wave if wave < Stage.WAVES.size() else 0)
 	e.shot.connect(_on_enemy_shot)
+	e.dive.connect(func(_who: Enemy) -> void: audio.sfx("morcegoma_guincho"))
 	e.phase_up.connect(_on_phase_up)
 	e.boss_special.connect(_on_boss_special)
 	e.landed.connect(_on_landed)
@@ -1017,8 +1018,7 @@ func _tick_special_show(delta: float) -> void:
 			{"frame": randi() % 4, "life": 0.5, "vy": -50.0})
 
 func _on_special_burst() -> void:
-	audio.sfx("uivo", 0.0)
-	audio.sfx("explosao")
+	audio.sfx("sp_isis", 0.0)       # no lugar do uivo com explosão: um som só, para não somar volume
 	shake = 2.0
 	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
 	# Chuva de frutas na tela toda.
@@ -1064,7 +1064,7 @@ func _on_toy(kind: String) -> void:
 		"onda_lapis", "onda_agua":
 			# Especial da arma: uma onda larga que atravessa a tela e carrega quem estiver no caminho, no chão ou voando.
 			var water := kind == "onda_agua"
-			audio.sfx("explosao")
+			audio.sfx("sp_agua" if water else "sp_lapis", 0.0)
 			var s := _add_shot("onda", "fx_drop" if water else "fx_rabisco", player.world_x + f * 30.0, z, 20.0, {"vx": f * 230.0, "life": 1.6, "hit": {}, "water": water})
 			s["node"].scale *= 4.2 if water else 2.4
 			if water:

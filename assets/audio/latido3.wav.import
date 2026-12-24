@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://ljdb30kqv37f"
-path="res://.godot/imported/uivo.wav-57732e7396f312df8d8f10ba97b518ae.sample"
+uid="uid://d1884juq5xe2g"
+path="res://.godot/imported/latido3.wav-14975b813a28d1b2a6ae801c2ccad811.sample"
 
 [deps]
 
-source_file="res://assets/audio/uivo.wav"
-dest_files=["res://.godot/imported/uivo.wav-57732e7396f312df8d8f10ba97b518ae.sample"]
+source_file="res://assets/audio/latido3.wav"
+dest_files=["res://.godot/imported/latido3.wav-14975b813a28d1b2a6ae801c2ccad811.sample"]
 
 [params]
 

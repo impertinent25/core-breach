@@ -481,6 +481,8 @@ if __name__ == "__main__":
         p = f"{OUT}/sons.json"
         tudo = json.load(open(p)) if os.path.exists(p) else {}
         tudo.update(COUNT)
+        print("ATENÇÃO: socos, chutes, barulhos dos zumbis e outros foram trocados pelos sons CC0 de tools/sons_cc0 (ver LEIA.md).")
+        print("Depois de rodar este script, copie de novo aqueles arquivos e as quantidades de sons-novos.json.")
         json.dump(tudo, open(p, "w"), indent=1, sort_keys=True)
     if "musica" in todo:
         musica("musica_fase", 144, 0, False)

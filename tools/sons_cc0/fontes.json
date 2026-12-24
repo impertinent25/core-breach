@@ -1,0 +1,203 @@
+{
+ "tl": [
+  [
+   25,
+   "Zumbis",
+   "blé, língua de fora",
+   0,
+   4.4898866213151924
+  ],
+  [
+   26,
+   "Zumbis",
+   "soluço, arroto e bolha",
+   4.4898866213151924,
+   4.185736961451247
+  ],
+  [
+   27,
+   "Zumbis",
+   "engoliu um pato de borracha",
+   8.67562358276644,
+   3.097528344671202
+  ],
+  [
+   28,
+   "Morcegoma",
+   "balão esvaziando",
+   11.773151927437642,
+   3.9999319727891156
+  ],
+  [
+   29,
+   "Morcegoma",
+   "asas de borracha",
+   15.773083900226757,
+   3.509931972789116
+  ],
+  [
+   30,
+   "Morcegoma",
+   "guincho bobo",
+   19.283015873015874,
+   3.0399319727891156
+  ],
+  [
+   31,
+   "Maria Flor",
+   "au-au de brinquedo",
+   22.32294784580499,
+   3.269909297052154
+  ],
+  [
+   32,
+   "Maria Flor",
+   "rosnado fofo",
+   25.592857142857145,
+   3.7400453514739227
+  ],
+  [
+   33,
+   "Maria Flor",
+   "uivo que escorrega",
+   29.33290249433107,
+   5.969931972789116
+  ],
+  [
+   34,
+   "Vilões",
+   "risada com kazoo",
+   35.302834467120185,
+   3.839909297052154
+  ],
+  [
+   35,
+   "Vilões",
+   "fagote resmungão",
+   39.14274376417234,
+   4.169931972789116
+  ],
+  [
+   36,
+   "Vilões",
+   "ha-ha com mola",
+   43.31267573696145,
+   4.8999319727891155
+  ],
+  [
+   37,
+   "Socos",
+   "bonk oco",
+   48.21260770975057,
+   3.0499092970521544
+  ],
+  [
+   38,
+   "Socos",
+   "pof de almofada com boing",
+   51.262517006802724,
+   3.7798639455782315
+  ],
+  [
+   39,
+   "Socos",
+   "buzina e apito de queda",
+   55.04238095238095,
+   3.4199319727891155
+  ],
+  [
+   40,
+   "Bastão de lápis",
+   "vup elástico",
+   58.46231292517007,
+   2.9699092970521543
+  ],
+  [
+   41,
+   "Bastão de lápis",
+   "estalo de madeira com mola",
+   61.43222222222222,
+   3.6868707482993197
+  ],
+  [
+   42,
+   "Bastão de lápis",
+   "giro com apito e pancada",
+   65.11909297052154,
+   3.8199319727891154
+  ],
+  [
+   43,
+   "Pistola de água",
+   "ploc e glub",
+   68.93902494331066,
+   3.1999092970521543
+  ],
+  [
+   44,
+   "Pistola de água",
+   "esguicho de flor de palhaço",
+   72.13893424036281,
+   3.0999319727891157
+  ],
+  [
+   45,
+   "Pistola de água",
+   "canudinho no fim do copo",
+   75.23886621315194,
+   3.0599319727891157
+  ],
+  [
+   46,
+   "Especial",
+   "subida cômica e estouro",
+   78.29879818594105,
+   4.869931972789115
+  ],
+  [
+   47,
+   "Especial",
+   "fanfarra de kazoo",
+   83.16873015873017,
+   3.7199546485260773
+  ],
+  [
+   48,
+   "Especial",
+   "molas subindo e boom fofo",
+   86.88868480725625,
+   4.659931972789115
+  ]
+ ],
+ "fontes": {
+  "26": [
+   "cdogs-sdl-data/usr/share/games/cdogs-sdl/sounds/chars/alert/zombie/0.ogg",
+   "sonic-pi-samples/usr/share/sonic-pi/samples/misc_burp.flac"
+  ],
+  "27": [
+   "cdogs-sdl-data/usr/share/games/cdogs-sdl/sounds/chars/alert/zombie/2.ogg",
+   "cdogs-sdl-data/usr/share/games/cdogs-sdl/sounds/chars/die/zombie/0.ogg"
+  ],
+  "31": [
+   "cdogs-sdl-data/usr/share/games/cdogs-sdl/sounds/chars/alert/dog/2.ogg"
+  ],
+  "32": [
+   "cdogs-sdl-data/usr/share/games/cdogs-sdl/sounds/chars/alert/dog/3.ogg"
+  ],
+  "36": [
+   "cdogs-sdl-data/usr/share/games/cdogs-sdl/sounds/hahaha.ogg"
+  ],
+  "41": [
+   "sonic-pi-samples/usr/share/sonic-pi/samples/elec_wood.flac"
+  ],
+  "46": [
+   "fastmotion-sfx-0.7.0/package/sounds/booms-and-bass/boom-hit-soft.flac"
+  ],
+  "47": [
+   "fastmotion-sfx-0.7.0/package/sounds/booms-and-bass/boom-hit-soft.flac"
+  ],
+  "48": [
+   "fastmotion-sfx-0.7.0/package/sounds/booms-and-bass/boom-hit-soft.flac"
+  ]
+ }
+}

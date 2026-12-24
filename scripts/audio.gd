@@ -6,7 +6,7 @@ extends Node
 ## numa pasta "sons" ao lado do executável. A lista de nomes está no README.
 
 const DIR := "res://assets/audio/"
-const VOICES := 10
+const VOICES := 6
 const TYPES := ["wav", "ogg", "mp3"]
 ## O mesmo som não recomeça antes deste tempo: evita picos quando vários golpes acertam juntos.
 const SAME_GAP := 0.07

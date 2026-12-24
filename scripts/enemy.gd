@@ -42,6 +42,8 @@ signal died(e: Enemy)
 signal growled(e: Enemy)
 ## Zumbi que joga de longe soltou a bola de sorvete.
 signal shot(e: Enemy)
+## Voador: começou a descer para atacar.
+signal dive(e: Enemy)
 ## Chefe: mudou de fase de vida (1 ou 2) e começou o especial (o jogo desenha os avisos no chão).
 signal phase_up(e: Enemy)
 signal boss_special(e: Enemy)
@@ -74,6 +76,7 @@ var bubble_node: Sprite2D
 var shot_done: bool = false
 var fly_t: float = 0.0
 var target_x: float = 0.0
+var was_low: bool = false
 ## Chefes: fase de vida (0, 1, 2), resistência a cair, golpes que ainda faltam no combo e especial.
 var phase: int = 0
 var poise: int = POISE
@@ -333,6 +336,9 @@ func tick(delta: float, target: Player) -> void:
 func _tick_flier(delta: float, target: Player) -> void:
 	fly_t += delta
 	var low := fmod(fly_t, 5.6) > 3.2
+	if low and not was_low and not info.get("boss", false):
+		dive.emit(self)
+	was_low = low
 	if state == State.ATTACK:
 		_tick_attack(delta)
 	else:

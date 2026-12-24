@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://dvajh3xitky4o"
-path="res://.godot/imported/marreta3.wav-78981da6f55175b6315d82c9a030ca86.sample"
+uid="uid://cxsn8yyfdaw4l"
+path="res://.godot/imported/esguicho3.wav-85bdd32b5cfe77c070884a746d24fc18.sample"
 
 [deps]
 
-source_file="res://assets/audio/marreta3.wav"
-dest_files=["res://.godot/imported/marreta3.wav-78981da6f55175b6315d82c9a030ca86.sample"]
+source_file="res://assets/audio/esguicho3.wav"
+dest_files=["res://.godot/imported/esguicho3.wav-85bdd32b5cfe77c070884a746d24fc18.sample"]
 
 [params]
 

@@ -63,7 +63,7 @@ Qualquer controle que o Windows reconheça funciona, ligado antes ou depois de a
 
 A pausa tem volumes separados de música, efeitos e vozes, salvos entre as partidas. Um limitador no canal final segura os picos.
 
-A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. Ninguém fala: cada zumbi tem um barulho próprio de ataque e de derrota, feito por código, e quem é curado dá uma risadinha de três notas.
+A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. Ninguém fala. Os barulhos dos zumbis, do Morcegoma, da Maria Flor, dos capangas, dos socos, do bastão, da pistola de água e dos especiais são efeitos de desenho animado (blé, pato de borracha, kazoo, molas, buzinas), todos CC0 ou criados por código: a origem e a licença de cada um estão em `tools/sons_cc0/`. Cada grupo tem de 2 a 4 variações, o jogo nunca repete a mesma em seguida e toca no máximo 6 efeitos ao mesmo tempo. Quem é curado dá uma risadinha de três notas.
 
 Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...); arquivos numerados (`soco1.wav`, `soco2.wav`...) viram as variações. Os que não tiverem arquivo continuam com o som original.
 
