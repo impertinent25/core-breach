@@ -52,7 +52,7 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
 | `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
 | `v_zumbi_*`, `v_curado`, `v_loc_*` | vozes sintéticas; os grupos e as falas estão em `tools/gen_voz.py` |
-| `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
+| `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vida_baixa`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
 
 ### Créditos das vozes
 

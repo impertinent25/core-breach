@@ -24,6 +24,7 @@ var cam_x: float = 0.0
 var locked: bool = false
 var wave: int = 0
 var group: int = 0
+var called_help: bool = false
 var hitstop: float = 0.0
 var shake: float = 0.0
 var go_timer: float = 0.0
@@ -391,6 +392,7 @@ func _tick_respawn(delta: float) -> void:
 	if respawn_t > 0.0:
 		return
 	lives -= 1
+	called_help = false
 	if lives <= 0:
 		audio.play_music("")
 		audio.sfx("derrota", 0.0)
@@ -579,7 +581,12 @@ func _hurt_player(from_x: float, m: Dictionary) -> void:
 	hits = 0
 	_impact(player.world_x, player.feet_y() - player.height - 26.0, player.z_index, m.get("heavy", false), m["sound"])
 	audio.sfx("dor")
-	audio.say("isis", "v_isis_dor", 0.8, 0.0, true)
+	# Vida baixa: um pedido de ajuda, no máximo uma vez por vida.
+	if not called_help and player.hp > 0 and player.hp * 4 <= player.max_hp:
+		called_help = true
+		audio.say("isis", "v_isis_vida_baixa", 1.0, 0.0, true)
+	else:
+		audio.say("isis", "v_isis_dor", 0.8, 0.0, true)
 
 func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
 	hitstop = 0.1 if heavy else 0.05
