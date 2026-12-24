@@ -6,12 +6,12 @@ extends RefCounted
 const X := 11000.0
 const RISE := 34.0
 ## Tampas da subida: [x, tipo, vaivém]. A última só abre com as três válvulas fechadas.
-const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [226.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [222.0, "x"], [114.0, ""]]
+const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [236.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [212.0, "x"], [114.0, ""]]
 const VALVES := [2, 4, 8]
 const GUESTS := {3: ["morcegoma"], 6: ["morcegoma", "morcegoma"], 7: ["bolinha"], 9: ["morcegoma"]}
 ## Voo: quanto tempo leva e o que aparece em cada momento.
-const FLIGHT := 38.0
-const SKY := [[3.0, "moedas"], [5.0, "bando", 2], [11.0, "vento"], [12.0, "moedas"], [17.0, "bando", 3], [22.0, "moedas"], [24.0, "vento"], [26.0, "estrela"], [28.0, "bando", 2]]
+const FLIGHT := 32.0
+const SKY := [[2.0, "moedas"], [4.0, "bando", 2], [9.0, "vento"], [10.0, "fogos"], [11.5, "fogos"], [13.0, "moedas"], [15.0, "bando", 3], [18.0, "fogos"], [19.5, "fogos"], [20.0, "vento"], [21.0, "estrela"], [24.0, "bando", 2]]
 
 var g: Node2D
 var lids: Array[Dictionary] = []
@@ -65,13 +65,15 @@ func start() -> void:
 		var x := X + float(l[0])
 		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, RISE * (i + 1) - 9.0)
 		if l[1] != "":
-			p["move"] = [l[1], 16.0 if l[1] == "x" else 8.0, 4.5]
+			p["move"] = [l[1], 10.0 if l[1] == "x" else 5.0, 4.5]
 		lids.append(p)
 		if i % 2 == 1:
 			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
 	for i in VALVES:
 		var p: Dictionary = lids[i]
 		g.add_task("poco", "valvula", p["x"] + 37.0, 44.0, p["top"])
+	g._add_item("maca", X + 358.0, 36.0, 0.0)
+	g.items[-1]["g"] = RISE * 7.0
 	g.add_star(X + 330.0, 38.0, RISE * 9.0 + 26.0)
 	_show(lids[-1], false)
 	# O piso do topo: arena do Capitão Canudo, com dois tanques para fugir da calda.
@@ -135,6 +137,10 @@ func _tick_climb(delta: float) -> void:
 		g.goal = {}
 		for spec: Array in [["tanque", 206.0], ["tanque", 366.0]]:
 			tanks.append(g.add_platform(spec[0], X + float(spec[1]), 27.0, Stage.SHAFT_TOP))
+		# Quem ficou para trás na subida não entra na briga do topo.
+		for e in g.enemies:
+			if not e.dead:
+				e.take_hit(p.world_x, 99, 120.0, 160.0, "fly")
 		g.scene_done["poco"] = true
 
 func calm_down() -> void:
@@ -303,6 +309,15 @@ func _sky(s: Array) -> void:
 			for i in int(s[2]):
 				var e: Enemy = g._add_enemy("morcegoma", g.cam_x + (Stage.VIEW_W + 14.0 + i * 12.0 if i % 2 == 0 else -14.0), 14.0 + i * 13.0)
 				e.ground = Terrain.base
+		"fogos":
+			# Fogos de festa ao longe: abrem devagar, em pontinhos, sem clarão.
+			var c: Color = [Color(1.0, 0.7, 0.85), Color(0.7, 0.95, 1.0), Color(1.0, 0.9, 0.55), Color(0.75, 1.0, 0.8)][sky_i % 4]
+			var at := Vector2(g.cam_x + randf_range(60.0, 260.0), randf_range(38.0, 62.0) - g.cam_y)
+			g.audio.sfx("estouro", 0.1)
+			for i in 20:
+				var a := i * TAU / 20.0
+				var f: Dictionary = g._add_fx("fx_confete", at.x, at.y, -44, {"frame": i % 4, "life": 1.8, "vx": cos(a) * (26.0 + i % 2 * 18.0), "vy": sin(a) * (26.0 + i % 2 * 18.0), "g": 14.0})
+				f["node"].modulate = c
 		"vento":
 			gust = 3.6
 			gust_dir = -gust_dir

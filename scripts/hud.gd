@@ -308,7 +308,7 @@ func _draw() -> void:
 				PixelFont.centered(self, 160, game.label("attack") + " PARA CONTINUAR DAQUI", GOLD)
 	if get_tree().paused:
 		_draw_menu()
-	elif game.banner_t > 0.0:
+	elif game.banner_t > 0.0 and game.mode != 1:
 		var w := PixelFont.width(game.banner) + 20.0
 		_box(Rect2((W - w) * 0.5, 60, w, 17), PINK, CREAM)
 		PixelFont.centered(self, 62, game.banner, CREAM)
@@ -503,7 +503,7 @@ func _draw_boss(e: Enemy) -> void:
 	if e.phase_t > 0.0:
 		note = "FICOU MAIS BRAVO!" if e.phase == 1 else "ÚLTIMA FASE!"
 	elif e.casting > 0.0:
-		note = "CUIDADO COM AS MARCAS NO CHÃO!"
+		note = "SOBE NO TANQUE!" if e.kind == "canudo" else "CUIDADO COM O CHÃO!"
 	elif e.stun_t > 0.0 and e.state == Actor.State.STUN and e.phase >= 2:
 		note = "CANSOU: BATE AGORA!"
 		note_c = TEAL

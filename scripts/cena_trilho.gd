@@ -10,7 +10,7 @@ const SCRIPT := [
 	[500, "moedas", 26.0, 6, 0.0], [820, "caixote", 14.0], [820, "caixote", 30.0], [980, "moedas", 44.0, 5, 0.0],
 	[1150, "zumbis", ["D", "D"]], [1750, "falha"], [1700, "moedas", 26.0, 6, 34.0], [2100, "caixote", 26.0], [2100, "caixote", 42.0], [2250, "moedas", 12.0, 5, 0.0],
 	[2500, "zumbis", ["E", "D"]], [3050, "falha"], [3000, "moedas", 26.0, 6, 34.0], [3420, "caixote", 10.0], [3420, "caixote", 42.0], [3420, "moedas", 26.0, 5, 0.0],
-	[3800, "voadores", 2], [4300, "falha"], [4450, "falha"], [4260, "moedas", 26.0, 5, 34.0], [4700, "estrela", 26.0],
+	[3560, "maca", 26.0], [3800, "voadores", 2], [4300, "falha"], [4450, "falha"], [4260, "moedas", 26.0, 5, 34.0], [4700, "estrela", 26.0],
 	[5000, "carrossel"], [5400, "caixote", 14.0], [5400, "caixote", 30.0], [5760, "falha"], [5715, "moedas", 26.0, 6, 34.0], [6080, "caixote", 30.0], [6080, "caixote", 46.0],
 	[6300, "moedas", 12.0, 6, 0.0], [6560, "falha"], [6800, "caixote", 10.0], [6800, "caixote", 26.0], [7150, "falha"], [7105, "moedas", 26.0, 6, 34.0], [7450, "caixote", 26.0]]
 
@@ -136,6 +136,8 @@ func _put(s: Array) -> void:
 			g.add_coins(x, s[2], 0.0, s[3], 20.0, s[4])
 		"estrela":
 			g.add_star(x, s[2], 30.0)
+		"maca":
+			g._add_item("maca", x, s[2], 6.0)
 		"caixote":
 			var n: Sprite2D = g._picture("plat_caixote", g.world)
 			var y := Actor.FRONT_Y - float(s[2]) * Actor.DEPTH
