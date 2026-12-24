@@ -120,6 +120,25 @@ def chute(i):
     return filt(np.tanh((sopro + corpo + couro) * 1.3), 1800)
 
 
+def corte(i):
+    """Espada de lápis acertando: risco curto de lápis no papel e uma batida de madeira."""
+    v = (1.0, 1.12)[i % 2]
+    n, t = T(.16)
+    risco = filt(noise(n), (900 * v, 2600 * v), "band") * np.exp(-t * 30) * (.6 + .4 * np.sin(2 * np.pi * 70 * t))
+    toc = osc(260 * v * np.exp(-t * 12) + 90, n, "tri") * np.exp(-t * 34)
+    return filt(np.tanh((risco * .7 + toc) * 1.2), 3200)
+
+
+def esguicho(i):
+    """Pistola de água: sopro molhado que desce de tom, com umas gotinhas no fim."""
+    v = (1.0, .9)[i % 2]
+    n, t = T(.2)
+    k = np.exp(-t * 9)
+    jato = filt(noise(n), (500 * v, 1500 * v), "band") * np.minimum(t / .015, 1) * np.exp(-t * 16)
+    gota = osc((700 * v + 500 * k) * (1 + .2 * np.sin(2 * np.pi * 24 * t)), n, "sin") * np.exp(-t * 20) * .35
+    return filt(jato + gota, 2600)
+
+
 def whoosh(i, ln, f0, f1):
     n, t = T(ln * (1, .9, 1.1)[i % 3])
     x = noise(n)
@@ -151,6 +170,8 @@ def brass(notes, ln, n=None):
 
 def sfx():
     save("soco", soco, .42, 3)
+    save("corte", corte, .4, 2)
+    save("esguicho", esguicho, .36, 2)
     save("chute", chute, .46, 3)
     save("marreta", lambda i: hit(i, 120, 13, .26, .7, .9, tail=.1, sub=.7), .75, 3)
     # Golpe que fecha o combo: mais grave, com estalo de metal e cauda longa.

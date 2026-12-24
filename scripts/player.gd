@@ -21,6 +21,15 @@ const MOVES := {
 	"s1": {"anim": "s1", "from": 4, "to": 6, "cancel": 7, "reach": 48.0, "top": 54.0, "tall": 56.0, "dmg": 4, "knock": 90.0, "lift": 170.0, "step": 40.0, "z_tol": 15.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {"s": "s2"}},
 	"s2": {"anim": "s2", "from": 2, "to": 4, "cancel": 5, "reach": 42.0, "top": 76.0, "tall": 76.0, "dmg": 3, "knock": 30.0, "lift": 300.0, "step": 24.0, "z_tol": 13.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "jump_cancel": true, "next": {"s": "s3", "m": "m1"}},
 	"s3": {"anim": "s3", "from": 0, "to": 6, "cancel": 8, "reach": 50.0, "around": true, "dmg": 3, "knock": 200.0, "lift": 130.0, "step": 0.0, "z_tol": 20.0, "sound": "final", "swing": "vento_forte", "heavy": true, "kill": "splat", "next": {}},
+	"m5": {"anim": "m5", "from": 1, "to": 2, "cancel": 3, "reach": 34.0, "top": 60.0, "tall": 50.0, "dmg": 2, "knock": 40.0, "lift": 150.0, "step": 30.0, "sound": "soco", "swing": "vento", "next": {"m": "m2", "s": "s2"}},
+	"m6": {"anim": "m6", "from": 1, "to": 2, "cancel": 3, "reach": 40.0, "dmg": 1, "knock": 120.0, "lift": 0.0, "step": 40.0, "sound": "soco", "swing": "vento", "next": {"m": "m2", "s": "s1"}},
+	"m7": {"anim": "m7", "from": 1, "to": 2, "cancel": 3, "reach": 42.0, "top": 18.0, "tall": 20.0, "dmg": 1, "knock": 30.0, "lift": 110.0, "step": 36.0, "z_tol": 12.0, "sound": "chute", "swing": "vento", "next": {"m": "m3", "s": "s2"}},
+	"p1": {"anim": "p1", "from": 1, "to": 2, "cancel": 3, "reach": 60.0, "top": 50.0, "tall": 44.0, "dmg": 2, "knock": 80.0, "lift": 0.0, "step": 36.0, "z_tol": 13.0, "sound": "corte", "swing": "vento_forte", "next": {"t": "p2"}},
+	"p2": {"anim": "p2", "from": 1, "to": 2, "cancel": 3, "reach": 58.0, "top": 70.0, "tall": 66.0, "dmg": 2, "knock": 40.0, "lift": 190.0, "step": 30.0, "z_tol": 13.0, "sound": "corte", "swing": "vento_forte", "next": {"t": "p3"}},
+	"p3": {"anim": "p3", "from": 2, "to": 4, "cancel": 6, "lunge": 2, "reach": 70.0, "top": 40.0, "tall": 30.0, "dmg": 4, "knock": 260.0, "lift": 110.0, "step": 150.0, "z_tol": 13.0, "sound": "final", "swing": "vento_forte", "heavy": true, "kill": "apart", "next": {}},
+	"w1": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "next": {"t": "w1b"}},
+	"w1b": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "next": {"t": "w2"}},
+	"w2": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
 	"dash": {"anim": "dash", "from": 1, "to": 4, "cancel": 6, "reach": 34.0, "top": 22.0, "tall": 22.0, "dmg": 2, "knock": 110.0, "lift": 150.0, "step": 150.0, "sound": "chute", "swing": "vento_forte", "next": {"s": "s2", "m": "m2"}},
 	"airkick": {"anim": "airkick", "air": true, "from": 1, "to": 3, "cancel": 9, "reach": 36.0, "top": 34.0, "tall": 44.0, "dmg": 2, "knock": 140.0, "lift": 130.0, "step": 0.0, "sound": "chute", "swing": "vento", "next": {}},
 	"pound": {"anim": "pound", "air": true, "from": 2, "to": 3, "cancel": 9, "reach": 30.0, "top": 26.0, "tall": 56.0, "dmg": 3, "knock": 60.0, "lift": 150.0, "step": 0.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {}},
@@ -37,12 +46,21 @@ const TOYS := {
 	"pato": {"name": "PATINHO", "uses": 2, "move": "toss", "icon": 2},
 	"ioio": {"name": "IOIÔ", "uses": 4, "move": "toss", "icon": 3},
 	"vacina": {"name": "VACINA MALUCA", "uses": 3, "move": "inject", "icon": 4},
+	"lapis": {"name": "ESPADA DE LÁPIS", "uses": 12, "move": "p1", "icon": 5},
+	"agua": {"name": "PISTOLA DE ÁGUA", "uses": 14, "move": "w1", "icon": 6},
 }
+## Cada combo começa por um caminho sorteado, diferente do anterior. Apertar o golpe médio
+## segue o caminho médio; apertar o forte segue o caminho forte. Todos fecham num golpe final.
+const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"]]
+const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
+## Quantos brinquedos diferentes cabem na mochila.
+const BAG_MAX := 7
 
 signal jumped
 signal toy_fired(kind: String)
 signal special_burst
 signal pound_landed
+signal toy_changed
 
 var meter: int = 0
 var vel: Vector2 = Vector2.ZERO
@@ -60,9 +78,20 @@ var hit_confirm: bool = false
 var fired: bool = false
 var rehit_t: float = 0.0
 var hurt_chain: int = 0
+## Mochila: [{kind, uses}]. toy e toy_uses espelham o brinquedo escolhido (ver _sync_toy).
+var bag: Array = []
+var sel: int = 0
 var toy: String = ""
 var toy_uses: int = 0
 var toy_in_use: String = ""
+var route_m: Array = ROUTES_M[0]
+var route_s: Array = ROUTES_S[0]
+var at_m: int = 0
+var at_s: int = 0
+var last_m: int = -1
+var last_s: int = -1
+## Os testes fixam o caminho para conferir cada golpe; -1 sorteia.
+var force_route: int = -1
 ## No giro de meia-volta, o primeiro quadro ainda olha para o lado antigo.
 var turn_from: int = 0
 
@@ -73,9 +102,70 @@ func setup(x: float, z: float) -> void:
 func wake_invuln() -> float:
 	return 1.1
 
+## Guarda o brinquedo na mochila e já deixa ele na mão. Repetido soma os usos.
 func give_toy(kind: String) -> void:
-	toy = kind
-	toy_uses = int(TOYS[kind]["uses"])
+	var full := int(TOYS[kind]["uses"])
+	for i in bag.size():
+		if bag[i]["kind"] == kind:
+			bag[i]["uses"] = mini(int(bag[i]["uses"]) + full, full * 2)
+			sel = i
+			_sync_toy()
+			return
+	if bag.size() >= BAG_MAX:
+		bag.remove_at(sel)
+	bag.append({"kind": kind, "uses": full})
+	sel = bag.size() - 1
+	_sync_toy()
+
+func cycle_toy(step: int) -> bool:
+	if bag.size() < 2:
+		return false
+	sel = posmod(sel + step, bag.size())
+	_sync_toy()
+	return true
+
+func _sync_toy() -> void:
+	if bag.is_empty():
+		sel = 0
+		toy = ""
+		toy_uses = 0
+		return
+	sel = clampi(sel, 0, bag.size() - 1)
+	toy = bag[sel]["kind"]
+	toy_uses = int(bag[sel]["uses"])
+
+func _spend_toy() -> void:
+	if bag.is_empty():
+		return
+	bag[sel]["uses"] = int(bag[sel]["uses"]) - 1
+	if int(bag[sel]["uses"]) <= 0:
+		bag.remove_at(sel)
+	_sync_toy()
+
+## Sorteia os caminhos do combo que começa agora, sem repetir os do combo anterior.
+func _new_routes() -> void:
+	var m := force_route
+	var s := force_route
+	if m < 0:
+		m = randi() % ROUTES_M.size()
+		if m == last_m:
+			m = (m + 1) % ROUTES_M.size()
+		s = randi() % ROUTES_S.size()
+		if s == last_s:
+			s = (s + 1) % ROUTES_S.size()
+	last_m = m % ROUTES_M.size()
+	last_s = s % ROUTES_S.size()
+	route_m = ROUTES_M[last_m]
+	route_s = ROUTES_S[last_s]
+	at_m = 0
+	at_s = 0
+
+func _next_in_route(strong: bool) -> String:
+	if strong:
+		at_s += 1
+		return route_s[at_s - 1] if at_s <= route_s.size() else ""
+	at_m += 1
+	return route_m[at_m - 1] if at_m <= route_m.size() else ""
 
 func flipped() -> bool:
 	if anim == "turn" and frame_index() == 0:
@@ -111,6 +201,10 @@ func tick(delta: float, pad: Dictionary) -> void:
 		if pad.get(k, false):
 			buf = k
 			buf_t = BUFFER
+	if pad.get("toy_next", false) and cycle_toy(1):
+		toy_changed.emit()
+	if pad.get("toy_prev", false) and cycle_toy(-1):
+		toy_changed.emit()
 	buf_t = maxf(buf_t - delta, 0.0)
 	if buf_t <= 0.0:
 		buf = ""
@@ -176,11 +270,17 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		return
 	if _take("attack"):
 		_face(dir)
-		start_move(MOVES["dash" if running and absf(vel.x) > 95.0 else "m1"])
+		_new_routes()
+		if running and absf(vel.x) > 95.0:
+			at_m = 1
+			start_move(MOVES["dash"])
+		else:
+			start_move(MOVES[_next_in_route(false)])
 		return
 	if _take("strong"):
 		_face(dir)
-		start_move(MOVES["s1"])
+		_new_routes()
+		start_move(MOVES[_next_in_route(true)])
 		return
 	if _take("jump"):
 		squat_t = 0.06
@@ -231,10 +331,8 @@ func _launch() -> void:
 func _use_toy(dir: Vector2) -> void:
 	_face(dir)
 	toy_in_use = toy
-	toy_uses -= 1
 	var m: Dictionary = MOVES[TOYS[toy]["move"]]
-	if toy_uses <= 0:
-		toy = ""
+	_spend_toy()
 	vel = Vector2.ZERO
 	start_move(m)
 
@@ -305,7 +403,19 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 		toy_fired.emit(toy_in_use)
 	var can := f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))
 	if can and buf != "":
-		var nx: String = move["next"].get("m" if buf == "attack" else ("s" if buf == "strong" else ""), "")
+		var nx := ""
+		if buf == "toy":
+			# Espada e pistola emendam os próprios golpes enquanto o brinquedo durar.
+			nx = move["next"].get("t", "") if toy == toy_in_use else ""
+			if nx != "":
+				_spend_toy()
+		elif buf in ["attack", "strong"] and move["next"].has("m" if buf == "attack" else "s"):
+			if buf == "strong" and at_s == 0 and move["anim"] != "s1" and move["anim"] != "s2":
+				# Do médio para o forte, cada golpe leva ao forte que combina com ele.
+				nx = move["next"]["s"]
+				at_s = route_s.find(nx) + 1
+			else:
+				nx = _next_in_route(buf == "strong")
 		if nx != "":
 			buf = ""
 			_face(dir)

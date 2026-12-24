@@ -192,6 +192,59 @@ def isis():
         (dict(sy, reach=24, lean=24, hip=(13, -3), ll=(50, -4), rl=(-42, -56), turn=8, hair=.4, face="happy"), 4, "io"),
         (dict(sy, reach=14, lean=6, hip=(3, 0), ll=(18, 0), rl=(-14, -16), face="happy"), 2, "out"),
         (dict(GUARD, tool_ang=90), 1)]))
+    # --- golpes extras, sorteados no começo de cada combo ---------------
+    A["m5"] = (24, False, tw(ISIS, [                         # gancho de baixo para cima
+        (dict(lean=14, hip=(2, -5), la=(-50, 10), ra=(60, 100), ll=(34, -22), rl=(6, -40), face="mad", turn=-14, sq=.08), 1, "snap"),
+        (dict(lean=-6, hip=(6, 5), la=(150, 150), arm=1.45, ra=(-40, 20), ll=(20, -4), rl=(-22, -34), face="yell", hair=-.5, turn=20, sq=-.07), 1, "lin"),
+        (dict(lean=-9, hip=(6, 6), la=(162, 158), arm=1.35, ra=(-44, 16), ll=(18, -4), rl=(-22, -32), face="yell", hair=-.2, turn=16, sq=-.05), 1, "lin"),
+        (dict(lean=0, hip=(3, 1), la=(80, 120), ra=(-10, 60), ll=(12, 0), rl=(-10, -16), face="mad", hair=.4), 2, "out"),
+        (dict(GUARD), 1)]))
+    A["m6"] = (24, False, tw(ISIS, [                         # empurrão com as duas mãos
+        (dict(lean=-8, hip=(-4, -1), la=(-20, 40), ra=(-30, 30), ll=(20, -6), rl=(-16, -26), face="mad", hair=-.2), 1, "snap"),
+        (dict(lean=22, hip=(9, -2), la=(92, 94), ra=(84, 90), arm=1.45, ll=(40, 4), rl=(-34, -46), face="yell", hair=.9, sway=-4), 1, "lin"),
+        (dict(lean=19, hip=(8, -2), la=(90, 94), ra=(82, 90), arm=1.35, ll=(38, 4), rl=(-32, -44), face="yell", hair=.4, sway=-2), 1, "lin"),
+        (dict(lean=8, hip=(3, 0), la=(40, 90), ra=(20, 80), ll=(16, 0), rl=(-12, -16), face="mad", hair=.1), 2, "out"),
+        (dict(GUARD), 1)]))
+    A["m7"] = (24, False, tw(ISIS, [                         # rasteira baixa
+        (dict(lean=16, hip=(0, -8), la=(40, 60), ra=(-30, 20), ll=(50, -46), rl=(20, -50), face="mad", sq=.12, turn=-20), 1, "snap"),
+        (dict(lean=-24, hip=(4, -12), la=(-70, -40), ra=(-40, -10), ll=(60, -60), rl=(92, 88), legk=1.6, face="mad", hair=.8, sway=5, turn=30, sq=.1), 1, "lin"),
+        (dict(lean=-22, hip=(4, -12), la=(-66, -36), ra=(-36, -8), ll=(58, -58), rl=(90, 80), legk=1.6, face="mad", hair=.5, sway=3, turn=60, sq=.1), 1, "lin"),
+        (dict(lean=-6, hip=(2, -5), la=(-10, 40), ra=(10, 60), ll=(30, -24), rl=(40, -10), face="mad", hair=.2, sq=.05), 2, "out"),
+        (dict(GUARD), 1)]))
+    # --- espada de lápis: corte, contra-corte e estocada ----------------
+    lp = dict(tool="two", item="lapis", face="mad")
+    A["p1"] = (24, False, tw(ISIS, [
+        (dict(lp, tool_ang=250, reach=14, lean=-10, hip=(-4, -1), ll=(22, -10), rl=(-18, -30), turn=-22, hair=-.2), 1, "snap"),
+        (dict(lp, tool_ang=120, reach=23, lean=20, hip=(9, -2), ll=(40, 2), rl=(-34, -46), turn=20, hair=1.0, sway=-5, face="yell"), 1, "lin"),
+        (dict(lp, tool_ang=62, reach=22, lean=22, hip=(10, -3), ll=(42, 2), rl=(-36, -48), turn=26, hair=.6, sway=-2, face="yell"), 1, "lin"),
+        (dict(lp, tool_ang=50, reach=18, lean=12, hip=(6, -1), ll=(26, 0), rl=(-22, -28), turn=14, hair=.2), 2, "out"),
+        (dict(GUARD, tool_ang=50), 1)]))
+    A["p2"] = (24, False, tw(ISIS, [
+        (dict(lp, tool_ang=40, reach=15, lean=14, hip=(2, -5), ll=(36, -24), rl=(4, -40), turn=20, hair=.3, sq=.08), 1, "snap"),
+        (dict(lp, tool_ang=110, reach=23, lean=4, hip=(7, 0), ll=(30, -4), rl=(-26, -40), turn=-6, hair=.9, face="yell"), 1, "lin"),
+        (dict(lp, tool_ang=176, reach=23, lean=-10, hip=(7, 6), ll=(16, -4), rl=(-22, -38), turn=-20, hair=-.4, sway=-4, face="yell", sq=-.06), 1, "lin"),
+        (dict(lp, tool_ang=200, reach=18, lean=-8, hip=(4, 2), ll=(18, -8), rl=(-14, -26), turn=-14, hair=-.1), 2, "out"),
+        (dict(GUARD, tool_ang=200), 1)]))
+    A["p3"] = (24, False, tw(ISIS, [
+        (dict(lp, tool_ang=92, reach=3, lean=-16, hip=(-8, -2), ll=(28, -8), rl=(-24, -32), turn=-18, hair=-.4), 2, "in"),
+        (dict(lp, tool_ang=90, reach=29, lean=28, hip=(15, -4), ll=(56, -4), rl=(-48, -62), turn=10, hair=1.3, sway=-6, face="yell"), 1, "lin"),
+        (dict(lp, tool_ang=88, reach=27, lean=25, hip=(14, -3), ll=(52, -4), rl=(-44, -58), turn=8, hair=.7, face="yell"), 2, "lin"),
+        (dict(lp, tool_ang=96, reach=14, lean=6, hip=(3, 0), ll=(18, 0), rl=(-14, -16), hair=.1), 2, "out"),
+        (dict(GUARD, tool_ang=96), 1)]))
+    # --- pistola de água: esguicho e jatão ------------------------------
+    ag = dict(tool="two", item="agua", tool_ang=90, face="happy")
+    A["w1"] = (22, False, tw(ISIS, [
+        (dict(ag, reach=17, lean=6, hip=(2, -1), ll=(22, 0), rl=(-18, -22), turn=6), 1, "snap"),
+        (dict(ag, reach=13, lean=-4, hip=(-1, 0), ll=(18, 0), rl=(-14, -18), turn=2, tool_ang=98, hair=.5), 1, "out"),
+        (dict(ag, reach=17, lean=5, hip=(2, -1), ll=(22, 0), rl=(-18, -22), turn=6, hair=.1), 2, "out"),
+        (dict(GUARD, tool_ang=90), 1)]))
+    A["w2"] = (22, False, tw(ISIS, [
+        (dict(ag, reach=9, lean=-10, hip=(-4, -3), ll=(28, -16), rl=(-16, -34), turn=-10, face="mad", sq=.08, tool_ang=84), 3, "in"),
+        (dict(ag, reach=20, lean=14, hip=(4, -2), ll=(36, 0), rl=(-30, -40), turn=8, face="yell", hair=.8), 1, "lin"),
+        (dict(ag, reach=12, lean=-12, hip=(-4, 0), ll=(24, 4), rl=(-10, -20), turn=0, face="yell", tool_ang=104, hair=1.2, sway=5), 2, "out"),
+        (dict(ag, reach=14, lean=-8, hip=(-3, 0), ll=(22, 2), rl=(-10, -18), face="yell", tool_ang=100, hair=.6), 3, "io"),
+        (dict(ag, reach=16, lean=2, hip=(0, 0), tool_ang=92, hair=.1), 1, "out"),
+        (dict(GUARD, tool_ang=90), 1)]))
     # --- dor, queda e festa --------------------------------------------
     A["hurt"] = (18, False, tw(ISIS, [
         (dict(lean=-26, head=-12, la=(74, 30), ra=(44, 0), ll=(18, 0), rl=(-12, -22), face="ko", hip=(-6, 0), hair=-.6, sway=4), 2, "out"),

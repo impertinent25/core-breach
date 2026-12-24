@@ -54,6 +54,7 @@ func _run() -> void:
 	game.mode = 2
 	game.wave = 99          # sem ondas: só o que o teste colocar
 	isis = game.player
+	isis.force_route = 0          # caminho fixo: o sorteio é conferido mais abaixo
 
 	# Ordem de desenho.
 	var near: Enemy = game._add_enemy("bocejo", 200.0, 8.0)
@@ -195,6 +196,109 @@ func _run() -> void:
 	check(isis.state == Actor.State.FLY, "três golpes seguidos derrubam a Isis")
 	step(100)
 	check(isis.state in [Actor.State.IDLE, Actor.State.WALK] and isis.invuln > 0.0, "levanta protegida")
+
+	# Mochila: brinquedos acumulam e trocam pelos gatilhos.
+	reset()
+	isis.bag.clear()
+	isis._sync_toy()
+	isis.give_toy("bolhas")
+	isis.give_toy("lapis")
+	isis.give_toy("agua")
+	check(isis.bag.size() == 3 and isis.toy == "agua", "a mochila guarda os três brinquedos")
+	step(1, {}, {"toy_prev": true})
+	check(isis.toy == "lapis", "o gatilho esquerdo volta para o brinquedo anterior")
+	step(1, {}, {"toy_next": true})
+	step(1, {}, {"toy_next": true})
+	check(isis.toy == "bolhas", "o gatilho direito dá a volta na mochila")
+	isis.give_toy("bolhas")
+	check(isis.bag.size() == 3 and isis.toy_uses == 6, "brinquedo repetido soma os usos")
+
+	# Espada de lápis: três golpes emendados no botão do brinquedo.
+	reset()
+	step(1, {}, {"toy_prev": true})
+	check(isis.toy == "agua", "volta para a pistola")
+	step(1, {}, {"toy_prev": true})
+	var wood: Enemy = game._add_enemy("algodao", 122.0, 20.0)
+	wood.cooldown = 99.0
+	var cuts: Array[String] = []
+	for i in 80:
+		step(1, {}, {"toy": i % 5 == 0})
+		wood.world_x = isis.world_x + 40.0
+		wood.height = 0.0
+		if isis.state == Actor.State.ATTACK and (cuts.is_empty() or cuts[-1] != isis.anim):
+			cuts.append(isis.anim)
+	check(cuts.slice(0, 3) == ["p1", "p2", "p3"], "espada de lápis: " + " ".join(cuts))
+	check(wood.hp < wood.max_hp, "a espada machuca")
+
+	# Pistola de água: o tiro molha quem está na frente.
+	reset()
+	isis.bag.clear()
+	isis.give_toy("agua")
+	var dry: Enemy = game._add_enemy("bocejo", 170.0, 20.0)
+	dry.cooldown = 99.0
+	step(1, {}, {"toy": true})
+	step(40)
+	check(dry.hp < dry.max_hp and isis.toy_uses == 13, "o esguicho acerta de longe e gasta uma carga")
+
+	# Combos sorteados: dois começos seguidos nunca usam o mesmo caminho.
+	reset()
+	isis.bag.clear()
+	isis._sync_toy()
+	isis.force_route = -1
+	var same := 0
+	var firsts := {}
+	var before_m := -1
+	for i in 40:
+		isis.set_state(Actor.State.IDLE, "idle")
+		isis.buf = ""
+		step(1, {}, {"attack": true})
+		firsts[isis.anim] = true
+		if isis.last_m == before_m:
+			same += 1
+		before_m = isis.last_m
+	check(same == 0 and firsts.size() >= 4, "cada combo começa diferente do anterior: %d começos" % firsts.size())
+	isis.force_route = 0
+
+	# Zumbi que joga de longe, e zumbis mais fortes nas áreas da frente.
+	reset()
+	var ice: Enemy = game._add_enemy("gelado", 190.0, 20.0)
+	ice.has_token = true
+	ice.cooldown = 0.0
+	var shots := 0
+	for i in 200:
+		step(1)
+		shots = maxi(shots, game.enemy_shots.size())
+	check(shots > 0, "o gelado joga bola de sorvete de longe")
+	game.wave = 5
+	var late: Enemy = game._add_enemy("bocejo", 300.0, 20.0)
+	game.wave = 99
+	check(late.max_hp > Enemy.TYPES["bocejo"]["hp"], "zumbi da área 6 aguenta mais que o da área 1")
+
+	# Uivo da Lua: com a tela cheia a Maria Flor atordoa o grupo sem derrotar ninguém.
+	reset()
+	for sh in game.enemy_shots:
+		sh["node"].queue_free()
+	game.enemy_shots.clear()
+	var pack: Array[Enemy] = []
+	for i in 6:
+		var z: Enemy = game._add_enemy("bocejo", 110.0 + i * 12.0, 8.0 + i * 7.0)
+		z.cooldown = 99.0
+		pack.append(z)
+	game.flor.moon_cd = 0.0
+	var stunned := 0
+	for i in 200:
+		step(1)
+		isis.invuln = 1.0
+		var now := 0
+		for z in pack:
+			if z.state == Actor.State.STUN:
+				now += 1
+		stunned = maxi(stunned, now)
+	var fallen := 0
+	for z in pack:
+		if z.dead:
+			fallen += 1
+	check(stunned >= 4 and fallen == 0 and game.flor.moon == 0, "Uivo da Lua atordoa %d e não derrota ninguém" % stunned)
 
 	print("TESTES_OK" if failed == 0 else "TESTES_FALHARAM: %d" % failed)
 	game.queue_free()

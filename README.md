@@ -16,14 +16,19 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 | Golpe médio | J ou Z | X |
 | Golpe forte | K ou X | Y |
 | Usar o brinquedo | I ou V | RB |
+| Trocar de brinquedo | Q e E | L2 e R2 |
 | Especial, com dez frutas | L ou C | B |
-| Pausa, volume e botões do controle | Enter, Esc ou P | Start |
+| Pausa, volume, botões do controle e sair do jogo | Enter, Esc ou P | Start |
 | Tela cheia | F11 | |
 
-- Combos: J J J J; J e depois K joga o zumbi para o alto; K K K termina num giro. Dá para emendar médio em forte no meio do combo e pular atrás de quem subiu.
+- Combos: J J J J e K K K, e dá para emendar médio em forte no meio. Cada combo começa por um caminho sorteado, diferente do anterior, então a mesma sequência de botões mostra golpes diferentes (soco, chute, gancho, empurrão, rasteira) e sempre fecha num golpe final. Depois de jogar o zumbi para o alto dá para pular atrás dele.
 - No ar, J dá um chute e K mergulha no chão. Correndo, J vira carrinho.
 - Zumbi derrotado solta frutas. Dez frutas enchem a energia e liberam o especial.
 - Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
+- Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A espada de lápis (corte, contra-corte e estocada) e a pistola de água (dois esguichos e um jatão) emendam os próprios golpes apertando o botão do brinquedo.
+- Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.
+- Maria Flor morde mais vezes quando a Isis está cercada e, com a tela cheia, solta sozinha o Uivo da Lua: cresce, uiva, atordoa o grupo e atravessa correndo. Ela ajuda, mas o golpe final é da Isis.
+- O caminho da fase aparece no alto da tela, com um ponto por área.
 - Quem perde as três vidas continua do mesmo ponto, com metade dos pontos.
 
 ## Controle
@@ -91,6 +96,7 @@ python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
 python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
+python3 recolor.py       # zumbis novos: folhas prontas em outra cor
 python3 gen_voz.py       # vozes; precisa do kokoro-onnx e do modelo (ver o começo do arquivo)
 ```
 

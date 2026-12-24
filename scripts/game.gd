@@ -7,7 +7,7 @@ const VIEW_W := Stage.VIEW_W
 ## Quantos zumbis atacam ao mesmo tempo no começo e do meio da fase em diante.
 const ATTACKERS_EARLY := 2
 const ATTACKERS_LATE := 3
-const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina"]
+const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina", "lapis", "agua"]
 ## Canos estourados na parede do fundo, em unidades.
 const FALLS := [350.0, 1280.0]
 
@@ -37,6 +37,7 @@ var hits: int = 0
 var best_hits: int = 0
 var rescued: int = 0
 var cured: Array[Actor] = []
+var enemy_shots: Array = []
 var hits_timer: float = 0.0
 var last_enemy: Actor = null
 var last_enemy_t: float = 0.0
@@ -90,10 +91,14 @@ func _ready() -> void:
 	player.toy_fired.connect(_on_toy)
 	player.special_burst.connect(_on_special_burst)
 	player.pound_landed.connect(_on_pound)
+	player.toy_changed.connect(func() -> void: audio.sfx("menu", 0.0))
 	world.add_child(player)
 	flor = Companion.new()
 	flor.setup(34.0, 32.0)
 	world.add_child(flor)
+	flor.moon_warn.connect(_on_moon_warn)
+	flor.moon_howl.connect(_on_moon_howl)
+	flor.moon_hit.connect(_on_moon_hit)
 	string = Line2D.new()
 	string.width = 1.0 / Sheets.PX
 	string.default_color = Color("fff3d1")
@@ -105,13 +110,15 @@ func _ready() -> void:
 const KEYS := {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
 	"attack": [KEY_J, KEY_Z], "strong": [KEY_K, KEY_X], "jump": [KEY_SPACE], "toy": [KEY_I, KEY_V], "special": [KEY_L, KEY_C],
-	"run": [KEY_SHIFT], "pause": [KEY_ENTER, KEY_ESCAPE, KEY_P]}
+	"run": [KEY_SHIFT], "pause": [KEY_ENTER, KEY_ESCAPE, KEY_P], "toy_prev": [KEY_Q, KEY_U], "toy_next": [KEY_E, KEY_O]}
+## Gatilhos do controle (L2 e R2) trocam o brinquedo da mão.
+const TRIGGERS := {"toy_prev": JOY_AXIS_TRIGGER_LEFT, "toy_next": JOY_AXIS_TRIGGER_RIGHT}
 const PAD_MOVES := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN}
 const STICKS := {"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0], "move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0]}
 ## Botões padrão do controle; o jogador pode trocar na pausa (ver Settings.pad).
 const PAD_DEFAULT := {"attack": JOY_BUTTON_X, "strong": JOY_BUTTON_Y, "jump": JOY_BUTTON_A, "toy": JOY_BUTTON_RIGHT_SHOULDER, "special": JOY_BUTTON_B,
 	"run": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START}
-const KEY_NAMES := {"attack": "J", "strong": "K", "jump": "ESPAÇO", "toy": "I", "special": "L", "run": "SHIFT", "pause": "ENTER"}
+const KEY_NAMES := {"toy_prev": "Q", "toy_next": "E", "attack": "J", "strong": "K", "jump": "ESPAÇO", "toy": "I", "special": "L", "run": "SHIFT", "pause": "ENTER"}
 const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "BACK", 6: "START", 7: "L3", 8: "R3", 9: "LB", 10: "RB"}
 
 ## O último aparelho usado decide quais dicas de botão aparecem na tela.
@@ -134,6 +141,12 @@ func _setup_input() -> void:
 			ev.device = -1
 			ev.button_index = button
 			InputMap.action_add_event(action, ev)
+		if TRIGGERS.has(action):
+			var ev := InputEventJoypadMotion.new()
+			ev.device = -1
+			ev.axis = TRIGGERS[action]
+			ev.axis_value = 1.0
+			InputMap.action_add_event(action, ev)
 		if STICKS.has(action):
 			var ev := InputEventJoypadMotion.new()
 			ev.device = -1
@@ -145,6 +158,8 @@ func _setup_input() -> void:
 func label(action: String) -> String:
 	if not using_pad:
 		return KEY_NAMES[action]
+	if TRIGGERS.has(action):
+		return "L2" if action == "toy_prev" else "R2"
 	var b := int(Settings.pad.get(action, PAD_DEFAULT[action]))
 	return PAD_NAMES.get(b, "BOTÃO %d" % b)
 
@@ -254,6 +269,8 @@ func _input_state() -> Dictionary:
 		"strong": Input.is_action_just_pressed("strong"),
 		"toy": Input.is_action_just_pressed("toy"),
 		"special": Input.is_action_just_pressed("special"),
+		"toy_prev": Input.is_action_just_pressed("toy_prev"),
+		"toy_next": Input.is_action_just_pressed("toy_next"),
 	}
 
 func _physics_process(delta: float) -> void:
@@ -359,6 +376,8 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		player.world_x = clampf(player.world_x, cam_x + 16.0, cam_x + VIEW_W - 16.0)
 		if player.gone:
 			respawn_t = 0.5
+	flor.bound_l = cam_x + 8.0
+	flor.bound_r = cam_x + VIEW_W - 8.0
 	flor.tick(delta, player, enemies)
 	if flor.bite_target:
 		_flor_bites(flor.bite_target)
@@ -372,6 +391,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_separate(delta)
 	_resolve_hits()
 	_tick_shots(delta)
+	_tick_enemy_shots(delta)
 	_tick_items(delta)
 	_tick_special_show(delta)
 	_bury()
@@ -480,12 +500,13 @@ func _spawn_group() -> void:
 
 func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	var e := Enemy.new()
-	e.setup(kind, x, z)
+	e.setup(kind, x, z, wave if wave < Stage.WAVES.size() else 0)
+	e.shot.connect(_on_enemy_shot)
 	e.landed.connect(_on_landed)
 	e.bounced.connect(_on_bounced)
 	e.died.connect(_on_died)
 	e.growled.connect(func(z: Enemy) -> void:
-		if z.kind != "bolinha":
+		if not z.info.get("small", false):
 			audio.say("outros", "v_zumbi_ataque", 0.3, 3.0))
 	e.outro_fx.connect(_on_outro_fx)
 	world.add_child(e)
@@ -600,7 +621,7 @@ func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
 
 func _on_died(e: Enemy) -> void:
 	score += e.score_value() + hits * 10
-	if e.kind != "bolinha":
+	if not e.info.get("small", false):
 		audio.say("outros", "v_zumbi_derrota", 0.35, 1.5)
 	var how: String = {"melt": "derrete", "balloon": "balao", "shrink": "encolhe", "dance": "danca"}.get(e.death, "")
 	if how != "":
@@ -691,9 +712,65 @@ func _on_toy(kind: String) -> void:
 			var sh := Sheets.sprite("shadow")
 			world.add_child(sh)
 			s["shadow"] = sh
+		"agua":
+			# Esguicho curto nos dois primeiros tiros; o terceiro é um jatão que atravessa a fila.
+			var big := player.anim == "w2"
+			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 30.0, z, 24.0, {"vx": f * (300.0 if big else 240.0), "life": 0.9 if big else 0.6, "hit": {}})
+			s["node"].modulate = Color(0.55, 0.85, 1.0)
+			if big:
+				s["node"].scale *= 2.4
+				shake = maxf(shake, 1.5)
 		"ioio":
 			audio.sfx("ioio")
 			_add_shot("ioio", "fx_ioio", player.world_x, z, 20.0, {"life": 0.62, "dir": f, "hit": {}})
+
+## Bola de sorvete de quem ataca de longe: voa reta e dá para desviar andando para o fundo ou pulando.
+func _on_enemy_shot(e: Enemy) -> void:
+	var s := Sheets.sprite("fx_drop")
+	s.scale *= 1.8
+	world.add_child(s)
+	audio.sfx("bolha")
+	enemy_shots.append({"node": s, "x": e.world_x + e.facing * 14.0, "z": e.world_z, "h": 26.0, "vx": e.facing * 135.0, "t": 0.0})
+
+func _tick_enemy_shots(delta: float) -> void:
+	for s in enemy_shots.duplicate():
+		s["t"] += delta
+		s["x"] += s["vx"] * delta
+		var node: Sprite2D = s["node"]
+		var y := _ground_y(s["z"])
+		node.position = Sheets.snap(Vector2(s["x"], y - s["h"]))
+		node.z_index = int(y)
+		node.frame = int(s["t"] * 8.0) % 3
+		var touch: bool = absf(player.world_x - s["x"]) < 11.0 and absf(player.world_z - s["z"]) < 9.0 and player.height < 34.0
+		if touch and player.can_be_hit():
+			_hurt_player(s["x"] - signf(s["vx"]) * 10.0, {"dmg": 1, "knock": 60.0, "lift": 0.0, "sound": "gruda"})
+		if touch or s["t"] > 2.6 or s["x"] < cam_x - 20.0 or s["x"] > cam_x + VIEW_W + 20.0:
+			_puff(s["x"], y - s["h"], node.z_index, 3)
+			node.queue_free()
+			enemy_shots.erase(s)
+
+# --- Uivo da Lua: o especial da Maria Flor ---------------------------------
+
+func _on_moon_warn() -> void:
+	audio.sfx("latido")
+	banner = "MARIA FLOR: UIVO DA LUA!"
+	banner_t = 1.6
+	_strip("fx_ring", flor.world_x, flor.feet_y() - 4.0, flor.z_index - 1, 10.0)
+
+func _on_moon_howl() -> void:
+	audio.sfx("uivo", 0.0)
+	shake = maxf(shake, 2.0)
+	_strip("fx_howl", flor.world_x, flor.feet_y() - 14.0, flor.z_index + 3, 13.0)
+	for e in enemies:
+		if e.can_be_hit() and e.height <= 0.0 and absf(e.world_x - flor.world_x) < 170.0:
+			e.stun(2.0)
+			_stars(e.world_x, e.feet_y() - e.body_height - 6.0, e.z_index, 3)
+
+func _on_moon_hit(e: Enemy) -> void:
+	# Derruba e machuca um pouco, mas deixa o golpe final para a Isis.
+	_count_hit(e)
+	e.take_hit(flor.world_x - flor.facing * 10.0, 1 if e.hp > 2 else 0, 120.0, 130.0)
+	_impact(e.world_x, e.feet_y() - e.body_height * 0.5, e.z_index, false, "mordida")
 
 func _add_shot(kind: String, sheet: String, x: float, z: float, h: float, data: Dictionary) -> Dictionary:
 	var s := Sheets.sprite(sheet)
@@ -730,6 +807,23 @@ func _tick_shots(delta: float) -> void:
 						break
 				if done:
 					_pop_bubbles(s["x"], _ground_y(s["z"]) - s["h"], node.z_index, 3)
+			"agua", "jato":
+				s["x"] += s["vx"] * delta
+				node.frame = int(s["t"] * 12.0) % 3
+				node.flip_h = s["vx"] < 0.0
+				var big: bool = s["kind"] == "jato"
+				if int(s["t"] * 30.0) % 2 == 0:
+					_add_fx("fx_drop", s["x"] - signf(s["vx"]) * 8.0, _ground_y(s["z"]) - s["h"] + randf_range(-3.0, 3.0), node.z_index, {"life": 0.25, "vy": 30.0, "frame": 2})
+				var wet: Dictionary = s["hit"]
+				for e in enemies:
+					if e.can_be_hit() and e.height < 40.0 and not wet.has(e) and _near(s, e, 8.0 if not big else 14.0, 10.0 if not big else 14.0):
+						wet[e] = true
+						if big:
+							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 3, 230.0, 110.0, "melt")
+						else:
+							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 1, 70.0, 0.0, "melt")
+							done = true
+							break
 			"rabisco":
 				# O bicho rabiscado corre de um lado para o outro mordendo quem encontra.
 				s["x"] += s["vx"] * delta
@@ -801,7 +895,7 @@ func _tick_shots(delta: float) -> void:
 			shots.erase(s)
 
 func _shot_sheet(kind: String) -> String:
-	return {"bolha": "fx_bolhinha", "rabisco": "fx_rabisco", "pato": "fx_pato", "ioio": "fx_ioio"}[kind]
+	return {"bolha": "fx_bolhinha", "rabisco": "fx_rabisco", "pato": "fx_pato", "ioio": "fx_ioio", "agua": "fx_drop", "jato": "fx_drop"}[kind]
 
 func _ground_y(z: float) -> float:
 	return Actor.FRONT_Y - z * Actor.DEPTH

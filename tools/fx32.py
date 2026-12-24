@@ -201,9 +201,15 @@ def toy(d, p):
             d.obj(unit("cyl"), T(0, y, 11) @ R("X", 90) @ T(0, 0, -2.4) @ S(10, 10, 4.8), M("#e23b4e"))
         d.obj(unit("star"), T(0, -6, 11) @ S(6, 2, 6), M("#ffd23f"))
         d.chain([(0, 0, 21), (5, 0, 25), (10, 0, 22), (9, 0, 17)], [.9] * 4, M("#fff3e8")); d.obj(unit("torus"), T(10, 0, 14) @ R("X", 90) @ S(3, 3, 3), M("#fff3e8"))
-    else:
+    elif i == 4:
         d.m = d.m @ S(.5, .5, .5)
         gd.syringe(d, (-12, 0, 12), 62)
+    elif i == 5:                                  # espada de lápis
+        d.m = d.m @ S(.58, .58, .58)
+        gd.pencil(d, (-14, 0, 8), 58)
+    else:                                         # pistola de água
+        d.m = d.m @ S(.72, .72, .72)
+        gd.watergun(d, (-12, 0, 18), 90)
 
 
 def models(name, fn, poses, cw, ch, ox, oy):
@@ -257,7 +263,7 @@ if __name__ == "__main__":
     rabisco()
     models("prop_caixa", crate, [dict(i=i) for i in range(3)], 44, 46, 22, 38)
     models("item_maca", apple, [{}], 24, 30, 12, 26)
-    models("brinquedos", toy, [dict(i=i) for i in range(5)], 30, 30, 15, 25)
+    models("brinquedos", toy, [dict(i=i) for i in range(7)], 30, 30, 15, 25)
     models("fx_pato", duck, [dict(k=3.0), dict(k=3.0, flat=.28)], 96, 80, 44, 72)
     models("fx_ioio", toy, [dict(i=3)], 30, 30, 15, 25)
     portraits()

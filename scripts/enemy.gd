@@ -9,7 +9,16 @@ const TYPES := {
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 32.0, "top": 34.0, "tall": 28.0, "dmg": 1, "knock": 90.0, "lift": 0.0, "step": 130.0, "sound": "chute"}},
 	"algodao": {"name": "ALGODÃO", "hp": 18, "speed": 27.0, "range": 44.0, "windup": 0.75, "cool": 1.6, "half": 14.0, "tall": 58.0, "score": 400, "fruit": 3, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 56.0, "top": 44.0, "tall": 46.0, "dmg": 3, "knock": 160.0, "lift": 170.0, "step": 20.0, "sound": "marreta", "heavy": true}},
-	"bolinha": {"name": "BOLINHA", "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
+	# Jogam de longe, dão carrinho, pulam em bando ou aguentam muito: aparecem da segunda área em diante.
+	"gelado": {"name": "GELADO", "hp": 6, "speed": 40.0, "range": 118.0, "windup": 0.6, "cool": 2.2, "half": 9.0, "tall": 44.0, "score": 200, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 0.0, "sound": "mordida"}},
+	"pirulito": {"name": "PIRULITO", "hp": 8, "speed": 98.0, "range": 58.0, "windup": 0.5, "cool": 1.7, "half": 8.0, "tall": 40.0, "score": 250, "fruit": 2, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 32.0, "top": 34.0, "tall": 28.0, "dmg": 2, "knock": 140.0, "lift": 120.0, "step": 200.0, "sound": "chute", "heavy": true}},
+	"pipoca": {"name": "PIPOCA", "hp": 3, "speed": 78.0, "range": 30.0, "windup": 0.28, "cool": 0.9, "half": 8.0, "tall": 20.0, "score": 120, "fruit": 1, "cures": false, "small": true,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 120.0, "sound": "mordida"}},
+	"chiclete": {"name": "CHICLETÃO", "hp": 26, "speed": 32.0, "range": 46.0, "windup": 0.65, "cool": 1.4, "half": 14.0, "tall": 58.0, "score": 600, "fruit": 4, "armor": true, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 58.0, "top": 44.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 180.0, "step": 26.0, "sound": "marreta", "heavy": true}},
+	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
 }
 ## Efeitos sorteados da Vacina Maluca.
@@ -19,6 +28,8 @@ const DOSES := ["balloon", "shrink", "dance", "hiccup"]
 signal outro_fx(e: Enemy, what: String)
 signal died(e: Enemy)
 signal growled(e: Enemy)
+## Zumbi que joga de longe soltou a bola de sorvete.
+signal shot(e: Enemy)
 
 var kind: String = "bocejo"
 var info: Dictionary = {}
@@ -40,12 +51,14 @@ var bubble_t: float = 0.0
 var dance_t: float = 0.0
 var flee_x: float = 0.0
 var bubble_node: Sprite2D
+var shot_done: bool = false
 
-func setup(p_kind: String, x: float, z: float) -> void:
+## level: número da área. Cada área deixa os zumbis um pouco mais resistentes e rápidos.
+func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	kind = p_kind
 	info = TYPES[kind]
-	max_hp = info["hp"]
-	speed = info["speed"]
+	max_hp = int(round(float(info["hp"]) * (1.0 + 0.06 * level)))
+	speed = float(info["speed"]) * (1.0 + 0.02 * level)
 	depth_speed = speed * 0.7
 	half_width = info["half"]
 	body_height = info["tall"]
@@ -103,7 +116,7 @@ func _begin_death(hint: String, light: bool) -> void:
 	death = hint
 	if death == "":
 		death = ["apart", "melt"].pick_random() if light else "fly"
-	if kind == "bolinha" and death in ["apart", "splat", "dance", "hiccup"]:
+	if info.get("small", false) and death in ["apart", "splat", "dance", "hiccup"]:
 		death = "melt"
 	step = 0
 	step_t = 0.0
@@ -241,6 +254,9 @@ func _tick_attack(delta: float) -> void:
 			winding = false
 			start_move(info["move"])
 		return
+	if move.get("shoot", false) and not shot_done and frame_index() >= int(move["fire"]):
+		shot_done = true
+		shot.emit(self)
 	if frame_index() <= int(move["to"]):
 		world_x += facing * float(move["step"]) * delta
 	if anim_done():
@@ -250,6 +266,7 @@ func _tick_attack(delta: float) -> void:
 func begin_windup() -> void:
 	growled.emit(self)
 	winding = true
+	shot_done = false
 	move = {}
 	walk_v = Vector2.ZERO
 	set_state(State.ATTACK, "windup")

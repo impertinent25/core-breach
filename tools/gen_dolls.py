@@ -125,6 +125,40 @@ def syringe(d, hand, ang, s=1.0, y=0.0):
     d.ell(p(54), 4.2 * s, M(GOLD))
 
 
+def pencil(d, hand, ang, s=1.0, y=0.0):
+    """Espada de lápis gigante: corpo amarelo sextavado, borracha na base e ponta de grafite."""
+    a = radians(ang)
+    ux, uz = sin(a), -cos(a)
+    def p(u): return (hand[0] + ux * u * s, hand[1] + y, hand[2] + uz * u * s)
+    tube(d, p(-16), p(-10), 4.6 * s, mat("#ff8fb0", .5))                     # borracha
+    tube(d, p(-10), p(-6), 4.9 * s, M(GOLD))                                 # anel de metal
+    tube(d, p(-6), p(40), 4.3 * s, mat("#ffc23d", .35))                      # corpo
+    for u in (6, 18, 30):
+        tube(d, p(u), p(u + 1.6), 4.5 * s, mat("#e89a1c", .4))
+    d.obj(unit("cyl"), T(*p(-3)) @ R("Y", -ang) @ R("Y", 90) @ T(0, 0, -8 * s) @ S(2.2 * s, 2.2 * s, 16 * s), M(DEEP))   # guarda
+    d.cap(p(40), p(49), 4.3 * s, 1.6 * s, mat("#f2d2a0", .5))                # madeira apontada
+    d.cap(p(49), p(54), 1.6 * s, .5 * s, mat("#3a3140", .4))                 # grafite
+
+
+def watergun(d, hand, ang, s=1.0, y=0.0):
+    """Pistola de água de brinquedo: gordinha, com tanque transparente em cima."""
+    a = radians(ang)
+    ux, uz = sin(a), -cos(a)
+    px, pz = -uz, ux                                                          # para cima do cano
+    def p(u, v=0.0): return (hand[0] + (ux * u + px * v) * s, hand[1] + y, hand[2] + (uz * u + pz * v) * s)
+    tube(d, p(-6), p(20), 5.4 * s, mat("#3dc7ff", .35))                      # corpo
+    tube(d, p(20), p(30), 3.4 * s, mat("#ff8a3d", .4))                       # cano
+    tube(d, p(30), p(32.5), 4.2 * s, mat("#ffe14d", .4))                     # boca
+    tube(d, p(-2, -3), p(-5, -14), 3.6 * s, mat("#ff8a3d", .4))              # cabo
+    d.ell(p(6, 9), (7.5 * s, 5.6 * s, 6 * s), mat("#bff3ff", .15))           # tanque
+    d.ell(p(6, 7.5), (6 * s, 4.6 * s, 3.6 * s), mat("#58a8ff", .3))          # água dentro
+    tube(d, p(6, 14), p(6, 17), 2.6 * s, mat("#ffe14d", .4))                 # tampa
+    tube(d, p(8, -2), p(8, -8), 1.5 * s, mat("#ffe14d", .4))                 # gatilho
+
+
+ITEMS = {"seringa": syringe, "lapis": pencil, "agua": watergun}
+
+
 def isis(d, p):
     g = dict(hip=(0, 0), lean=0, head=0, la=(18, 55), ra=(-14, 45), ll=(8, 2), rl=(-8, -12), arm=1.0, face="on", tool="back",
              tool_ang=0, reach=20, rot=0, off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False)
@@ -194,7 +228,7 @@ def isis(d, p):
     if g["tool"] == "two":
         a = radians(g["tool_ang"])
         hx, hz = chest[0] + sin(a) * g["reach"], chest[2] - 2 - cos(a) * g["reach"]
-        (syringe if g.get("item") == "seringa" else mallet)(d, (hx, -3, hz), g["tool_ang"], 1.12)
+        ITEMS.get(g.get("item"), mallet)(d, (hx, -3, hz), g["tool_ang"], 1.12)
         for s, u in ((ls, 4), (rs, -5)):
             e = (hx + sin(a) * u, -3 + (1.5 if s is ls else -1.5), hz - cos(a) * u)
             mid = [(s[i] + e[i]) / 2 for i in range(3)]

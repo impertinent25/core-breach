@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 
 # --- pausa: volume e controle ---------------------------------------------
 
-const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO"]
+const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO", "SAIR DO JOGO"]
 ## Ordem em que a configuração pede os botões, com o nome mostrado na tela.
 const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", "PULAR"], ["toy", "BRINQUEDO"], ["special", "ESPECIAL"], ["run", "CORRER"], ["pause", "PAUSA"]]
 
@@ -79,6 +79,9 @@ func _input(event: InputEvent) -> void:
 				game._setup_input()
 				Settings.save()
 				game.audio.sfx("pega", 0.0)
+			6:
+				Settings.save()
+				get_tree().quit()
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -117,7 +120,7 @@ func _remap_input(event: InputEvent) -> void:
 
 func _draw_menu() -> void:
 	_dim(0.7)
-	_box(Rect2(120, 40, 240, 190), Color("2b2036"), CREAM)
+	_box(Rect2(120, 34, 240, 204), Color("2b2036"), CREAM)
 	if remap_i >= 0:
 		PixelFont.centered(self, 52, "CONFIGURAR CONTROLE", GOLD, 2)
 		PixelFont.centered(self, 100, "APERTE NO CONTROLE O BOTÃO PARA:", CREAM)
@@ -125,9 +128,9 @@ func _draw_menu() -> void:
 		PixelFont.centered(self, 170, "%d DE %d" % [remap_i + 1, REMAP.size()], TEAL)
 		PixelFont.centered(self, 200, "ESC: DESISTIR", CREAM)
 		return
-	PixelFont.centered(self, 48, "PAUSA", GOLD, 3)
+	PixelFont.centered(self, 40, "PAUSA", GOLD, 3)
 	for i in MENU.size():
-		var y := 88 + i * 18
+		var y := 78 + i * 18
 		var on := i == menu_i
 		var color := GOLD if on else CREAM
 		if on:
@@ -139,8 +142,8 @@ func _draw_menu() -> void:
 				draw_rect(Rect2(232 + k * 11, y + 2, 9, 8), color if k < level else Color("43324c"))
 	var pads := Input.get_connected_joypads()
 	var who := "SEM CONTROLE LIGADO" if pads.is_empty() else Input.get_joy_name(pads[0]).to_upper().left(34)
-	PixelFont.centered(self, 200, who, TEAL)
-	PixelFont.centered(self, 214, "CIMA E BAIXO ESCOLHEM, LADOS MUDAM O VOLUME", Color("7a6a8c"))
+	PixelFont.centered(self, 208, who, TEAL)
+	PixelFont.centered(self, 222, "CIMA E BAIXO ESCOLHEM, LADOS MUDAM O VOLUME", Color("7a6a8c"))
 
 ## Pisca devagar de propósito: nada de piscadas rápidas na tela.
 func _blink(rate: float = 2.0) -> bool:
@@ -202,12 +205,13 @@ func _draw_title() -> void:
 		[game.label("attack"), "GOLPE MÉDIO"],
 		[game.label("strong"), "GOLPE FORTE"],
 		[game.label("toy"), "USAR O BRINQUEDO"],
+		[game.label("toy_prev") + " " + game.label("toy_next"), "TROCAR DE BRINQUEDO"],
 		[game.label("special"), "ESPECIAL (10 FRUTAS)"]]
 	for i in rows.size():
-		var y := 98 + i * 15
+		var y := 94 + i * 14
 		PixelFont.draw(self, Vector2(196 - PixelFont.width(rows[i][0]), y), rows[i][0], GOLD)
 		PixelFont.draw(self, Vector2(206, y), rows[i][1], CREAM)
-	PixelFont.centered(self, 194, "MISTURE %s E %s PARA FAZER COMBOS!" % [game.label("attack"), game.label("strong")], TEAL)
+	PixelFont.centered(self, 198, "MISTURE %s E %s PARA FAZER COMBOS!" % [game.label("attack"), game.label("strong")], TEAL)
 	if _blink():
 		PixelFont.centered(self, 222, "APERTE %s PARA COMEÇAR" % game.label("attack"), GOLD)
 	PixelFont.centered(self, 240, "%s: PAUSA, VOLUME E CONTROLE" % game.label("pause"), Color("b9a8c9"))
@@ -238,6 +242,15 @@ func _draw_status() -> void:
 		draw_texture_rect_region(toys, Rect2(206, 2, 30, 30), Rect2(int(Player.TOYS[p.toy]["icon"]) * 30, 0, 30, 30))
 		PixelFont.draw(self, Vector2(242, 2), str(Player.TOYS[p.toy]["name"]), CREAM)
 		PixelFont.draw(self, Vector2(242, 14), "%s   X%d" % [game.label("toy"), p.toy_uses], GOLD)
+		# Mochila: os outros brinquedos guardados, em miniatura, com o escolhido marcado.
+		if p.bag.size() > 1:
+			PixelFont.draw(self, Vector2(206, 34), "%s %s" % [game.label("toy_prev"), game.label("toy_next")], Color("b9a8c9"))
+			for i in p.bag.size():
+				var at := Vector2(242 + i * 17, 28)
+				if i == p.sel:
+					draw_rect(Rect2(at + Vector2(0, 2), Vector2(16, 16)), GOLD)
+				draw_rect(Rect2(at + Vector2(1, 3), Vector2(14, 14)), Color("2b2036"))
+				draw_texture_rect_region(toys, Rect2(at + Vector2(0, 1), Vector2(16, 16)), Rect2(int(Player.TOYS[p.bag[i]["kind"]]["icon"]) * 30, 0, 30, 30))
 	else:
 		PixelFont.draw(self, Vector2(217, 9), "?", Color("7a6a8c"))
 	var pts := "%06d" % game.score
@@ -246,6 +259,7 @@ func _draw_status() -> void:
 		var e: Enemy = game.last_enemy
 		PixelFont.draw(self, Vector2(W - 6 - PixelFont.width(e.display_name()), 16), e.display_name(), GOLD)
 		_bar(Vector2(W - 96, 32), 90, 5, float(e.hp) / e.max_hp, CORAL)
+	_draw_progress()
 	if game.hits >= 3:
 		var n := str(game.hits)
 		var pop := 3 if game.hits_timer > 1.65 else 2
@@ -253,6 +267,27 @@ func _draw_status() -> void:
 		PixelFont.draw(self, Vector2(16 + PixelFont.width(n, pop), 72), "ACERTOS", CREAM)
 	if game.go_timer > 0.0 and _blink(3.0):
 		draw_texture_rect_region(arrow, Rect2(W - 96, 96, 84, 40), Rect2(0, 0, 84, 40))
+
+## Caminho da fase no alto da tela: um ponto por área e a carinha da Maria Flor onde as duas estão.
+func _draw_progress() -> void:
+	var n: int = Stage.WAVES.size()
+	var x0 := 376.0
+	var w := 96.0
+	var y := 60.0
+	draw_rect(Rect2(x0 - 54.0, y - 19.0, w + 62.0, 28.0), Color(INK, 0.6))
+	PixelFont.draw(self, Vector2(x0 - 8.0 - PixelFont.width("FASE 1"), y - 5.0), "FASE 1", CREAM)
+	draw_rect(Rect2(x0 - 1, y - 1, w + 2, 5), INK)
+	draw_rect(Rect2(x0, y, w, 3), Color("43324c"))
+	var done := clampf(float(game.player.world_x) / Stage.WIDTH, 0.0, 1.0)
+	draw_rect(Rect2(x0, y, roundf(w * done), 3), TEAL)
+	for i in n:
+		var px := x0 + roundf(w * float(Stage.WAVES[i]["cam"] + 160.0) / Stage.WIDTH)
+		var cleared: bool = i < game.wave
+		draw_rect(Rect2(px - 2, y - 2, 5, 7), INK)
+		draw_rect(Rect2(px - 1, y - 1, 3, 5), GOLD if cleared else (CORAL if i == game.wave and game.locked else CREAM))
+	var mx := x0 + roundf(w * done)
+	draw_texture_rect_region(portraits, Rect2(mx - 7, y - 16, 14, 14), Rect2(48, 0, 48, 48))
+	draw_rect(Rect2(mx - 8, y - 17, 16, 1), INK)
 
 func _draw_talk() -> void:
 	var line: Array = game.talk[mini(game.talk_i, game.talk.size() - 1)]
