@@ -9,7 +9,7 @@ const ATTACKERS_EARLY := 2
 const ATTACKERS_LATE := 3
 const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina", "lapis", "agua"]
 ## Canos estourados na parede do fundo, em unidades.
-const FALLS := [1450.0, 13110.0, 14280.0]
+const FALLS := [1450.0, 17580.0]
 
 var mode: Mode = Mode.TITLE
 var player: Player
@@ -82,6 +82,13 @@ var bot: Callable
 ## Cenas com regra própria, o que já foi cumprido e a tarefa mostrada na tela.
 var trilho: CenaTrilho
 var poco: CenaPoco
+var espelho: CenaEspelho
+var achados: CenaAchados
+var trem: CenaTrem
+## Cano cor-de-rosa que acompanha a fase inteira, ao fundo ou preso na parede, com um calombo que corre por ele.
+var pipes: Array[Sprite2D] = []
+var lumps: Array[Sprite2D] = []
+var pipe_glow: float = 0.0
 var scene_done: Dictionary = {}
 var goal: Dictionary = {}
 var tasks: Array[Dictionary] = []
@@ -142,6 +149,7 @@ func _ready() -> void:
 	player.weapon_broke.connect(func(kind: String) -> void:
 		audio.sfx("quebra")
 		_show_banner(str(Player.TOYS[kind]["name"]) + " ACABOU"))
+	player.howled.connect(_on_flor_howl)
 	player.special_burst.connect(_on_special_burst)
 	player.pound_landed.connect(_on_pound)
 	player.toy_changed.connect(func() -> void: audio.sfx("menu", 0.0))
@@ -161,6 +169,10 @@ func _ready() -> void:
 	_build_course()
 	trilho = CenaTrilho.new(self)
 	poco = CenaPoco.new(self)
+	espelho = CenaEspelho.new(self)
+	achados = CenaAchados.new(self)
+	trem = CenaTrem.new(self)
+	_build_pipe()
 	audio.play_music("tema_menu")
 	_update_camera(1.0)
 
@@ -328,6 +340,8 @@ func _build_scenery() -> void:
 	world = Node2D.new()
 	add_child(world)
 	for t in Stage.TILES:
+		if Stage.wall_name(t) == "":
+			continue                      # trecho do trem: o cenário corre (ver CenaTrem)
 		var s := _picture(Stage.wall_name(t), world, Vector2(t * 825.0, 0))
 		# A parede da torre é mais alta que a tela: o chão dela é que fica alinhado.
 		s.position.y = 180.0 - s.texture.get_height() * Sheets.ART
@@ -428,6 +442,7 @@ func _tick_scenery(delta: float) -> void:
 		m.position = Vector2(roundf(mx), roundf(my))
 		m.color = Color(mc, 0.5 * sin(my / 150.0 * PI))
 	_tick_events(delta)
+	_tick_pipe(delta)
 	for s in falls:
 		s.region_rect = Rect2((int(clock * 9.0) % 4) * 40, 0, 40, 88)
 	# Pingos de calda caindo do teto, de vez em quando.
@@ -436,11 +451,42 @@ func _tick_scenery(delta: float) -> void:
 		drip_t = randf_range(0.5, 1.4)
 		_add_fx("fx_calda", cam_x + randf_range(10.0, VIEW_W - 10.0), 22.0 - cam_y, -8, {"fps": 6.0, "life": 0.9, "vy": 40.0, "g": 260.0})
 
+func _build_pipe() -> void:
+	var back := _layer(0.5, -31)
+	for k in 2:
+		var s := _picture("cano", back if k == 0 else world, Vector2(0.0, 92.0) if k == 0 else Vector2(CenaEspelho.X * Sheets.PX, 4.0))
+		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		s.region_enabled = true
+		s.region_rect = Rect2(0, 0, (Stage.WIDTH * 0.5 + VIEW_W) * Sheets.PX if k == 0 else (CenaEspelho.HALL_END - CenaEspelho.X) * Sheets.PX, 24)
+		s.z_index = 0 if k == 0 else -8
+		pipes.append(s)
+		for i in 3:
+			var l := _picture("calombo", s.get_parent())
+			l.z_index = s.z_index
+			lumps.append(l)
+
+## O calombo anda sempre na direção da fábrica; quando os canos respondem à caixinha, eles brilham um pouco.
+func _tick_pipe(delta: float) -> void:
+	pipe_glow = move_toward(pipe_glow, 0.0, delta * 0.8)
+	if pipes.is_empty():
+		return
+	pipes[0].visible = cam_y < 6.0
+	for i in lumps.size():
+		var wall := i >= 3
+		var from := cam_x if wall else cam_x * 0.5
+		var x := from + fposmod(clock * 62.0 + (i % 3) * 170.0 - from, 510.0) - 60.0
+		var l := lumps[i]
+		l.visible = pipes[1 if wall else 0].visible and (not wall or (x > CenaEspelho.X and x < CenaEspelho.HALL_END - 26.0))
+		l.position = Sheets.snap(Vector2(x, (4.0 if wall else 92.0) * Sheets.ART - 2.0))
+	var lit := Color.WHITE.lerp(Color(1.35, 1.2, 1.3), smoothstep(0.0, 1.0, pipe_glow))
+	for n: Sprite2D in pipes + lumps:
+		n.modulate = lit
+
 # --- chefes ------------------------------------------------------------
 
 func boss() -> Enemy:
 	for e in enemies:
-		if e.info.get("boss", false) and not e.dead:
+		if e.info.get("boss", false) and not e.dead and not e.fake:
 			return e
 	return null
 
@@ -451,6 +497,10 @@ func _on_phase_up(e: Enemy) -> void:
 	shake = maxf(shake, 2.0)
 	_strip("fx_howl", e.world_x, e.feet_y() - e.height - 14.0, e.z_index + 3, 13.0)
 	var z := Stage.BOSSES.find(e.kind)
+	if e.kind == "reflexo" and espelho.here():
+		espelho.on_phase(e.phase)
+	if e.phase == 1 and z == 2:
+		return                       # em vez de ajudantes, a Madame chama as próprias cópias
 	if e.phase == 1:
 		for i in 2:
 			var m := _add_enemy(["rodinha", "gelado", "pirulito", "morcegoma"][z], cam_x + (-18.0 if i == 0 else VIEW_W + 18.0), 14.0 + i * 30.0)
@@ -772,9 +822,16 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 				player.buf = k
 				player.buf_t = Player.BUFFER
 		return
+	if espelho.busy():
+		espelho.tick(delta)
+		_view_all()
+		return
 	trilho.carry(delta)
 	_tick_platforms(delta)
 	poco.tick(delta)
+	espelho.tick(delta)
+	achados.tick(delta)
+	trem.tick(delta)
 	_tick_belt(delta)
 	if player.gone:
 		_tick_respawn(delta)
@@ -788,7 +845,10 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 			respawn_t = 0.5
 	flor.bound_l = cam_x + 8.0
 	flor.bound_r = cam_x + VIEW_W - 8.0
-	if not trilho.active:
+	if espelho.trapped:
+		flor.world_x = player.world_x
+		flor.world_z = player.world_z
+	elif not trilho.active and not achados.holds_flor():
 		_tick_flor(delta)
 	_assign_tokens()
 	for e in enemies:
@@ -813,15 +873,18 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_tick_special_show(delta)
 	_bury()
 	_tick_waves()
-	player.sync_view()
-	flor.sync_view()
-	for e in enemies:
-		e.sync_view()
+	_view_all()
 	hits_timer = maxf(hits_timer - delta, 0.0)
 	if hits_timer <= 0.0:
 		hits = 0
 	last_enemy_t = maxf(last_enemy_t - delta, 0.0)
 	go_timer = maxf(go_timer - delta, 0.0)
+
+func _view_all() -> void:
+	player.sync_view()
+	flor.sync_view()
+	for e in enemies:
+		e.sync_view()
 
 func _tick_respawn(delta: float) -> void:
 	player.visible = false
@@ -860,6 +923,8 @@ func _revive() -> void:
 	if trilho.revive():
 		return
 	poco.revive()
+	if trem.active():
+		trem.revive()
 	player.height = 90.0
 	player.plat = Terrain.under(player.world_x, player.world_z, player.ground + 2.0)
 	player.set_state(Actor.State.JUMP, "jump")
@@ -895,7 +960,7 @@ func _tick_waves() -> void:
 	if group < groups.size() and alive <= 1:
 		_spawn_group()
 	# Libera a fase assim que o último cai: não espera a cena de derrota nem o visitante sair.
-	elif group >= groups.size() and alive == 0:
+	elif group >= groups.size() and alive == 0 and (not Stage.WAVES[wave].has("hold") or scene_done.has(Stage.WAVES[wave]["hold"])):
 		locked = false
 		belt = 0.0
 		wave += 1
@@ -915,10 +980,17 @@ func _area_music() -> void:
 		audio.play_boss()
 	elif poco.flying:
 		audio.play_music("tema_menu")
+	elif trem.active():
+		audio.play_music("musica_final")
 	else:
 		audio.play_music(["area1_carrossel", "area2_calda", "area3_espelhos", "area4_torre"][Stage.zone_of(cam_x + 60.0)])
 
+## Daqui em diante os zumbis não ficam mais resistentes: o que muda é a cena.
+const LEVEL_MAX := 8
+
 func _spawn_group() -> void:
+	if group >= Stage.WAVES[wave]["groups"].size():
+		return
 	var list: Array = Stage.WAVES[wave]["groups"][group]
 	for i in list.size():
 		var side: String = list[i][1]
@@ -936,7 +1008,7 @@ func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	var e := Enemy.new()
 	if player.ground > 100.0 and not Enemy.TYPES[kind].get("fly", false):
 		x = clampf(x, cam_x + 20.0, cam_x + VIEW_W - 20.0)      # no alto não há chão fora da tela
-	e.setup(kind, x, z, wave if wave < Stage.WAVES.size() else 0)
+	e.setup(kind, x, z, mini(wave, LEVEL_MAX) if wave < Stage.WAVES.size() else 0)
 	e.ground = Terrain.surface(x, z, player.ground + 2.0)
 	e.shot.connect(_on_enemy_shot)
 	e.dive.connect(func(_who: Enemy) -> void: audio.sfx("morcegoma_guincho"))
@@ -1026,16 +1098,25 @@ func _player_hits(e: Enemy) -> void:
 	var heavy: bool = m.get("heavy", false)
 	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
 		player.wear("lapis")
-	e.take_hit(player.world_x, m["dmg"], m["knock"], m["lift"], m.get("kill", ""))
+	e.take_hit(player.world_x, espelho.judge(e, _move_kind(m), m["dmg"]), m["knock"], m["lift"], m.get("kill", ""))
 	_impact(x, y, e.z_index, heavy, m["sound"])
 	if player.anim == "special":
 		hitstop = 0.03
 	_drops(x, y, e.z_index, 3 if heavy else 1)
 
+## Família do golpe, para a Madame Reflexo saber o que copiar.
+func _move_kind(m: Dictionary) -> String:
+	var a := str(m["anim"])
+	if m.get("air", false):
+		return "ar"
+	return {"bite": "mordida", "pounce": "bote", "special": "especial", "dash": "ar"}.get(a, {"s": "forte", "p": "arma"}.get(a[0], "medio"))
+
 func _hurt_player(from_x: float, m: Dictionary) -> void:
 	player.take_hit(from_x, m["dmg"], m["knock"], m["lift"])
 	hits = 0
 	_impact(player.world_x, player.feet_y() - player.height - 26.0, player.z_index, m.get("heavy", false), m["sound"])
+	if player.is_flor():
+		return
 	audio.sfx("dor")
 	# Vida baixa: um pedido de ajuda, no máximo uma vez por vida.
 	if not called_help and player.hp > 0 and player.hp * 4 <= player.max_hp:
@@ -1213,6 +1294,19 @@ func _on_moon_howl() -> void:
 	for e in enemies:
 		if e.can_be_hit() and e.height <= 0.0 and absf(e.world_x - flor.world_x) < 170.0:
 			e.stun(2.0)
+			_stars(e.world_x, e.feet_y() - e.body_height - 6.0, e.z_index, 3)
+
+## Uivo dado pelo jogador, quando a Maria Flor é quem luta.
+func _on_flor_howl() -> void:
+	audio.sfx("uivo", 0.0)
+	shake = maxf(shake, 1.5)
+	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
+	for e in enemies:
+		if e.can_be_hit() and absf(e.world_x - player.world_x) < 150.0:
+			var boss_: bool = e.info.get("boss", false)
+			e.take_hit(player.world_x, espelho.judge(e, "uivo", 2), 60.0, 0.0)
+			if not e.dead and not boss_:
+				e.stun(1.8)
 			_stars(e.world_x, e.feet_y() - e.body_height - 6.0, e.z_index, 3)
 
 func _on_moon_hit(e: Enemy) -> void:
@@ -1517,12 +1611,22 @@ func _flor_bites(e: Enemy) -> void:
 
 # --- caixas e itens ------------------------------------------------
 
+## As caixas ficam no meio da calçada, com sombra: encostadas no fundo pareciam coladas na parede.
+const PROP_Z := 37.0
+
 func _add_prop(x: float, z: float, item: String) -> void:
+	z = minf(z, PROP_Z)
 	var s := Sheets.sprite("prop_caixa")
 	var y := _ground_y(z)
 	s.position = Sheets.snap(Vector2(x, y - 13.0))
 	s.z_index = int(y)
 	world.add_child(s)
+	var sh := Sheets.sprite("shadow")
+	sh.scale = Vector2(1.25, 1.1) * Sheets.ART
+	sh.position = Sheets.snap(Vector2(x, y))
+	sh.z_index = -4
+	world.add_child(sh)
+	s.tree_exiting.connect(sh.queue_free)
 	props.append({"node": s, "x": x, "z": z, "hp": 2, "item": item})
 
 func _hit_props() -> void:
@@ -1563,6 +1667,10 @@ func _add_item(kind: String, x: float, z: float, h: float) -> void:
 
 func _tick_items(delta: float) -> void:
 	for it in items.duplicate():
+		if poco.flying and it["x"] < cam_x + 9.0:
+			it["node"].queue_free()          # ficou para trás quando o balão subiu
+			items.erase(it)
+			continue
 		it["t"] += delta
 		it["v"] -= 500.0 * delta
 		it["h"] += it["v"] * delta
@@ -1686,7 +1794,7 @@ func _tick_fx(delta: float) -> void:
 			node.modulate.a = (f["life"] - f["t"]) / 0.15
 
 func _update_camera(delta: float) -> void:
-	if not locked and not trilho.active and not poco.flying:
+	if not locked and not trilho.active and not poco.flying and not espelho.busy():
 		var target := clampf(player.world_x - 124.0, 0.0, Stage.WIDTH - VIEW_W)
 		if wave < Stage.WAVES.size():
 			target = minf(target, float(Stage.WAVES[wave]["cam"]))
@@ -1694,6 +1802,8 @@ func _update_camera(delta: float) -> void:
 			target = minf(target, Stage.RIDE_X - 170.0)
 		if wave == 5 and not poco.landed:
 			target = minf(target, Stage.SHAFT_CAM + 191.0)
+		if trem.active():
+			target = trem.camera(target, delta)
 		# A tarefa que falta nunca fica para trás.
 		for t in tasks:
 			if not t["done"] and t["set"] == "carrossel":
@@ -1704,6 +1814,8 @@ func _update_camera(delta: float) -> void:
 	var up := 0.0
 	if poco.climbing or poco.at_top or poco.flying:
 		up = maxf((Terrain.base if poco.flying else player.ground) - 14.0, 0.0)
+	if trem.lift >= 0.0 and not trem.over:
+		up = maxf(player.ground - 6.0, 0.0)
 	cam_y = lerpf(cam_y, up, minf(1.0, delta * (6.0 if poco.flying else 3.5)))
 	if absf(cam_y - up) < 0.3:
 		cam_y = up
@@ -1719,6 +1831,7 @@ func _update_camera(delta: float) -> void:
 	# O céu quase não anda e desce só um pouco quando ela sobe.
 	night.region_rect = Rect2(roundf(cam.x * Sheets.PX * 0.06), 0, 480, 270)
 	night.position.y = roundf(cam.y * 0.1 * Sheets.PX) * Sheets.ART
+	espelho.draw()
 
 # --- terreno alto, tarefas, moedas e estrelas ------------------------------
 
@@ -1791,6 +1904,12 @@ func _tick_flor(delta: float) -> void:
 		flor.tick(delta, player, enemies)
 		if flor.bite_target:
 			_flor_bites(flor.bite_target)
+	if trem.active() and trem.gap(flor.world_x):
+		# No trem ela atravessa o vão num pulinho, sem cair.
+		flor.ground = 0.0
+		flor.plat = null
+		flor.height = maxf(flor.height, 9.0)
+		return
 	Terrain.settle(flor, from.x, from.y)
 	if player.gone or player.height > 0.0 or flor.height > 0.0:
 		return
@@ -1825,9 +1944,17 @@ func _place_task(t: Dictionary) -> void:
 	n.z_index = _order(t["z"])
 
 func tasks_total(set_name: String) -> int:
+	if set_name == "disfarce":
+		return 3
+	if set_name in ["caixinha", "corda", "espelho"]:
+		return {"caixinha": 3, "corda": 6, "espelho": 1}[set_name]
 	return tasks.filter(func(t: Dictionary) -> bool: return t["set"] == set_name).size()
 
 func tasks_done(set_name: String) -> int:
+	if set_name == "disfarce":
+		return 3 - espelho.hidden_left()
+	if set_name in ["caixinha", "corda", "espelho"]:
+		return {"caixinha": achados.got, "corda": int(achados.t / CenaAchados.DEFENSE * 6.0), "espelho": 0}[set_name]
 	return tasks.filter(func(t: Dictionary) -> bool: return t["set"] == set_name and t["done"]).size()
 
 ## anchor: peça que leva a moeda junto (o cesto do balão).
@@ -1877,13 +2004,15 @@ func _sweep(list: Array[Dictionary], half: Vector2, fps: float, reach: float) ->
 			list.remove_at(i)
 	return got
 
+const COIN_DB := -8.0
+
 func _tick_course(delta: float) -> void:
 	coin_pop = maxf(coin_pop - delta, 0.0)
 	for d in _sweep(coins, Vector2(8, 8), 10.0, 14.0):
 		coin_count += 1
 		coin_pop = 0.25
 		score += 30
-		audio.sfx("fruta", 0.08)
+		audio.sfx("fruta", 0.08, COIN_DB)
 		if fx.size() < FX_BUDGET:
 			_add_fx("fx_star", d["at"].x, d["at"].y, 500, {"fps": 8.0, "life": 0.35, "vy": -40.0})
 		if coin_count % Stage.COINS_FOR_LIFE == 0:
@@ -1905,6 +2034,8 @@ func _tick_course(delta: float) -> void:
 	if goal.is_empty() and cam_x > 1150.0 and cam_x < 1880.0 and tasks_done("carrossel") < tasks_total("carrossel"):
 		goal = {"set": "carrossel"}
 		_show_banner("BATA NAS ALAVANCAS PARA TRAVAR AS ENGRENAGENS")
+	if goal.is_empty() and wave == 5 and locked and espelho.hidden_left() > 0:
+		goal = {"set": "disfarce"}
 	# A lanterna da mamãe acende quando as duas chegam perto.
 	if lantern != null and wave >= 1 and not locked:
 		var near := absf(player.world_x - Stage.LANTERN[0]) < 60.0

@@ -2,21 +2,23 @@
 
 Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque fugiu e deu um sabor maluco a quatro capangas, que bagunçaram um pedaço do parque cada um. A loba de pelúcia Maria Flor fareja o caminho e a Isis resolve: as duas curam todo mundo, área por área, até descobrir que a pista leva à fábrica do Sorvetão.
 
-Esta versão tem a fase 1 com sete lugares e 9 ondas, e o que se faz muda de um lugar para o outro:
+Esta versão tem a fase 1 com nove lugares e 11 ondas, e o que se faz muda de um lugar para o outro:
 
 | Lugar | O que acontece | Capanga |
 |---|---|---|
-| Portão e feira | luta no chão e em cima dos balcões; as caixas e os toldos servem de degrau | |
+| Portão e feira | luta no chão, para pegar o jeito dos golpes | |
 | Bastidores do carrossel | morcegomas, andaimes para subir | Dona Manivela: investe com a chave de boca; com ela a esteira anda e os cavalos passam em disparada |
 | Trilho desgovernado | a Isis monta num cavalo do carrossel: pular vãos, desviar de caixas e derrubar zumbis de patins, com o carrossel solto correndo atrás | |
 | Poço da calda | subida por tampas e engrenagens enquanto a calda sobe; três válvulas fecham a calda | Capitão Canudo, no topo: solta esguichos em leque; quando a maré de calda sobe, a saída é subir nos tanques |
 | Voo de cesto | fuga de balão, com vento, morcegomas e fogos ao longe | |
-| Entrada do túnel dos espelhos | zumbis em dobro | Madame Reflexo: bate com o espelho, some e reaparece do outro lado |
+| Túnel dos espelhos | o reflexo mostra quais enfeites são zumbis disfarçados; um espelho se mexe ao contrário e, quebrado, puxa a Isis para dentro: um trecho se joga com a Maria Flor (mordida, bote e uivo) | Madame Reflexo: copia golpe repetido (mudar de golpe quebra a cópia) e se divide em três; só a verdadeira não tem reflexo |
+| Achados e Perdidos | juntar três peças da caixinha de música e defendê-la; bater no pião, no tambor e no urso faz os brinquedos ajudarem | |
+| Trem fantasma | luta em vagões abertos, com vãos e placas baixas; soltar o engate manda a horda embora e a locomotiva acorda com fome | |
 | Torre do parque | a última subida | Barão Algodão: voa numa nuvem e desce para bater |
 
 Um lugar vira o outro aos poucos: a parede se desfaz em pontinhos, a cor muda devagar e as peças do lugar seguinte começam a aparecer antes.
 
-Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (25 valem uma vida), achar as estrelas e completar a tarefa do lugar (puxar as alavancas do carrossel, fechar as válvulas da torre). No caminho há pistas de quem as duas procuram.
+Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (25 valem uma vida), achar as estrelas e completar a tarefa do lugar (puxar as alavancas do carrossel, fechar as válvulas da torre, achar os disfarces, montar a caixinha, soltar o engate). No caminho há pistas de quem as duas procuram.
 
 A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela).
 
@@ -107,8 +109,10 @@ A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pi
 godot --headless --import
 godot --headless -s tests/test_combat.gd
 godot --headless -s tests/test_controle.gd
+godot --headless --fixed-fps 60 -s tests/test_torre.gd          # todos os pulos da torre
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --lento
+godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --onda=5   # começa numa cena
 ```
 
 Para gravar quadros do jogo (precisa de tela, por exemplo com `xvfb-run`):
@@ -128,6 +132,10 @@ python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
 python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
 python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
+python3 fase32.py        # portão, feira, trilho, poço, balão e peças de subir
+python3 fase32b.py       # espelhos, achados e perdidos e trem
+python3 passagens.py     # chão que troca aos poucos entre os lugares (depois dos dois de cima)
+python3 sons_lote2.py    # caixinha, canos, vidro e apito
 python3 passantes.py     # objetos que passam no trilho do fundo
 python3 logo.py          # logo do menu
 ```

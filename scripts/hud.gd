@@ -402,8 +402,8 @@ func _draw_status() -> void:
 	var p: Player = game.player
 	draw_rect(Rect2(5, 5, 50, 50), INK)
 	draw_rect(Rect2(6, 6, 48, 48), CREAM)
-	_portrait(0, Vector2(6, 6))
-	PixelFont.draw(self, Vector2(62, 2), "ISIS", CREAM)
+	_portrait(1 if p.is_flor() else 0, Vector2(6, 6))
+	PixelFont.draw(self, Vector2(62, 2), "FLOR" if p.is_flor() else "ISIS", CREAM)
 	PixelFont.draw(self, Vector2(92, 2), "VIDAS %d" % maxi(game.lives, 0), GOLD)
 	var ratio := float(p.hp) / p.max_hp
 	# Barra de vida grande, com contorno grosso; o pedaço claro é o dano que acabou de entrar.
@@ -425,7 +425,10 @@ func _draw_status() -> void:
 			draw_texture_rect_region(fruits, Rect2(at + lift, Vector2(14, 14)), Rect2((i % 4) * 14, 0, 14, 14))
 		else:
 			draw_texture_rect_region(fruits, Rect2(at, Vector2(14, 14)), Rect2((i % 4) * 14, 0, 14, 14), Color(0.1, 0.07, 0.2, 0.75))
-	if full:
+	if p.is_flor():
+		# Quem joga agora é a Maria Flor: lembra os golpes dela.
+		PixelFont.draw(self, Vector2(62, 43), "%s MORDE  %s BOTE  %s UIVO" % [game.label("attack"), game.label("strong"), game.label("special")], GOLD if p.howl_rest <= 0.0 else CREAM)
+	elif full:
 		PixelFont.draw(self, Vector2(62, 43), game.label("special") + ": ESPECIAL!", GOLD)
 	# Brinquedo na mão.
 	_box(Rect2(206, 4, 30, 26), Color("2b2036"), CREAM)
@@ -489,10 +492,12 @@ func _draw_goal() -> void:
 	var done: int = game.tasks_done(set_name)
 	var text: String = Stage.GOALS[set_name][0]
 	var w := roundf((PixelFont.width(text) + 16.0 + total * 14.0) * 0.5) * 2.0         # largura par: letra em meio pixel sai quebrada
-	_box(Rect2((W - w) * 0.5, 82, w, 16), Color("2b2036"), GOLD)
-	PixelFont.draw(self, Vector2((W - w) * 0.5 + 6, 84), text, CREAM)
+	# Na torre o aviso vai para baixo, para não tapar a próxima tampa.
+	var y := H - 24.0 if set_name == "poco" else 82.0
+	_box(Rect2((W - w) * 0.5, y, w, 16), Color("2b2036"), GOLD)
+	PixelFont.draw(self, Vector2((W - w) * 0.5 + 6, y + 2.0), text, CREAM)
 	for i in total:
-		var at := Vector2((W + w) * 0.5 - 8.0 - (total - i) * 14.0 + 4.0, 86)
+		var at := Vector2((W + w) * 0.5 - 8.0 - (total - i) * 14.0 + 4.0, y + 4.0)
 		draw_rect(Rect2(at, Vector2(9, 9)), INK)
 		draw_rect(Rect2(at + Vector2(1, 1), Vector2(7, 7)), TEAL if i < done else Color("43324c"))
 
@@ -508,6 +513,9 @@ func _draw_boss(e: Enemy) -> void:
 		note = "FICOU MAIS BRAVO!" if e.phase == 1 else "ÚLTIMA FASE!"
 	elif e.casting > 0.0:
 		note = "SOBE NO TANQUE!" if e.kind == "canudo" else "CUIDADO COM O CHÃO!"
+	elif e.copy != "":
+		note = "COPIOU! MUDE DE GOLPE"
+		note_c = CORAL
 	elif e.stun_t > 0.0 and e.state == Actor.State.STUN and e.phase >= 2:
 		note = "CANSOU: BATE AGORA!"
 		note_c = TEAL

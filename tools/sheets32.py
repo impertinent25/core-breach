@@ -50,7 +50,7 @@ FACES = {
         "ko": (KO, KO, [".ddd.", "dtttd"])},
     "zumbi": dict(px32.BK["zumbi"], happy=(["kkkkk", "k...k"], ["kkk", "k.k"], ["dddddd", "dtttd.", ".ddd.."])),
     "curado": {"on": (I_ON[0], I_ON[1], ["d...d", ".rrr."]), "happy": (ARC, [".lll.", "l...l"], ["ddddddd", "dwwwwwd", ".dtttd.", "..ddd.."])},
-    "flor": dict(px32.BK["flor"], howl=(["k...k", ".kkk."], ["k..k", ".kk."], [])),
+    "flor": dict(px32.BK["flor"], howl=(["k...k", ".kkk."], ["k..k", ".kk."], []), happy=([".kkk.", "k...k"], [".kk.", "k..k"], []), ko=(KO, KO, [])),
     "bolinha": {"on": ([".kkkk.", "kwhppk", "kwpppk", ".kkkk."], [".kkk.", "khppk", "kpppk", ".kkk."], ["ddddd", "dwtwd", ".ddd."]),
                 "mad": (["kk....", ".kkkk.", "kwmmkk", "kwmmk.", ".kkk.."], ["...kk", ".kkk.", "kmmk.", ".kk.."], ["dwdwdwd", "ddddddd", ".dtttd."]),
                 "blink": (["k....k", ".kkkk."], ["k...k", ".kkk."], ["dddd", ".dd."]), "ko": (KO, KO, [".ddd.", "dtttd", ".ddd."])},

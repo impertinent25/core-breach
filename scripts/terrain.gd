@@ -5,13 +5,15 @@ extends RefCounted
 
 ## Degrau que se sobe andando, sem pular.
 const STEP := 5.0
+## Ajuda de beirada: a Isis que cai com os pés quase na altura da peça sobe nela em vez de passar reto.
+const GRIP := 9.0
 ## Medidas de cada peça, iguais às de tools/fase32.py: [largura, profundidade, altura da frente].
 const KINDS := {
 	"caixote": [40.0, 16.0, 26.0], "balcao": [84.0, 18.0, 34.0], "tablado": [120.0, 26.0, 20.0], "engrenagem": [62.0, 22.0, 9.0],
 	"andaime": [110.0, 20.0, 36.0], "tampa": [74.0, 30.0, 9.0], "tanque": [60.0, 22.0, 26.0], "piso": [262.0, 50.0, 12.0], "piso2": [72.0, 50.0, 12.0],
-	"cesto": [210.0, 44.0, 9.0]}
+	"cesto": [210.0, 44.0, 9.0], "chao": [570.0, 50.0, 12.0], "vagao": [400.0, 50.0, 12.0], "cabine": [170.0, 50.0, 12.0]}
 ## Peças finas: dá para passar por baixo e subir por elas pulando.
-const THIN := ["engrenagem", "tampa", "piso", "piso2", "cesto"]
+const THIN := ["engrenagem", "tampa", "piso", "piso2", "cesto", "chao", "vagao", "cabine"]
 
 static var plats: Array[Dictionary] = []
 ## Chão de quem não está sobre peça nenhuma. No voo do balão ele sobe junto com o cesto.
@@ -50,6 +52,13 @@ static func wall(x: float, z: float, top: float) -> Variant:
 			return p
 	return null
 
+## Há uma peça alta logo adiante? Nesse caso o pulo sai inteiro, mesmo com um toque curto no botão.
+static func ledge_near(x: float, z: float, top: float) -> bool:
+	for p in plats:
+		if p["on"] and p["top"] > top + STEP and p["top"] < top + 46.0 and x > p["x"] - 64.0 and x < p["x"] + p["w"] + 64.0 and z > p["z"] - 14.0 and z < p["z"] + p["d"] + 14.0:
+			return true
+	return false
+
 ## Leva junto quem está em cima de uma peça que se mexe. Chamar antes do passo do ator.
 static func carry(a: Actor) -> void:
 	if a.plat == null:
@@ -61,7 +70,10 @@ static func carry(a: Actor) -> void:
 
 ## Acerta o ator com o terreno depois do passo dele; (px, pz) é de onde ele saiu.
 static func settle(a: Actor, px: float, pz: float) -> void:
-	var top := a.ground + a.height
+	var feet := a.ground + a.height
+	var top := feet
+	if a is Player and a.height > 0.0 and a.vy <= 0.0:
+		top += GRIP
 	a.bumped = null
 	var w: Variant = wall(a.world_x, a.world_z, top)
 	if w != null:
@@ -79,7 +91,7 @@ static func settle(a: Actor, px: float, pz: float) -> void:
 	a.plat = under(a.world_x, a.world_z, top)
 	var g := maxf(float(a.plat["top"]), base) if a.plat != null else base
 	if g != a.ground:
-		a.height = maxf(top - g, 0.0)
+		a.height = maxf(feet - g, 0.0)
 		a.ground = g
 		if a.height <= 3.0 and a.vy <= 0.0:
 			a.height = 0.0

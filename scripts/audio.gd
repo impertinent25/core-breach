@@ -51,7 +51,7 @@ func _ready() -> void:
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Efeitos"
-		p.volume_db = -11.0
+		p.volume_db = SFX_DB
 		add_child(p)
 		voices.append(p)
 	for who in ["isis", "outros", "locutor"]:
@@ -142,7 +142,10 @@ func _own_file(sound: String) -> bool:
 				return true
 	return false
 
-func sfx(sound: String, pitch_spread: float = 0.06) -> void:
+const SFX_DB := -11.0
+
+## db muda só este toque: a moeda repete muito e por isso soa mais baixo que o resto.
+func sfx(sound: String, pitch_spread: float = 0.06, db: float = 0.0) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(last_played.get(sound, -9.0)) < SAME_GAP:
 		return
@@ -153,6 +156,7 @@ func sfx(sound: String, pitch_spread: float = 0.06) -> void:
 	var p := voices[next_voice]
 	next_voice = (next_voice + 1) % VOICES
 	p.stream = s
+	p.volume_db = SFX_DB + db
 	p.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
 	p.play()
 

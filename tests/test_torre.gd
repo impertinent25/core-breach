@@ -1,0 +1,70 @@
+extends SceneTree
+## Torre da calda: de qualquer tampa, em qualquer profundidade e com toque curto ou longo, o pulo pousa na próxima.
+## godot --headless --fixed-fps 60 -s tests/test_torre.gd
+
+var game: Node2D
+var input := {"dir": Vector2.ZERO}
+
+func _init() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game.bot = func() -> Dictionary: return input
+	game._begin_play()
+	game.wave = 4
+	game.trilho.over = true
+	game.talked = ["lanterna", "estrela", "voo"]
+	game.cam_x = CenaPoco.X
+	game.start_shaft()
+	for t in game.tasks:
+		t["done"] = true
+	for i in 3:
+		await physics_frame
+	var fails := 0
+	var lids: Array = game.poco.lids
+	var p: Player = game.player
+	for k in lids.size() - 1:
+		for z: float in [23.0, 38.0, 51.0]:
+			for hold: int in [4, 14, 40]:
+				if not await _jump(p, lids[k], lids[k + 1], z, hold):
+					fails += 1
+					print("CAIU: tampa %d para %d, z=%d, botão por %d quadros" % [k, k + 1, z, hold])
+	print("TORRE_OK" if fails == 0 else "TORRE_FALHOU %d" % fails)
+	game.queue_free()
+	await process_frame
+	quit(mini(fails, 1))
+
+func _jump(p: Player, a: Dictionary, b: Dictionary, z: float, hold: int) -> bool:
+	for e in game.enemies:
+		e.queue_free()
+	game.enemies.clear()
+	game.poco.level = -40.0
+	p.hp = p.max_hp
+	p.invuln = 9.0
+	var side: float = signf(b["x"] - a["x"])
+	var x := func() -> float: return a["x"] + (a["w"] - 6.0 if side > 0.0 else 6.0)
+	p.world_x = x.call()
+	p.world_z = minf(z, a["z"] + a["d"])
+	p.plat = a
+	p.ground = a["top"]
+	p.height = 0.0
+	p.vy = 0.0
+	p.vel = Vector2.ZERO
+	p.set_state(Actor.State.IDLE, "idle")
+	input = {"dir": Vector2.ZERO}
+	for i in 12:
+		await physics_frame
+	p.world_x = x.call()
+	for f in 90:
+		var far: float = b["x"] + b["w"] * 0.5 - p.world_x
+		input = {"dir": Vector2(side if absf(far) > 8.0 else 0.0, 0.0), "jump": f == 2, "jump_held": f < hold}
+		await physics_frame
+		if game.mode == 1:
+			game.talk_next.call()
+		if p.plat != null and p.plat["top"] >= b["top"] and p.height <= 0.0:
+			return true
+	if OS.has_environment("DEPURA"):
+		print("   parou x=%.0f z=%.0f chão=%.0f altura=%.0f %s modo=%d plat=%s alvo x=%.0f topo=%.0f on=%s cam=%.0f" % [p.world_x, p.world_z, p.ground, p.height, p.anim, game.mode, p.plat["kind"] if p.plat != null else "-", b["x"], b["top"], b["on"], game.cam_x])
+	return false

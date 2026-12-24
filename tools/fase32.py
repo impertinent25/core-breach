@@ -289,10 +289,6 @@ def menta(im, a, b):
     m = np.asarray(shift(Image.fromarray(im), .36, .9, 1.02)); o = blend(im, m, a, b); o[..., 3] = im[..., 3]; return o
 
 
-def espelho(im, a, b):
-    m = np.asarray(shift(Image.fromarray(im), .62, .8, 1.1)); o = blend(im, m, a, b); o[..., 3] = im[..., 3]; return o
-
-
 def walls(only=None):
     metal = floor32(TILE * 4)
     co, tr = cobble(TILE * 2), track(TILE)
@@ -304,7 +300,7 @@ def walls(only=None):
         "parede_t1": (wall_track(0), lambda: tr, None), "parede_t2": (wall_track(1), lambda: tr, None), "parede_t3": (wall_track(2), lambda: tr, None),
         "parede_t4": (wall_mint, lambda: blend(tr, m0, 330, 620), lambda im: menta(im, 380, 760)),
         "parede_v0": (wall_roofs(0), lambda: co[:, :TILE], None),
-        "parede_v1": (wall_roofs(1), lambda: blend(co[:, TILE:], m0, 480, 760), lambda im: espelho(im, 730, 800)),
+        "parede_v1": (wall_roofs(1), lambda: blend(co[:, TILE:], m0, 480, 760), None),
     }
     for i, (name, (build, fl, post)) in enumerate(todo.items()):
         if only and name not in only:
@@ -481,6 +477,14 @@ def basket():
     W, D = 210 * UN, 44 * UN
     ph, foot = 420, 40
 
+    def ropes(s, y):
+        for x in (4, W - 4):
+            s.cap((x, y, y * .95 + 34), (W / 2 + (x - W / 2) * .5, D / 2, 330), 1.8, 1.8, F("creme"))
+
+    def near(s):
+        """As duas cordas da frente ficam numa imagem à parte: quem está no cesto passa por trás delas."""
+        s.m = s.m @ T(20 * Q, 0, 0); ropes(s, 0)
+
     def back(s):
         s.m = s.m @ T(20 * Q, 0, 0)
         keep = s.m.copy(); oblique(s)
@@ -491,8 +495,7 @@ def basket():
             s.slab(-2, D, k * 13, W + 4, 5, 11, F("latao" if k % 2 else "ouro"))
         s.cap((0, D, 40), (W, D, 40), 4, 4, F("tinta"))
         s.m = keep; del s.obj
-        for x, y in ((4, D), (W - 4, D), (4, 0), (W - 4, 0)):
-            s.cap((x, y, y * .95 + 34), (W / 2 + (x - W / 2) * .5, D / 2, 330), 1.8, 1.8, F("creme"))
+        ropes(s, D)
         s.obj(unit("cyl"), T(W / 2, 60, 316) @ S(76, 40, 22), F("tinta"))
         n = 10
         for i in range(n):
@@ -517,6 +520,7 @@ def basket():
     pw = int(210 * 1.5) + 40
     cz = ph * Q / 2 - foot * Q
     save(dm(layer32(pw, ph, back, cz, 31, rust=9), (.95, .92, 1.0)), "cesto")
+    save(dm(layer32(pw, ph, near, cz, 33, rust=9), (.95, .92, 1.0)), "cesto_cordas")
     save(dm(layer32(pw, ph, front, cz, 32, rust=9), (.95, .92, 1.0))[ph - 100:], "cesto_frente")
 
 

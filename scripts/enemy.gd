@@ -85,6 +85,9 @@ var combo_left: int = 0
 var phase_t: float = 0.0
 var casting: float = 0.0
 var special_cd: float = 4.0
+## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
+var fake: bool = false
+var copy: String = ""
 
 ## level: número da área. Cada área deixa os zumbis um pouco mais resistentes e rápidos.
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
@@ -128,6 +131,11 @@ func sync_view() -> void:
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	if state == State.OUTRO:
+		return
+	if fake:
+		dead = true
+		gone = true
+		outro_fx.emit(self, "blink")
 		return
 	if state == State.BUBBLE:
 		# Estourar a bolha derruba de mais alto.
@@ -369,7 +377,7 @@ func _tick_attack(delta: float) -> void:
 	if winding:
 		if state_t >= float(info["windup"]):
 			winding = false
-			start_move(info["move"])
+			start_move(_copied() if copy != "" else info["move"])
 		return
 	if move.get("shoot", false) and not shot_done and frame_index() >= int(move["fire"]):
 		shot_done = true
@@ -396,6 +404,20 @@ func _tick_attack(delta: float) -> void:
 			world_x = clampf(target_x + side * 78.0, bound_l + 10.0, bound_r - 10.0)
 			outro_fx.emit(self, "blink")
 
+## O golpe que a Madame Reflexo imita: o forte bate mais longe, o bote avança e os outros saem mais secos.
+func _copied() -> Dictionary:
+	var m: Dictionary = (info["move"] as Dictionary).duplicate()
+	match copy:
+		"forte", "especial":
+			m["reach"] = 78.0
+			m["lift"] = 170.0
+		"bote", "ar":
+			m["step"] = 190.0
+		_:
+			m["step"] = 90.0
+			m["lift"] = 0.0
+	return m
+
 func begin_windup() -> void:
 	growled.emit(self)
 	winding = true
@@ -410,7 +432,7 @@ func _think(delta: float, target: Player) -> void:
 	facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
-	if info.get("boss", false) and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
+	if info.get("boss", false) and not fake and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
 		casting = CAST
 		walk_v = Vector2.ZERO
 		set_state(State.ATTACK, "windup")

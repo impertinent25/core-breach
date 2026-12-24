@@ -2,6 +2,7 @@ extends SceneTree
 ## Um robô joga a fase inteira pelas mesmas entradas do jogador.
 ## godot --headless --fixed-fps 60 -s tests/test_playthrough.gd [-- --shots=pasta --cada=45 --lento --ate=segundos]
 ## --demo começa mostrando os movimentos da Isis (andar, virar, correr, pular) antes de lutar.
+## --onda=5 começa direto naquela onda, para olhar uma cena sem jogar tudo antes.
 ## --lento imita quem está aprendendo: reage devagar, para no meio e bate com menos ritmo.
 
 var game: Node
@@ -11,6 +12,7 @@ var every: int = 45
 var limit: float = 720.0
 var slow: bool = false
 var demo: bool = false
+var from_wave: int = 0
 var play_f: int = 0
 var last_wave: int = -1
 var last_mark: Array = []
@@ -27,6 +29,8 @@ func _init() -> void:
 			every = int(a.trim_prefix("--cada="))
 		if a.begins_with("--ate="):
 			limit = float(a.trim_prefix("--ate="))
+		if a.begins_with("--onda="):
+			from_wave = int(a.trim_prefix("--onda="))
 		slow = slow or a == "--lento"
 		demo = demo or a == "--demo"
 	call_deferred("_run")
@@ -36,6 +40,8 @@ func _run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.bot = _bot
+	if from_wave > 0:
+		_skip_to(from_wave)
 	while frame < 60 * limit:
 		await physics_frame
 		frame += 1
@@ -51,7 +57,7 @@ func _run() -> void:
 			for e in game.enemies:
 				print("     %s x=%.0f z=%.0f h=%.0f st=%s hp=%d dead=%s" % [e.kind, e.world_x, e.world_z, e.height, e.state, e.hp, e.dead])
 		# Parado no mesmo lugar por um minuto: travou.
-		var mark := [game.wave, game.group, int(game.cam_x / 40.0), game.poco.best, game.boss().hp if game.boss() != null else 0]
+		var mark := [game.wave, game.group, int(game.cam_x / 40.0), game.achados.got, game.espelho.hidden_left(), game.poco.best, game.boss().hp if game.boss() != null else 0]
 		if mark != last_mark:
 			last_mark = mark
 			still = 0
@@ -78,6 +84,27 @@ func _run() -> void:
 	await process_frame
 	quit(0 if won or limit < 700.0 else 1)
 
+func _skip_to(w: int) -> void:
+	game._begin_play()
+	game.wave = w
+	for key in ["poco", "disfarce"] if w > 5 else ["poco"]:
+		game.scene_done[key] = true
+	if w > 6:
+		game.scene_done["espelho"] = true
+	if w > 8:
+		game.scene_done["caixinha"] = true
+	game.trilho.over = true
+	game.poco.landed = true
+	for t in game.tasks:
+		t["done"] = t["set"] != "engate"
+	game.cam_x = float(Stage.WAVES[w]["cam"]) - 60.0
+	if w == 6:
+		game.cam_x -= 120.0
+	game.player.world_x = game.cam_x + 90.0
+	game.player.height = 0.0
+	game.player.ground = 0.0
+	game.flor.world_x = game.cam_x + 60.0
+
 func _bot() -> Dictionary:
 	var out := {"dir": Vector2.ZERO, "run": false, "jump": false, "jump_held": false, "attack": false, "strong": false, "toy": false, "special": false, "dodge": false}
 	if game.mode != 2:
@@ -92,6 +119,11 @@ func _bot() -> Dictionary:
 		return _demo(out, play_f)
 	if game.trilho.active:
 		return _ride(out, p)
+	if game.trem.active() and game.achados.step == "fim":
+		return _train(out, p)
+	var spot := _spot()
+	if spot != Vector3.ZERO:
+		return _go_hit(out, p, spot)
 	var task := _task(p)
 	if game.poco.climbing:
 		return _climb(out, p, task)
@@ -148,7 +180,7 @@ func _bot() -> Dictionary:
 		out["jump_held"] = true
 		out["jump"] = p.bumped != null and p.height <= 0.0
 		return out
-	out["special"] = p.meter >= Player.METER_MAX and absf(dx) < 60.0
+	out["special"] = (p.howl_rest <= 0.0 if p.is_flor() else p.meter >= Player.METER_MAX) and absf(dx) < 60.0
 	if absf(dz) > 5.0:
 		out["dir"].y = signf(dz)
 	if absf(dx) > 26.0 + best.half_width * 0.5:
@@ -169,6 +201,73 @@ func _bot() -> Dictionary:
 		if not slow and frame % 190 == 0:
 			out["jump"] = true
 	out["jump_held"] = p.height > 0.0
+	return out
+
+## Cenas novas: onde bater ou o que pegar agora. z negativo na altura não existe; Vector3(x, z, altura).
+func _spot() -> Vector3:
+	var alive: bool = game.enemies.any(func(e: Enemy) -> bool: return not e.dead)
+	if game.wave == 5 and game.locked and not alive:
+		for o in game.espelho.ornaments:
+			if o["kind"] != "":
+				return Vector3(o["x"], o["z"], 0.0)
+	if game.wave == 6 and not game.scene_done.has("espelho") and game.cam_x > CenaEspelho.HOLD_CAM - 60.0 and not alive:
+		return Vector3(CenaEspelho.STANDS[game.espelho.odd], CenaEspelho.STAND_Z - 6.0, 0.0)
+	if game.achados.step == "pecas":
+		for d in game.achados.parts:
+			if d["fly"] < 0.0:
+				return Vector3(d["x"], d["z"], float(d["h"]))
+	if game.achados.step == "defesa":
+		for d in game.achados.toys:
+			if d["rest"] <= 0.0 and d["act"] < 0.0 and absf(d["x"] - game.player.world_x) < 60.0:
+				return Vector3(d["x"], d["z"], 0.0)
+	return Vector3.ZERO
+
+func _go_hit(out: Dictionary, p: Player, spot: Vector3) -> Dictionary:
+	var dx := spot.x - p.world_x
+	var grab := spot.z > 0.0
+	out["jump_held"] = true
+	out["dir"].x = signf(dx) if absf(dx) > (6.0 if grab else 20.0) or (absf(dx) > 3.0 and signf(dx) != float(p.facing)) else 0.0
+	out["dir"].y = signf(spot.y - p.world_z) if absf(spot.y - p.world_z) > 5.0 else 0.0
+	if grab:
+		out["jump"] = frame % 8 == 0 and p.height <= 0.0 and (p.bumped != null or (absf(dx) < 16.0 and p.ground < spot.z))
+	else:
+		out["attack"] = absf(dx) < 26.0 and absf(spot.y - p.world_z) < 9.0 and frame % 12 == 0
+	return out
+
+## No trem: pula os vãos, foge das placas, solta o engate e corre da locomotiva.
+func _train(out: Dictionary, p: Player) -> Dictionary:
+	var hook: Dictionary = {}
+	for t in game.tasks:
+		if t["set"] == "engate" and not t["done"]:
+			hook = t
+	var foe: Enemy = null
+	for e in game.enemies:
+		if not e.dead and e.can_be_hit() and absf(e.world_x - p.world_x) < 130.0 and (foe == null or absf(e.world_x - p.world_x) < absf(foe.world_x - p.world_x)):
+			foe = e
+	out["jump_held"] = true
+	out["dir"].x = 1.0
+	out["run"] = game.trem.chasing
+	if game.trem.horde and not hook.is_empty():
+		var far: float = hook["x"] - p.world_x
+		out["dir"] = Vector2(signf(far) if absf(far) > 18.0 else 0.0, signf(hook["z"] - p.world_z) if absf(hook["z"] - p.world_z) > 5.0 else 0.0)
+		if absf(far) <= 24.0:
+			if signf(far) != float(p.facing) and absf(far) > 3.0:
+				out["dir"].x = signf(far)
+			out["attack"] = frame % 12 == 0
+	elif foe != null and not game.trem.chasing:
+		var dx := foe.world_x - p.world_x
+		var dz := foe.world_z - p.world_z
+		out["dir"] = Vector2(signf(dx) if absf(dx) > 30.0 or signf(dx) != float(p.facing) else 0.0, signf(dz) if absf(dz) > 5.0 else 0.0)
+		if absf(dx) < 42.0 and absf(dz) < 9.0 and frame % 8 == 0:
+			out["strong" if (frame / 8) % 4 == 3 else "attack"] = true
+	elif game.trem.hooked and not game.trem.chasing:
+		out["dir"].x = 0.0
+	for s in game.trem.signs:
+		if s["x"] > p.world_x - 14.0 and s["x"] < p.world_x + 100.0 and absf(s["z"] - p.world_z) < 15.0:
+			out["dir"].y = 1.0 if s["z"] < 26.0 else -1.0
+	var ahead: float = out["dir"].x * 16.0
+	if ahead != 0.0 and p.height <= 0.0 and game.trem.gap(p.world_x + ahead):
+		out["jump"] = true
 	return out
 
 ## No trilho: pula a falha, troca de faixa para fugir do caixote, bate em quem encosta e fica longe do carrossel.

@@ -300,6 +300,15 @@ def flor():
     A["howl"] = (8, True, [dict(FLOR, sit=1, head=-34 - 6 * (i % 2), face="howl", tail=10 + 20 * (i % 2), z=.6 * (i % 2)) for i in range(4)])
     A["happy"] = (12, True, tw(FLOR, [(dict(tail=20, head=-6, sq=.1), 1, "out"), (dict(z=7, tail=70, fl=30, bl=-30, head=-10, sq=-.08), 2, "out"), (dict(z=6, tail=50, fl=20, bl=-20, head=-8), 2, "in"),
                                       (dict(tail=20, head=-6, sq=.1), 1)])[:-1])
+    # --- quando é ela quem joga: bote, pulo, cambalhota e tonteira -----
+    A["pounce"] = (20, False, tw(FLOR, [
+        (dict(z=-2, fl=-24, bl=30, sq=.16, ears=-12, tail=56, head=6), 2, "snap"),
+        (dict(rot=-16, z=7, fl=78, bl=-70, face="bite", ears=26, off=(4, 6), sq=-.12, tail=6), 2, "out"),
+        (dict(rot=4, z=6, fl=74, bl=-64, face="bite", ears=26, off=(7, 6), tail=8), 3, "io"),
+        (dict(rot=10, z=0, fl=30, bl=-20, off=(4, 0), sq=.12), 2, "io"), (dict(), 1)]))
+    A["jump"] = (12, False, [dict(FLOR, **k) for k in (dict(z=-2, sq=.14, fl=-16, bl=20), dict(rot=-18, z=4, fl=60, bl=-56, ears=-8, tail=10), dict(rot=-6, z=5, fl=46, bl=-40, tail=30), dict(rot=8, z=4, fl=30, bl=-20, ears=26, tail=70), dict(rot=12, z=3, fl=44, bl=10, ears=30, tail=84))])
+    A["roll"] = (24, False, [dict(FLOR, rot=k * 52, z=-1, off=(0, 5 - 5 * cos(k * 52 / 180 * pi)), fl=50, bl=-50, tail=70, sq=.06, face="happy") for k in range(7)] + [dict(FLOR)])
+    A["hurt"] = (12, False, [dict(FLOR, **k) for k in (dict(rot=-14, z=2, fl=40, bl=26, head=-16, ears=-20, tail=80, face="ko"), dict(rot=-8, z=0, fl=26, bl=14, head=-10, ears=-14, tail=60, face="ko"), dict(rot=-3, z=0, fl=10, bl=6, head=-4, tail=40, face="ko"))])
     return A
 
 

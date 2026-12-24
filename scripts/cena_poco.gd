@@ -31,6 +31,7 @@ var tide_t: float = -1.0
 var basket: Dictionary = {}
 var basket_back: Sprite2D
 var basket_front: Sprite2D
+var basket_ropes: Sprite2D
 var flying: bool = false
 var landed: bool = false
 var air_t: float = 0.0
@@ -65,7 +66,7 @@ func start() -> void:
 		var x := X + float(l[0])
 		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, RISE * (i + 1) - 9.0)
 		if l[1] != "":
-			p["move"] = [l[1], 10.0 if l[1] == "x" else 5.0, 4.5]
+			p["move"] = [l[1], 7.0 if l[1] == "x" else 5.0, 4.5]
 		lids.append(p)
 		if i % 2 == 1:
 			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
@@ -90,6 +91,7 @@ func _show(p: Dictionary, on: bool) -> void:
 	(p["node"] as Node2D).visible = on
 
 func tick(delta: float) -> void:
+	g.player.spring = 1.16 if climbing else 1.0
 	if climbing:
 		_tick_climb(delta)
 	elif at_top:
@@ -106,6 +108,9 @@ func tick(delta: float) -> void:
 
 func _tick_climb(delta: float) -> void:
 	var p: Player = g.player
+	# Na torre a Isis fica na linha do meio das tampas: a profundidade não faz ninguém errar o pulo.
+	if p.ground + p.height > 4.0:
+		p.world_z = move_toward(p.world_z, clampf(p.world_z, 29.0, 39.0), 170.0 * delta)
 	for i in lids.size():
 		if p.plat == lids[i] and i > best:
 			best = i
@@ -234,6 +239,7 @@ func call_basket() -> void:
 	(basket["node"] as Node2D).queue_free()
 	basket_back = g._picture("cesto", g.world)
 	basket_front = g._picture("cesto_frente", g.world)
+	basket_ropes = g._picture("cesto_cordas", g.world)
 	basket["node"] = basket_back
 	_place_basket()
 	g._show_banner("UM BALÃO! PULA NO CESTO!")
@@ -244,6 +250,8 @@ func _place_basket() -> void:
 	basket_back.z_index = int(Actor.FRONT_Y - (float(basket["z"]) + float(basket["d"])) * Actor.DEPTH) - 2
 	basket_front.position = Sheets.snap(Vector2(float(basket["x"]) - 13.0, y - 60.0 * Sheets.ART))
 	basket_front.z_index = 172
+	basket_ropes.position = basket_back.position
+	basket_ropes.z_index = 171
 
 func _dock(delta: float) -> void:
 	var old: float = basket["top"]
@@ -339,6 +347,7 @@ func _leave(delta: float) -> void:
 		if basket["top"] > 420.0:
 			basket_back.queue_free()
 			basket_front.queue_free()
+			basket_ropes.queue_free()
 			basket_back = null
 
 # --- a calda na tela ----------------------------------------------------

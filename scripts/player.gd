@@ -51,6 +51,16 @@ const MOVES := {
 	"inject": {"anim": "inject", "from": 3, "to": 6, "cancel": 9, "lunge": 3, "reach": 54.0, "top": 40.0, "tall": 30.0, "dmg": 0, "knock": 0.0, "lift": 0.0, "step": 170.0, "z_tol": 12.0, "sound": "vacina", "swing": "vento_forte", "vaccine": true, "next": {}},
 }
 ## Brinquedos: quantas vezes dá para usar e que gesto a Isis faz.
+## Golpes da Maria Flor, quando é ela quem joga (ver CenaEspelho).
+const FLOR_MOVES := {
+	"bite": {"anim": "bite", "from": 1, "to": 3, "cancel": 4, "reach": 34.0, "top": 34.0, "tall": 34.0, "dmg": 3, "knock": 60.0, "lift": 0.0, "step": 46.0, "z_tol": 12.0, "sound": "mordida", "swing": "vento", "next": {"m": "bite"}},
+	"pounce": {"anim": "pounce", "from": 2, "to": 6, "cancel": 7, "reach": 34.0, "top": 38.0, "tall": 38.0, "dmg": 4, "knock": 170.0, "lift": 150.0, "step": 190.0, "z_tol": 13.0, "sound": "final", "swing": "latido", "heavy": true, "next": {"m": "bite"}},
+	"howl": {"anim": "howl", "from": 99, "to": 99, "cancel": 99, "step": 0.0, "swing": "latido", "next": {}},
+}
+const FLOR_RUN := 118.0
+const HOWL_REST := 5.0
+## Poses que só a Isis tem viram a mais parecida da Maria Flor.
+const FLOR_POSE := {"run": "walk", "fly": "hurt", "down": "hurt", "win": "happy", "squat": "idle", "land": "idle", "stop": "idle", "turn": "walk"}
 const TOYS := {
 	"bolhas": {"name": "BOLHAS", "uses": 3, "move": "toss", "icon": 0},
 	"giz": {"name": "GIZ DE CERA", "uses": 2, "move": "raise", "icon": 1},
@@ -75,6 +85,7 @@ signal special_burst
 signal pound_landed
 signal toy_changed
 signal weapon_broke(kind: String)
+signal howled
 
 var meter: int = 0
 var vel: Vector2 = Vector2.ZERO
@@ -86,6 +97,10 @@ var buf: String = ""
 var buf_t: float = 0.0
 var squat_t: float = 0.0
 var jump_cut: bool = false
+## Pulo mais alto em trechos de subida (ver CenaPoco).
+var spring: float = 1.0
+## Altura do chão de onde o pulo saiu.
+var jump_from: float = 0.0
 var air_used: bool = false
 var pound_hang: float = 0.0
 var hit_confirm: bool = false
@@ -113,10 +128,34 @@ var dodge_rest: float = 0.0
 var dodge_dir: Vector2 = Vector2.ZERO
 ## Montada no cavalinho (ver CenaTrilho).
 var riding: bool = false
+var howl_rest: float = 0.0
 
 func setup(x: float, z: float) -> void:
 	max_hp = 16
 	build("isis", x, z)
+
+func is_flor() -> bool:
+	return sheet == "flor"
+
+## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
+func become(who: String) -> void:
+	sheet = who
+	_info = Sheets.meta(who)
+	body.texture = Sheets.texture(who)
+	body.frame = 0
+	body.hframes = int(_info["cols"])
+	body.vframes = int(_info["rows"])
+	half_width = 9.0 if is_flor() else 8.0
+	body_height = 24.0 if is_flor() else 42.0
+	Outfit.apply(self)
+	vel = Vector2.ZERO
+	running = false
+	move = {}
+	buf = ""
+	set_state(State.IDLE, "idle")
+
+func play(p_anim: String, restart: bool = false) -> void:
+	super.play(p_anim if _info.is_empty() or has_anim(p_anim) else FLOR_POSE.get(p_anim, "idle"), restart)
 
 func wake_invuln() -> float:
 	return 1.1
@@ -223,6 +262,13 @@ func flipped() -> bool:
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	dodge_t = 0.0
+	if is_flor():
+		# A Maria Flor fica tonta por um instante, mas nada derruba ela.
+		vel = Vector2.ZERO
+		buf = ""
+		super.take_hit(from_x, 0, minf(knock, 110.0), 130.0 if lift > 0.0 else 0.0, hint)
+		invuln = 0.9
+		return
 	if riding and hp > damage:
 		# Em cima do cavalinho ela balança, mas não cai.
 		hp -= damage
@@ -288,6 +334,10 @@ func tick(delta: float, pad: Dictionary) -> void:
 		start_dodge(dir)
 		clamp_depth()
 		return
+	if is_flor():
+		_tick_flor(delta, dir)
+		clamp_depth()
+		return
 	if height > 0.0 and state != State.JUMP and not move_in_air():
 		_slip(delta)
 	match state:
@@ -298,6 +348,75 @@ func tick(delta: float, pad: Dictionary) -> void:
 		_:
 			_tick_ground(delta, dir)
 	clamp_depth()
+
+## Maria Flor: mordida em sequência, bote que atravessa e uivo que atordoa. Corre sempre e pula alto.
+func _tick_flor(delta: float, dir: Vector2) -> void:
+	howl_rest = maxf(howl_rest - delta, 0.0)
+	if height > 0.0:
+		if state == State.JUMP and (_take("attack") or _take("strong")):
+			_face(dir)
+			start_move(FLOR_MOVES["pounce"])
+		vel.x = move_toward(vel.x, dir.x * FLOR_RUN, 420.0 * delta)
+		vel.y = move_toward(vel.y, dir.y * WALK * DEPTH_RATE, 260.0 * delta)
+		vy -= GRAVITY * delta
+		height = maxf(height + vy * delta, 0.0)
+		world_x += vel.x * delta
+		world_z += vel.y * delta
+		if state == State.JUMP:
+			hold_frame(1 if vy > 90.0 else (2 if vy > -60.0 else 3))
+		if height <= 0.0:
+			vy = 0.0
+			landed.emit(self)
+			if state == State.JUMP:
+				set_state(State.IDLE, "idle")
+		if state != State.ATTACK:
+			return
+	if state == State.ATTACK:
+		var f := frame_index()
+		if f <= int(move["to"]) and height <= 0.0:
+			world_x += facing * float(move["step"]) * delta
+		if anim == "howl":
+			if state_t > 0.75:
+				set_state(State.IDLE, "idle")
+			return
+		if buf == "attack" and (f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))):
+			buf = ""
+			_face(dir)
+			start_move(FLOR_MOVES["bite"])
+		elif anim_done():
+			set_state(State.IDLE, "idle")
+		return
+	if _take("attack"):
+		_face(dir)
+		start_move(FLOR_MOVES["bite"])
+		return
+	if _take("strong"):
+		_face(dir)
+		start_move(FLOR_MOVES["pounce"])
+		return
+	if buf in ["special", "toy"]:
+		buf = ""
+		if howl_rest <= 0.0:
+			howl_rest = HOWL_REST
+			vel = Vector2.ZERO
+			start_move(FLOR_MOVES["howl"])
+			howled.emit()
+			return
+	if _take("jump"):
+		vy = JUMP_V
+		height = 0.1
+		set_state(State.JUMP, "jump")
+		jumped.emit()
+		return
+	vel = vel.move_toward(Vector2(dir.x, dir.y * DEPTH_RATE) * FLOR_RUN, 900.0 * delta)
+	world_x += vel.x * delta
+	world_z += vel.y * delta
+	_face(dir)
+	var pace := vel.length()
+	state = State.WALK if pace > 14.0 else State.IDLE
+	play("walk" if pace > 14.0 else "idle")
+	if pace > 14.0:
+		anim_rate = clampf(pace / 96.0, 0.6, 1.3)
 
 func can_dodge() -> bool:
 	return dodge_rest <= 0.0 and height <= 0.0 and state in [State.IDLE, State.WALK, State.ATTACK] and anim != "special" and anim != "pound"
@@ -504,7 +623,8 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		play("idle")
 
 func _launch() -> void:
-	vy = JUMP_V
+	vy = JUMP_V * spring
+	jump_from = ground
 	height = 0.1
 	jump_cut = false
 	air_used = false
@@ -522,7 +642,7 @@ func _use_toy(dir: Vector2, strong: bool = false) -> void:
 
 func _tick_air(delta: float, dir: Vector2, held: bool) -> void:
 	# Soltar o botão cedo encurta o pulo.
-	if not held and not jump_cut and vy > 90.0:
+	if not held and not jump_cut and vy > 90.0 and not Terrain.ledge_near(world_x, world_z, jump_from):
 		vy *= 0.55
 		jump_cut = true
 	if _take("attack") and not air_used:
@@ -543,7 +663,7 @@ func _tick_air(delta: float, dir: Vector2, held: bool) -> void:
 
 func _fall(delta: float, dir: Vector2) -> void:
 	var top := maxf(absf(vel.x), WALK)
-	vel.x = move_toward(vel.x, dir.x * top, 300.0 * delta)
+	vel.x = move_toward(vel.x, dir.x * top, (300.0 if spring <= 1.0 else 700.0) * delta)
 	vel.y = move_toward(vel.y, dir.y * WALK * DEPTH_RATE * 0.8, 200.0 * delta)
 	world_x += vel.x * delta
 	world_z += vel.y * delta
