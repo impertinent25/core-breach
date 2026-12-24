@@ -1,373 +1,1594 @@
 extends Node2D
+## Fase 1, os bastidores do carrossel: fluxo, ondas, golpes, brinquedos, câmera e efeitos.
 
-const VIEW_W := 320.0
-const LEVEL_W := 920.0
-const LOCKS := [210.0, 520.0]
+enum Mode { TITLE, TALK, PLAY, ENDING, CLEAR, OVER }
 
-var player: Actor
-var enemies: Array[Actor] = []
+const VIEW_W := Stage.VIEW_W
+## Quantos zumbis atacam ao mesmo tempo no começo e do meio da fase em diante.
+const ATTACKERS_EARLY := 2
+const ATTACKERS_LATE := 3
+const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina", "lapis", "agua"]
+## Canos estourados na parede do fundo, em unidades.
+const FALLS := [350.0, 1280.0, 2650.0, 3760.0, 4930.0]
+## Peças de parede da fase, da esquerda para a direita: bastidores, menta e túnel dos espelhos.
+const WALLS := ["parede0", "parede1", "parede2", "parede3", "parede_b0", "parede_b1", "parede_c0", "parede_c1", "parede_d0", "parede_d1"]
+
+var mode: Mode = Mode.TITLE
+var player: Player
+var flor: Companion
+var enemies: Array[Enemy] = []
+var props: Array[Dictionary] = []
+var items: Array[Dictionary] = []
+var shots: Array[Dictionary] = []
+var fx: Array[Dictionary] = []
+
 var cam_x: float = 0.0
 var locked: bool = false
-var lock_index: int = 0
-var wave_alive: int = 0
-var go_timer: float = 0.0
+var wave: int = 0
+var group: int = 0
+var called_help: bool = false
 var hitstop: float = 0.0
 var shake: float = 0.0
-var cleared: bool = false
-var token_enemy: Actor = null
+var go_timer: float = 0.0
+var mode_t: float = 0.0
+var clock: float = 0.0
+var score: int = 0
+var lives: int = 3
+var continues: int = 0
+var hits: int = 0
+var best_hits: int = 0
+var rescued: int = 0
+var cured: Array[Actor] = []
+var far: Node2D
+var gear_layer: Node2D
+var zone: int = 0
+## Objetos que passam no trilho, um jogo por área, e o que cada sprite mostra agora.
+const PASSERS := ["cavalos", "passa1", "passa2", "passa3"]
+var passer_tex: Array[Texture2D] = []
+var passer_x: Array[float] = []
+var mid_layer: Node2D
+var gear_home: Array[Vector2] = []
+## Evento de cenário de cada área: onda em que acontece (-1 = nesta partida não) e quanto já avançou (0 a 1).
+var event_wave: Array[int] = [-1, -1, -1, -1]
+var event_k: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var event_on: Array[bool] = [false, false, false, false]
+## Avisos no chão dos especiais dos chefes: [{x, z, t, delay, follow, shadow, drop}].
+var hazards: Array[Dictionary] = []
+## Quanto da área atual já foi vencido (0 a 1): o fundo fica mais agitado até o chefe.
+var prog: float = 0.0
+var motes: Array[Polygon2D] = []
+var pass_run: float = 0.0
+var flood: Polygon2D
+var clouds: Polygon2D
+var enemy_shots: Array = []
+var hits_timer: float = 0.0
+var last_enemy: Actor = null
+var last_enemy_t: float = 0.0
+var respawn_t: float = 0.0
+var play_time: float = 0.0
+var banner: String = ""
+var banner_t: float = 0.0
+var drip_t: float = 1.0
+var orbit_t: float = 0.0
+var talk: Array = []
+var talk_i: int = 0
+var talk_chars: float = 0.0
+var talk_next: Callable
+var talked: Array = []
+## Os testes preenchem isto para jogar sem teclado: devolve o mesmo dicionário de _input_state.
+var bot: Callable
 
-var bg_far: Node2D
-var bg_mid: Node2D
-var actors_root: Node2D
-var fx_root: Node2D
-var hud: CanvasLayer
-var hp_label: Label
-var msg_label: Label
-var go_sprite: Sprite2D
-var sfx_player: AudioStreamPlayer
-var music_player: AudioStreamPlayer
-
-func _exit_tree() -> void:
-	if music_player:
-		music_player.stop()
-	if sfx_player:
-		sfx_player.stop()
+var world: Node2D
+var layers: Array[Dictionary] = []
+var gears: Array[Sprite2D] = []
+var horses: Array[Sprite2D] = []
+var falls: Array[Sprite2D] = []
+var front: Sprite2D
+var string: Line2D
+var audio: GameAudio
+var hud: Hud
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Settings.load_all()
+	_setup_input()
+	Input.joy_connection_changed.connect(_on_joy)
+	using_pad = not Input.get_connected_joypads().is_empty()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	actors_root = Node2D.new()
-	fx_root = Node2D.new()
-	add_child(actors_root)
-	add_child(fx_root)
-	_build_background()
-	_build_hud()
-	player = Actor.new()
-	player.setup(Actor.Kind.PLAYER, 48.0, 22.0)
-	actors_root.add_child(player)
-	sfx_player = AudioStreamPlayer.new()
-	add_child(sfx_player)
-	music_player = AudioStreamPlayer.new()
-	music_player.stream = _music_loop()
-	music_player.volume_db = -10.0
-	add_child(music_player)
-	music_player.play()
-	_set_msg("RELAY DECK")
+	audio = GameAudio.new()
+	add_child(audio)
+	scale = Vector2(Sheets.PX, Sheets.PX)
+	_build_scenery()
+	hud = Hud.new()
+	hud.game = self
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	layer.add_child(hud)
+	for p in Stage.PROPS:
+		_add_prop(p[0], p[1], p[2])
+	player = Player.new()
+	player.setup(64.0, 24.0)
+	player.landed.connect(_on_landed)
+	player.attack_started.connect(_on_isis_attack)
+	player.jumped.connect(func() -> void: audio.sfx("pulo"))
+	player.toy_fired.connect(_on_toy)
+	player.weapon_broke.connect(func(kind: String) -> void:
+		audio.sfx("quebra")
+		_show_banner(str(Player.TOYS[kind]["name"]) + " ACABOU"))
+	player.special_burst.connect(_on_special_burst)
+	player.pound_landed.connect(_on_pound)
+	player.toy_changed.connect(func() -> void: audio.sfx("menu", 0.0))
+	world.add_child(player)
+	flor = Companion.new()
+	flor.setup(34.0, 32.0)
+	world.add_child(flor)
+	dress()
+	flor.moon_warn.connect(_on_moon_warn)
+	flor.moon_howl.connect(_on_moon_howl)
+	flor.moon_hit.connect(_on_moon_hit)
+	string = Line2D.new()
+	string.width = 1.0 / Sheets.PX
+	string.default_color = Color("fff3d1")
+	string.visible = false
+	world.add_child(string)
+	audio.play_music("musica_fase")
+	_update_camera(1.0)
 
-func _build_background() -> void:
-	bg_far = Node2D.new()
-	bg_mid = Node2D.new()
-	add_child(bg_far)
-	add_child(bg_mid)
-	move_child(bg_far, 0)
-	move_child(bg_mid, 1)
-	var sky := ColorRect.new()
-	sky.color = Color("1a1030")
-	sky.size = Vector2(LEVEL_W + 320, 180)
-	sky.position = Vector2(-40, 0)
-	bg_far.add_child(sky)
-	for i in 18:
-		var star := ColorRect.new()
-		star.color = Color("7af0e4") if i % 3 == 0 else Color("f0d36a")
-		star.size = Vector2(1, 1)
-		star.position = Vector2(i * 54.0, 10 + (i * 13) % 40)
-		bg_far.add_child(star)
-	for i in 10:
-		var tower := ColorRect.new()
-		tower.color = Color("2a1c48")
-		tower.size = Vector2(28 + (i % 3) * 8, 50 + (i % 4) * 10)
-		tower.position = Vector2(i * 96.0, 58)
-		bg_mid.add_child(tower)
-		var lamp := ColorRect.new()
-		lamp.color = Color("d24b8a")
-		lamp.size = Vector2(4, 4)
-		lamp.position = tower.position + Vector2(8, 8)
-		bg_mid.add_child(lamp)
-	var floor_rect := ColorRect.new()
-	floor_rect.color = Color("5a4036")
-	floor_rect.size = Vector2(LEVEL_W + 40, 70)
-	floor_rect.position = Vector2(-20, 110)
-	add_child(floor_rect)
-	move_child(floor_rect, 2)
-	for i in 24:
-		var seam := ColorRect.new()
-		seam.color = Color("2a1e1c")
-		seam.size = Vector2(LEVEL_W, 1)
-		seam.position = Vector2(0, 116 + i * 2)
-		add_child(seam)
-		move_child(seam, 3)
+const KEYS := {
+	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+	"attack": [KEY_J, KEY_Z], "strong": [KEY_K, KEY_X], "jump": [KEY_SPACE], "toy": [KEY_I, KEY_V], "special": [KEY_L, KEY_C],
+	"run": [KEY_SHIFT], "pause": [KEY_ENTER, KEY_ESCAPE, KEY_P], "toy_prev": [KEY_Q, KEY_U], "toy_next": [KEY_E, KEY_O]}
+## Gatilhos do controle (L2 e R2) trocam o brinquedo da mão.
+const TRIGGERS := {"toy_prev": JOY_AXIS_TRIGGER_LEFT, "toy_next": JOY_AXIS_TRIGGER_RIGHT}
+const PAD_MOVES := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN}
+const STICKS := {"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0], "move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0]}
+## Botões padrão do controle; o jogador pode trocar na pausa (ver Settings.pad).
+const PAD_DEFAULT := {"attack": JOY_BUTTON_X, "strong": JOY_BUTTON_Y, "jump": JOY_BUTTON_A, "toy": JOY_BUTTON_RIGHT_SHOULDER, "special": JOY_BUTTON_B,
+	"run": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START}
+const KEY_NAMES := {"toy_prev": "Q", "toy_next": "E", "attack": "J", "strong": "K", "jump": "ESPAÇO", "toy": "I", "special": "L", "run": "SHIFT", "pause": "ENTER"}
+const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "BACK", 6: "START", 7: "L3", 8: "R3", 9: "LB", 10: "RB"}
 
-func _build_hud() -> void:
-	hud = CanvasLayer.new()
-	add_child(hud)
-	hp_label = Label.new()
-	hp_label.position = Vector2(6, 4)
-	hp_label.add_theme_color_override("font_color", Color("f4f7ff"))
-	hp_label.add_theme_font_size_override("font_size", 8)
-	hud.add_child(hp_label)
-	msg_label = Label.new()
-	msg_label.position = Vector2(6, 166)
-	msg_label.add_theme_color_override("font_color", Color("7af0e4"))
-	msg_label.add_theme_font_size_override("font_size", 8)
-	hud.add_child(msg_label)
-	go_sprite = Sprite2D.new()
-	go_sprite.texture = Art.texture_from(Art.arrow())
-	go_sprite.position = Vector2(292, 90)
-	go_sprite.visible = false
-	go_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	hud.add_child(go_sprite)
+## O último aparelho usado decide quais dicas de botão aparecem na tela.
+var using_pad: bool = false
+
+## Teclas e botões definidos aqui, para ficarem num lugar só. Vale para qualquer controle ligado,
+## antes ou depois de o jogo abrir.
+func _setup_input() -> void:
+	for action in KEYS:
+		if InputMap.has_action(action):
+			InputMap.erase_action(action)
+		InputMap.add_action(action, 0.35)
+		for k in KEYS[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(action, ev)
+		var button: int = PAD_MOVES.get(action, int(Settings.pad.get(action, PAD_DEFAULT.get(action, -1))))
+		if button >= 0:
+			var ev := InputEventJoypadButton.new()
+			ev.device = -1
+			ev.button_index = button
+			InputMap.action_add_event(action, ev)
+		if TRIGGERS.has(action):
+			var ev := InputEventJoypadMotion.new()
+			ev.device = -1
+			ev.axis = TRIGGERS[action]
+			ev.axis_value = 1.0
+			InputMap.action_add_event(action, ev)
+		if STICKS.has(action):
+			var ev := InputEventJoypadMotion.new()
+			ev.device = -1
+			ev.axis = STICKS[action][0]
+			ev.axis_value = STICKS[action][1]
+			InputMap.action_add_event(action, ev)
+
+## Nome do botão de uma ação no aparelho em uso, para as dicas da tela.
+func label(action: String) -> String:
+	if not using_pad:
+		return KEY_NAMES[action]
+	if TRIGGERS.has(action):
+		return "L2" if action == "toy_prev" else "R2"
+	var b := int(Settings.pad.get(action, PAD_DEFAULT[action]))
+	return PAD_NAMES.get(b, "BOTÃO %d" % b)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		using_pad = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.6:
+		using_pad = true
+	elif event is InputEventKey and event.pressed:
+		using_pad = false
+
+func _on_joy(device: int, connected: bool) -> void:
+	if connected:
+		using_pad = true
+		audio.sfx("pega", 0.0)
+		_show_banner("CONTROLE CONECTADO" if Input.is_joy_known(device) else "CONTROLE NOVO: CONFIGURE OS BOTÕES NA PAUSA")
+	elif Input.get_connected_joypads().is_empty():
+		_show_banner("CONTROLE DESCONECTADO")
+		if using_pad and mode == Mode.PLAY:
+			# Sem controle no meio da luta: o jogo espera.
+			get_tree().paused = true
+		using_pad = false
+
+# --- cenário -----------------------------------------------------------
+
+func _picture(file: String, parent: Node, px: Vector2 = Vector2.ZERO) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load("res://assets/stage/%s.png" % file)
+	s.centered = false
+	s.scale = Vector2(Sheets.ART, Sheets.ART)
+	s.position = px * Sheets.ART
+	parent.add_child(s)
+	return s
+
+## Camada que anda mais devagar que a câmera: quanto menor o fator, mais longe parece.
+func _layer(factor: float, z: int) -> Node2D:
+	var n := Node2D.new()
+	n.z_index = z
+	add_child(n)
+	layers.append({"node": n, "k": factor})
+	return n
+
+func _build_scenery() -> void:
+	_picture("brasa", self).z_index = -50
+	far = _layer(0.25, -40)
+	for t in 3:
+		_picture("fundo", far, Vector2(t * 1350.0, 0)).flip_h = t % 2 == 1      # espelhado, a emenda some
+	# Engrenagens girando devagar atrás da mureta.
+	var back := _layer(0.5, -30)
+	var spec := [["eng_a", 174, 26], ["eng_c", 90, 96], ["eng_b", 126, 40], ["eng_c", 90, 30], ["eng_a", 174, 54], ["eng_b", 126, 84]]
+	var x := 40.0
+	var i := 0
+	while x < (Stage.WIDTH * 0.5 + VIEW_W) * Sheets.PX:
+		var g: Array = spec[i % spec.size()]
+		var s := _picture(g[0], back, Vector2(x, g[2]))
+		s.hframes = 8
+		s.set_meta("fps", 5.0 if g[1] > 150 else (-8.0 if g[1] > 100 else 11.0))
+		gears.append(s)
+		x += g[1] + 60.0 + (i % 3) * 34.0
+		i += 1
+	# Cavalos do carrossel passando pendurados num trilho.
+	gear_layer = back
+	for g in gears:
+		gear_home.append(g.position)
+		g.set_meta("to", Vector2(randf_range(-46.0, 46.0), randf_range(-34.0, 30.0)))
+		g.set_meta("size", randf_range(0.6, 1.5))
+	# Calda que sobe e nuvens de algodão-doce: ficam presas à tela, entre o fundo e as engrenagens.
+	flood = Polygon2D.new()
+	flood.z_index = -35
+	flood.color = Color(0.45, 0.95, 0.72, 0.8)
+	add_child(flood)
+	clouds = Polygon2D.new()
+	clouds.z_index = -35
+	clouds.color = Color(1.0, 0.72, 0.88, 0.85)
+	add_child(clouds)
+	var mid := _layer(0.75, -20)
+	mid_layer = mid
+	for name in PASSERS:
+		passer_tex.append(load("res://assets/stage/%s.png" % name))
+	for k in 18:
+		var s := _picture("cavalos", mid)
+		s.hframes = 4
+		s.frame = k % 4
+		horses.append(s)
+		passer_x.append(0.0)
+	world = Node2D.new()
+	add_child(world)
+	for t in WALLS.size():
+		_picture(WALLS[t], world, Vector2(t * 825.0, 0)).z_index = -10
+	for fall_x in FALLS:
+		var s := _picture("queda", world, Vector2(fall_x * Sheets.PX - 13.0, 94.0))
+		s.region_enabled = true
+		s.z_index = -9
+		falls.append(s)
+	# Passagem entre áreas: um portal no fundo e uma cortina de névoa da cor da área nova, que a câmera atravessa.
+	for zi in range(1, Stage.ZONES.size()):
+		var gx := float(Stage.ZONES[zi][0])
+		var c: Color = Stage.ZONES[zi][2]
+		c = Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0))
+		for part: Array in [[-96.0, 0.0, 22.0, 150.0], [74.0, 0.0, 22.0, 150.0], [-96.0, 0.0, 192.0, 20.0]]:
+			var post := Polygon2D.new()
+			post.polygon = PackedVector2Array([Vector2(part[0], part[1]), Vector2(part[0] + part[2], part[1]), Vector2(part[0] + part[2], part[1] + part[3]), Vector2(part[0], part[1] + part[3])])
+			post.color = Color("2b2036")
+			post.position = Vector2(gx, 0)
+			post.scale = Vector2(Sheets.ART, Sheets.ART)
+			post.z_index = -8
+			world.add_child(post)
+			var trim := Polygon2D.new()
+			trim.polygon = PackedVector2Array([Vector2(part[0] + 4.0, part[1] + 4.0), Vector2(part[0] + part[2] - 4.0, part[1] + 4.0), Vector2(part[0] + part[2] - 4.0, part[1] + part[3] - 4.0), Vector2(part[0] + 4.0, part[1] + part[3] - 4.0)])
+			trim.color = c.darkened(0.25)
+			trim.position = Vector2(gx, 0)
+			trim.scale = Vector2(Sheets.ART, Sheets.ART)
+			trim.z_index = -8
+			world.add_child(trim)
+		var veil := Polygon2D.new()
+		veil.polygon = PackedVector2Array([Vector2(-260, 0), Vector2(0, 0), Vector2(260, 0), Vector2(260, 270), Vector2(0, 270), Vector2(-260, 270)])
+		var clear := Color(c, 0.0)
+		var thick := Color(c, 0.42)
+		veil.vertex_colors = PackedColorArray([clear, thick, clear, clear, thick, clear])
+		veil.position = Vector2(gx, 0)
+		veil.scale = Vector2(Sheets.ART, Sheets.ART)
+		veil.z_index = 850
+		world.add_child(veil)
+	# Partículas do ambiente, só na parte de cima da tela: aumentam conforme a área avança.
+	for mi in 18:
+		var m := Polygon2D.new()
+		var r := 1.5 + (mi % 3)
+		m.polygon = PackedVector2Array([Vector2(-r, 0), Vector2(0, -r), Vector2(r, 0), Vector2(0, r)])
+		m.z_index = -7
+		add_child(m)
+		motes.append(m)
+	front = _picture("frente", self)
+	front.z_index = 900
+	front.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	front.region_enabled = true
+
+func _tick_scenery(delta: float) -> void:
+	clock += delta
+	pass_run += delta * 30.0 * prog       # o trilho acelera perto do chefe
+	for g in gears:
+		g.frame = posmod(int(clock * float(g.get_meta("fps"))), 8)
+	for k in horses.size():
+		# A fila anda sem parar e cada cavalo sobe e desce no seu tempo.
+		# A fila dá a volta em torno da câmera, para ter cavalo em qualquer ponto da fase.
+		var base := cam_x * 0.75 * Sheets.PX
+		var px := fposmod(k * 150.0 - clock * 22.0 - pass_run - base, 18.0 * 150.0) + base - 90.0
+		# Quando dá a volta, fora da tela, troca para o objeto da área atual.
+		if absf(px - passer_x[k]) > 600.0:
+			horses[k].texture = passer_tex[zone]
+		passer_x[k] = px
+		horses[k].position = Vector2(roundf(px), roundf(78.0 + sin(clock * 1.6 + k * 1.9) * 7.0)) * Sheets.ART
+	# O fundo distante muda de cor aos poucos conforme a área; ao entrar numa área, aparece o nome.
+	var tint := Color(1, 1, 1)
+	var here := 0
+	for i in Stage.ZONES.size():
+		var z: Array = Stage.ZONES[i]
+		var k := smoothstep(0.0, 1.0, clampf((cam_x + VIEW_W * 0.5 - float(z[0]) + 260.0) / 520.0, 0.0, 1.0))
+		tint = tint.lerp(z[2], k)
+		if cam_x + VIEW_W * 0.5 >= float(z[0]):
+			here = i
+	far.modulate = tint
+	gear_layer.modulate = tint
+	if here != zone:
+		zone = here
+		if mode == Mode.PLAY:
+			_show_banner("ÁREA %d: %s" % [zone + 1, Stage.ZONES[zone][1]])
+	# Avanço dentro da área: conta as ondas vencidas dela.
+	var first := -1
+	var count := 0
+	for w in Stage.WAVES.size():
+		if Stage.zone_of(float(Stage.WAVES[w]["cam"])) == zone:
+			if first < 0:
+				first = w
+			count += 1
+	var want_prog := clampf(float(wave - first + (0.5 if locked else 0.0)) / maxf(count, 1.0), 0.0, 1.0) if first >= 0 else 0.0
+	prog = move_toward(prog, want_prog, delta * 0.12)
+	# Faíscas, bolhas, brilhos ou flocos, conforme a área; devagar e sem piscar.
+	var mc: Color = [Color(1.0, 0.75, 0.35), Color(0.6, 1.0, 0.82), Color(0.78, 0.9, 1.0), Color(1.0, 0.72, 0.9)][zone]
+	var shown := int(5.0 + 13.0 * prog)
+	for i in motes.size():
+		var m := motes[i]
+		m.visible = i < shown and mode != Mode.TITLE
+		var up := -1.0 if zone < 2 else 1.0
+		var sp := (9.0 + (i % 5) * 4.0) * (1.0 + prog)
+		var mx := fposmod(i * 97.0 - cam_x * 0.9 * Sheets.PX + sin(clock * 0.7 + i) * 10.0, 500.0) - 10.0
+		var my := fposmod(i * 53.0 + up * clock * sp, 150.0)
+		m.position = Vector2(roundf(mx), roundf(my))
+		m.color = Color(mc, 0.5 * sin(my / 150.0 * PI))
+	_tick_events(delta)
+	for s in falls:
+		s.region_rect = Rect2((int(clock * 9.0) % 4) * 40, 0, 40, 88)
+	# Pingos de calda caindo do teto, de vez em quando.
+	drip_t -= delta
+	if drip_t <= 0.0 and mode != Mode.TITLE:
+		drip_t = randf_range(0.5, 1.4)
+		_add_fx("fx_calda", cam_x + randf_range(10.0, VIEW_W - 10.0), 22.0, -8, {"fps": 6.0, "life": 0.9, "vy": 40.0, "g": 260.0})
+
+# --- chefes ------------------------------------------------------------
+
+func boss() -> Enemy:
+	for e in enemies:
+		if e.info.get("boss", false) and not e.dead:
+			return e
+	return null
+
+## Fase nova do chefe: uma onda de choque sem clarão, reforços na segunda fase e a arena muda na terceira.
+func _on_phase_up(e: Enemy) -> void:
+	audio.sfx("uivo", 0.0)
+	shake = maxf(shake, 2.0)
+	_strip("fx_howl", e.world_x, e.feet_y() - e.height - 14.0, e.z_index + 3, 13.0)
+	var z := Stage.BOSSES.find(e.kind)
+	if e.phase == 1:
+		for i in 2:
+			var m := _add_enemy(["rodinha", "gelado", "pirulito", "morcegoma"][z], cam_x + (-18.0 if i == 0 else VIEW_W + 18.0), 14.0 + i * 30.0)
+			m.height = float(m.info.get("hover", 0.0))
+	elif z >= 0:
+		event_on[z] = true
+
+## Especial do chefe: marca o chão com aviso e, depois de um tempo, alguma coisa cai ali. Cada chefe tem um desenho.
+func _on_boss_special(e: Enemy) -> void:
+	var px := player.world_x
+	var pz := player.world_z
+	var lo := cam_x + 20.0
+	var hi := cam_x + VIEW_W - 20.0
+	match e.kind:
+		"manivela":
+			# Roda de engrenagens em volta da Isis: quem fica no meio escapa; depois ela fecha no centro.
+			for i in 6:
+				var a := i * TAU / 6.0
+				_add_hazard("eng_c", clampf(px + cos(a) * 44.0, lo, hi), pz + sin(a) * 20.0, 1.2, 0.0)
+			_add_hazard("eng_c", px, pz, 2.1, 1.5)
+		"canudo":
+			# Maré de calda: uma fileira que varre a arena de um lado ao outro, com um vão para passar.
+			var gap := randi_range(1, 5)
+			for i in 7:
+				if i != gap:
+					_add_hazard("calda", lerpf(lo, hi, i / 6.0), pz, 1.1 + i * 0.16, 0.0)
+		"reflexo":
+			# Cacos de espelho que perseguem a Isis: é preciso continuar andando.
+			for i in 5:
+				_add_hazard("passa2", px, pz, 1.1 + i * 0.5, 0.6 + i * 0.5)
+		_:
+			# Tempestade de algodão-doce: tufos caem espalhados pela arena.
+			for i in 8:
+				_add_hazard("algodao", randf_range(lo, hi), randf_range(Actor.Z_MIN + 4.0, Actor.Z_MAX - 4.0), 1.1 + i * 0.22, 0.0)
+			_add_hazard("algodao", px, pz, 1.4, 0.7)
+
+## follow: até esse tempo o aviso acompanha a Isis; depois fica parado.
+func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) -> void:
+	# Marca de aviso no chão: um disco coral com miolo claro, que cresce até a hora da queda (sem piscar).
+	var sh := Node2D.new()
+	for ring: Array in [[1.0, Color(0.95, 0.3, 0.3, 0.55)], [0.62, Color(1.0, 0.85, 0.55, 0.6)]]:
+		var disc := Polygon2D.new()
+		var pts := PackedVector2Array()
+		for a in 16:
+			pts.append(Vector2(cos(a * TAU / 16.0) * 17.0, sin(a * TAU / 16.0) * 7.0) * float(ring[0]))
+		disc.polygon = pts
+		disc.color = ring[1]
+		sh.add_child(disc)
+	world.add_child(sh)
+	var d := Sprite2D.new()
+	match what:
+		"eng_c":
+			d.texture = load("res://assets/stage/eng_c.png")
+			d.hframes = 8
+			d.scale = Vector2(0.6, 0.6) * Sheets.ART
+			d.modulate = Color(1.5, 1.25, 0.7)
+		"passa2":
+			d.texture = load("res://assets/stage/passa2.png")
+			d.hframes = 4
+			d.frame = randi() % 4
+			d.scale = Vector2(0.5, 0.5) * Sheets.ART
+		"calda":
+			d.texture = Sheets.sprite("fx_drop").texture
+			d.hframes = 3
+			d.modulate = Color(0.6, 1.0, 0.8)
+			d.scale = Vector2(5.0, 5.0) * Sheets.ART
+		_:
+			d.texture = Sheets.sprite("fx_boom").texture
+			d.hframes = int(Sheets.meta("fx_boom")["cols"])
+			d.modulate = Color(1.0, 0.75, 0.9)
+			d.scale = Vector2(0.9, 0.9) * Sheets.ART
+	world.add_child(d)
+	hazards.append({"x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "t": 0.0, "delay": delay, "follow": follow, "shadow": sh, "drop": d})
+
+func _tick_hazards(delta: float) -> void:
+	for h in hazards.duplicate():
+		h["t"] += delta
+		if h["t"] < h["follow"]:
+			h["x"] = move_toward(h["x"], player.world_x, 170.0 * delta)
+			h["z"] = move_toward(h["z"], player.world_z, 90.0 * delta)
+		var k := clampf(float(h["t"]) / float(h["delay"]), 0.0, 1.0)
+		var y := _ground_y(h["z"])
+		var sh: Node2D = h["shadow"]
+		var d: Sprite2D = h["drop"]
+		# O aviso cresce devagar no chão; o objeto só aparece caindo no último meio segundo.
+		sh.position = Sheets.snap(Vector2(h["x"], y))
+		sh.scale = Vector2(0.35 + k * 0.65, 0.35 + k * 0.65)
+		sh.z_index = -6
+		var fall := clampf((float(h["delay"]) - float(h["t"])) / 0.5, 0.0, 1.0)
+		d.visible = fall < 1.0
+		d.position = Sheets.snap(Vector2(h["x"], y - 10.0 - fall * 190.0))
+		d.z_index = int(y) + 1
+		if h["t"] >= h["delay"]:
+			audio.sfx("pouso")
+			_strip("fx_dust", h["x"], y - 3.0, int(y) + 1, 12.0)
+			var near: bool = absf(player.world_x - float(h["x"])) < 17.0 and absf(player.world_z - float(h["z"])) < 11.0 and player.height < 30.0
+			if near and player.can_be_hit() and mode == Mode.PLAY:
+				_hurt_player(float(h["x"]) - player.facing, {"dmg": 2, "knock": 120.0, "lift": 130.0, "sound": "marreta", "heavy": true})
+			sh.queue_free()
+			d.queue_free()
+			hazards.erase(h)
+
+# --- eventos de cenário ------------------------------------------------
+
+## Sorteia, a cada partida, em quais áreas o fundo se transforma e em que onda isso acontece.
+func _roll_events() -> void:
+	for z in Stage.ZONES.size():
+		var first := -1
+		var last := -1
+		for w in Stage.WAVES.size():
+			var cam: float = Stage.WAVES[w]["cam"]
+			if cam + VIEW_W * 0.5 >= float(Stage.ZONES[z][0]) and (z + 1 >= Stage.ZONES.size() or cam + VIEW_W * 0.5 < float(Stage.ZONES[z + 1][0])):
+				if first < 0:
+					first = w
+				last = w
+		event_wave[z] = randi_range(first + 1, last) if randf() < 0.7 and last > first else -1
+		event_on[z] = false
+		event_k[z] = 0.0
+
+## Chamado quando uma onda começa: se for a sorteada, o capanga da área mexe no cenário.
+func _check_event() -> void:
+	for z in event_wave.size():
+		if event_wave[z] == wave and not event_on[z]:
+			event_on[z] = true
+			audio.sfx(["desmonta", "derrete", "vento_forte", "vento_forte"][z], 0.0)
+
+func _tick_events(delta: float) -> void:
+	# Tudo acontece devagar, em uns quatro segundos, sem clarão.
+	for z in event_k.size():
+		var want := 1.0 if event_on[z] and (z == 0 or z == zone) else 0.0
+		# Antes do evento, o fundo já vai mudando um pouco a cada onda vencida.
+		if z == zone and z != 2:
+			want = maxf(want, prog * 0.3)
+		event_k[z] = move_toward(event_k[z], want, delta / 4.0)
+	# 1) Dona Manivela: as engrenagens mudam de lugar e de tamanho, e passam a girar mais rápido.
+	var k := smoothstep(0.0, 1.0, event_k[0])
+	for i in gears.size():
+		var g := gears[i]
+		g.position = gear_home[i] + (g.get_meta("to") as Vector2) * k * Sheets.ART
+		var sc := lerpf(1.0, float(g.get_meta("size")), k) * Sheets.ART
+		g.scale = Vector2(sc, sc)
+		g.frame = posmod(int(clock * float(g.get_meta("fps")) * (1.0 + k)), 8)
+	# 2) Capitão Canudo: a calda de menta sobe no fundo, com ondas.
+	_wavy(flood, 270.0 - 150.0 * smoothstep(0.0, 1.0, event_k[1]), 270.0, 5.0, 1.6, false)
+	# 3) Madame Reflexo: o fundo vira de cabeça para baixo, como num espelho.
+	var flip := 1.0 - 2.0 * smoothstep(0.0, 1.0, event_k[2])
+	for n: Node2D in [far, gear_layer, mid_layer]:
+		n.scale.y = flip
+		n.position.y = (1.0 - flip) * 0.5 * 150.0 * Sheets.ART
+	# 4) Barão Algodão: nuvens de algodão-doce crescem no alto do fundo.
+	_wavy(clouds, 0.0, 96.0 * smoothstep(0.0, 1.0, event_k[3]), 16.0, 0.5, true)
+
+## Faixa com a borda ondulada, em pixels de arte. bumpy troca a onda por gomos de nuvem.
+func _wavy(poly: Polygon2D, top: float, bottom: float, amp: float, rate: float, bumpy: bool) -> void:
+	poly.visible = absf(bottom - top) > 1.0
+	if not poly.visible:
+		return
+	var pts := PackedVector2Array()
+	for i in 25:
+		var x := i * 20.0
+		var w := sin(x * 0.05 + clock * rate)
+		if bumpy:
+			pts.append(Vector2(x, bottom - amp + absf(sin(x * 0.045 + clock * rate * 0.4)) * amp) * Sheets.ART)
+		else:
+			pts.append(Vector2(x, top + w * amp) * Sheets.ART)
+	if bumpy:
+		pts.append(Vector2(480.0, top) * Sheets.ART)
+		pts.append(Vector2(0.0, top) * Sheets.ART)
+	else:
+		pts.append(Vector2(480.0, bottom) * Sheets.ART)
+		pts.append(Vector2(0.0, bottom) * Sheets.ART)
+	poly.polygon = pts
+
+# --- laço principal ----------------------------------------------------
+
+func _input_state() -> Dictionary:
+	if bot.is_valid():
+		return bot.call()
+	return {
+		"dir": Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_down", "move_up")).limit_length(1.0),
+		"run": Input.is_action_pressed("run"),
+		"jump": Input.is_action_just_pressed("jump"),
+		"jump_held": Input.is_action_pressed("jump"),
+		"attack": Input.is_action_just_pressed("attack"),
+		"strong": Input.is_action_just_pressed("strong"),
+		"toy": Input.is_action_just_pressed("toy"),
+		"special": Input.is_action_just_pressed("special"),
+		"toy_prev": Input.is_action_just_pressed("toy_prev"),
+		"toy_next": Input.is_action_just_pressed("toy_next"),
+	}
 
 func _physics_process(delta: float) -> void:
+	banner_t = maxf(banner_t - delta, 0.0)
+	if get_tree().paused:
+		hud.queue_redraw()
+		return
+	mode_t += delta
+	var pad := _input_state()
+	var confirm: bool = pad.get("attack", false) or pad.get("jump", false)
+	match mode:
+		Mode.TITLE:
+			# O menu principal é da HUD (ver Hud._title_input); aqui as duas só ficam à vontade.
+			_idle_all(delta)
+			if bot.is_valid() and confirm:
+				start_game()
+		Mode.TALK:
+			_tick_talk(delta, confirm)
+			_idle_all(delta)
+		Mode.PLAY:
+			play_time += delta
+			_tick_play(delta, pad)
+		Mode.CLEAR:
+			_idle_all(delta)
+			if confirm and mode_t > 1.2:
+				get_tree().reload_current_scene()
+		Mode.OVER:
+			if confirm and mode_t > 1.2:
+				_continue_here()
+	_tick_scenery(delta)
+	_tick_fx(delta)
+	_tick_cured(delta)
+	_update_camera(delta)
+	hud.queue_redraw()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused and hud.screen == "":
+		get_tree().paused = true
+		hud.open_menu()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_F11:
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _set_mode(m: Mode) -> void:
+	mode = m
+	mode_t = 0.0
+
+func _start_talk(lines: Array, then: Callable) -> void:
+	talk = lines
+	talk_i = 0
+	talk_chars = 0.0
+	talk_next = then
+	_set_mode(Mode.TALK)
+
+func _tick_talk(delta: float, confirm: bool) -> void:
+	var size: int = str(talk[talk_i][2]).length()
+	var before := int(talk_chars)
+	talk_chars = minf(talk_chars + delta * 38.0, size)
+	if int(talk_chars) > before and int(talk_chars) % 2 == 0:
+		audio.sfx("fala", 0.2)
+	if confirm:
+		if talk_chars < size:
+			talk_chars = size
+		else:
+			talk_i += 1
+			talk_chars = 0.0
+			if talk_i >= talk.size():
+				talk_next.call()
+
+func start_game() -> void:
+	if mode == Mode.TITLE:
+		_roll_events()
+		_start_talk(Stage.INTRO, _begin_play)
+
+## Veste as duas com a roupa escolhida no menu.
+func dress() -> void:
+	Outfit.apply(player)
+	Outfit.apply(flor)
+
+## Na tela de roupas as duas vêm para a frente, em tamanho grande.
+func show_wardrobe(on: bool) -> void:
+	player.grow = 2.4 if on else 1.0
+	flor.grow = 2.4 if on else 1.0
+	player.world_x = 44.0 if on else 64.0
+	player.world_z = 6.0 if on else 24.0
+	flor.world_x = 104.0 if on else 34.0
+	flor.world_z = 4.0 if on else 32.0
+	flor.facing = -1 if on else 1
+	player.sync_view()
+	flor.sync_view()
+
+func _begin_play() -> void:
+	audio.say("isis", "v_isis_inicio")
+	_set_mode(Mode.PLAY)
+	go_timer = 2.0
+
+func _idle_all(delta: float) -> void:
+	player.anim_t += delta
+	if mode == Mode.CLEAR:
+		player.play("win")
+		flor.play("happy")
+	elif player.height <= 0.0 and not player.dead:
+		player.state = Actor.State.IDLE
+		player.vel = Vector2.ZERO
+		player.play("idle")
+	player.sync_view()
+	if hud.screen == "roupas":
+		flor.anim_t += delta
+		flor.play("idle")
+	else:
+		flor.follow(delta, player)
+	flor.sync_view()
+	for e in enemies:
+		e.sync_view()
+
+func _tick_play(delta: float, pad: Dictionary) -> void:
 	if hitstop > 0.0:
 		hitstop -= delta
-		_update_camera(delta)
-		_update_hud()
+		# Não perde o botão apertado durante a pausa do impacto.
+		for k in ["attack", "strong", "jump", "toy", "special"]:
+			if pad.get(k, false):
+				player.buf = k
+				player.buf_t = Player.BUFFER
 		return
-
-	var move := Vector2.ZERO
-	if Input.is_action_pressed("move_left"):
-		move.x -= 1.0
-	if Input.is_action_pressed("move_right"):
-		move.x += 1.0
-	if Input.is_action_pressed("move_up"):
-		move.y += 1.0
-	if Input.is_action_pressed("move_down"):
-		move.y -= 1.0
-	if move.length() > 1.0:
-		move = move.normalized()
-
-	var jump_pressed := Input.is_action_just_pressed("jump")
-	var attack_pressed := Input.is_action_just_pressed("attack")
-	if jump_pressed:
-		_play(Sfx.jump())
-	if attack_pressed:
-		_play(Sfx.swing())
-
-	player.tick(delta, move, jump_pressed, attack_pressed)
-	player.world_x = clamp(player.world_x, cam_x + 12.0, min(cam_x + VIEW_W - 12.0, LEVEL_W - 12.0))
-
-	_assign_token()
-	for enemy in enemies:
-		if not is_instance_valid(enemy) or enemy.dead and not enemy.visible:
-			continue
-		_tick_enemy(enemy, delta)
-
-	_resolve_hits()
-	_cleanup_dead()
-	_update_waves()
-	_update_camera(delta)
-	_update_fx(delta)
-	_update_hud()
-
-	if go_timer > 0.0:
-		go_timer -= delta
-		go_sprite.visible = int(go_timer * 8.0) % 2 == 0
-		if go_timer <= 0.0:
-			go_sprite.visible = false
-
-func _tick_enemy(enemy: Actor, delta: float) -> void:
-	if enemy.speed <= 0.0 or enemy.is_downed() or enemy.state == Actor.State.HURT:
-		enemy.tick(delta, Vector2.ZERO, false, false)
-		return
-	var dx := player.world_x - enemy.world_x
-	var dz := player.world_z - enemy.world_z
-	var move := Vector2.ZERO
-	var want_attack := false
-	if enemy.has_token and not player.is_downed():
-		if abs(dz) > 3.0:
-			move.y = sign(dz)
-		if abs(dx) > 18.0:
-			move.x = sign(dx)
-		elif abs(dz) <= Actor.Z_TOL and enemy.state != Actor.State.ATTACK:
-			want_attack = enemy.anim_t > 0.35
-			if want_attack:
-				enemy.anim_t = 0.0
+	if player.gone:
+		_tick_respawn(delta)
 	else:
-		# circle and wait
-		move.x = sign(dx) * 0.35
-		move.y = sin(enemy.anim_t * 2.0 + enemy.world_x) * 0.6
-		if abs(dx) < 36.0:
-			move.x = -sign(dx)
-	if move.length() > 1.0:
-		move = move.normalized()
-	enemy.tick(delta, move, false, want_attack)
-	enemy.world_x = clamp(enemy.world_x, 8.0, LEVEL_W - 8.0)
+		player.tick(delta, pad)
+		player.world_x = clampf(player.world_x, cam_x + 16.0, cam_x + VIEW_W - 16.0)
+		if player.gone:
+			respawn_t = 0.5
+	flor.bound_l = cam_x + 8.0
+	flor.bound_r = cam_x + VIEW_W - 8.0
+	flor.tick(delta, player, enemies)
+	if flor.bite_target:
+		_flor_bites(flor.bite_target)
+	_assign_tokens()
+	for e in enemies:
+		e.bound_l = cam_x + 10.0 if locked else -INF
+		e.bound_r = cam_x + VIEW_W - 10.0 if locked else INF
+		e.tick(delta, player)
+		if locked and e.state in [Actor.State.HURT, Actor.State.STUN, Actor.State.DOWN, Actor.State.WAKE, Actor.State.ATTACK]:
+			e.world_x = clampf(e.world_x, cam_x + 12.0, cam_x + VIEW_W - 12.0)
+	_separate(delta)
+	_resolve_hits()
+	_tick_shots(delta)
+	_tick_enemy_shots(delta)
+	_tick_hazards(delta)
+	_tick_items(delta)
+	_tick_special_show(delta)
+	_bury()
+	_tick_waves()
+	player.sync_view()
+	flor.sync_view()
+	for e in enemies:
+		e.sync_view()
+	hits_timer = maxf(hits_timer - delta, 0.0)
+	if hits_timer <= 0.0:
+		hits = 0
+	last_enemy_t = maxf(last_enemy_t - delta, 0.0)
+	go_timer = maxf(go_timer - delta, 0.0)
 
-func _assign_token() -> void:
-	var living: Array[Actor] = []
-	for enemy in enemies:
-		if is_instance_valid(enemy) and not enemy.dead and not enemy.is_downed():
-			living.append(enemy)
-			enemy.has_token = false
-	if living.is_empty():
-		token_enemy = null
+func _tick_respawn(delta: float) -> void:
+	player.visible = false
+	respawn_t -= delta
+	if respawn_t > 0.0:
 		return
-	living.sort_custom(func(a: Actor, b: Actor) -> bool:
-		return abs(a.world_x - player.world_x) < abs(b.world_x - player.world_x)
-	)
-	token_enemy = living[0]
-	token_enemy.has_token = true
+	lives -= 1
+	called_help = false
+	if lives <= 0:
+		audio.play_music("")
+		audio.sfx("derrota", 0.0)
+		_set_mode(Mode.OVER)
+		return
+	_revive()
+
+## Depois do descanso, a fase segue do mesmo ponto, com três vidas e metade dos pontos.
+func _continue_here() -> void:
+	lives = 3
+	score /= 2
+	continues += 1
+	audio.play_music("musica_final" if wave >= Stage.WAVES.size() - 2 else "musica_fase")
+	_set_mode(Mode.PLAY)
+	_revive()
+
+func _revive() -> void:
+	player.visible = true
+	player.dead = false
+	player.gone = false
+	player.hp = player.max_hp
+	player.world_z = 24.0
+	player.height = 90.0
+	player.vy = 0.0
+	player.vel = Vector2.ZERO
+	player.jump_cut = true
+	player.air_used = false
+	player.invuln = 2.5
+	player.set_state(Actor.State.JUMP, "jump")
+	for e in enemies:
+		if not e.dead:
+			e.take_hit(player.world_x, 0, 160.0, 150.0)
+
+# --- ondas -------------------------------------------------------------
+
+func _tick_waves() -> void:
+	if wave >= Stage.WAVES.size():
+		return
+	if not locked:
+		if cam_x >= float(Stage.WAVES[wave]["cam"]) - 0.5:
+			var lines: Array = Stage.WAVES[wave].get("talk", [])
+			if not lines.is_empty() and not wave in talked:
+				talked.append(wave)
+				_start_talk(lines, func() -> void: _set_mode(Mode.PLAY))
+				return
+			locked = true
+			group = 0
+			_check_event()
+			_spawn_group()
+		return
+	var groups: Array = Stage.WAVES[wave]["groups"]
+	var alive := 0
+	for e in enemies:
+		if not e.dead:
+			alive += 1
+	if group < groups.size() and alive <= 1:
+		_spawn_group()
+	# Libera a fase assim que o último cai: não espera a cena de derrota nem o visitante sair.
+	elif group >= groups.size() and alive == 0:
+		locked = false
+		wave += 1
+		if wave >= Stage.WAVES.size():
+			audio.play_music("")
+			_start_talk(Stage.ENDING, _finish_stage)
+		else:
+			go_timer = 2.6
+			audio.sfx("vai", 0.0)
+			if wave >= Stage.WAVES.size() - 2:
+				audio.play_music("musica_final")      # reta final: a música aperta
+
+func _spawn_group() -> void:
+	var list: Array = Stage.WAVES[wave]["groups"][group]
+	for i in list.size():
+		var side: String = list[i][1]
+		var x := cam_x + VIEW_W + 18.0 + i * 14.0
+		if side == "E":
+			x = cam_x - 18.0 - i * 14.0
+		elif side == "T":
+			x = clampf(player.world_x + (i * 2 - 1) * 60.0, cam_x + 30.0, cam_x + VIEW_W - 30.0)
+		var e := _add_enemy(list[i][0], x, list[i][2])
+		if side == "T":
+			e.height = 150.0 + i * 36.0
+	group += 1
+
+func _add_enemy(kind: String, x: float, z: float) -> Enemy:
+	var e := Enemy.new()
+	e.setup(kind, x, z, wave if wave < Stage.WAVES.size() else 0)
+	e.shot.connect(_on_enemy_shot)
+	e.dive.connect(func(_who: Enemy) -> void: audio.sfx("morcegoma_guincho"))
+	e.phase_up.connect(_on_phase_up)
+	e.boss_special.connect(_on_boss_special)
+	e.landed.connect(_on_landed)
+	e.bounced.connect(_on_bounced)
+	e.died.connect(_on_died)
+	e.growled.connect(func(z: Enemy) -> void:
+		audio.say("outros", "b_%s_ataque" % z.kind, 0.3, 3.0))
+	e.outro_fx.connect(_on_outro_fx)
+	world.add_child(e)
+	enemies.append(e)
+	return e
+
+func _assign_tokens() -> void:
+	var ready: Array[Enemy] = []
+	for e in enemies:
+		e.has_token = e.state == Actor.State.ATTACK
+		if not e.is_busy():
+			ready.append(e)
+	ready.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return absf(a.world_x - player.world_x) + a.cooldown * 40.0 < absf(b.world_x - player.world_x) + b.cooldown * 40.0)
+	for i in mini(ATTACKERS_LATE if wave >= 4 else ATTACKERS_EARLY, ready.size()):
+		ready[i].has_token = true
+
+func _separate(delta: float) -> void:
+	for i in enemies.size():
+		for j in range(i + 1, enemies.size()):
+			var a := enemies[i]
+			var b := enemies[j]
+			if a.is_busy() or b.is_busy():
+				continue
+			if absf(a.world_x - b.world_x) < 16.0 and absf(a.world_z - b.world_z) < 7.0:
+				var push := (1.0 if a.world_z >= b.world_z else -1.0) * 22.0 * delta
+				a.world_z += push
+				b.world_z -= push
+				a.clamp_depth()
+				b.clamp_depth()
+
+func _finish_stage() -> void:
+	score += lives * 1000
+	audio.sfx("vitoria", 0.0)
+	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
+	_set_mode(Mode.CLEAR)
+
+# --- golpes ------------------------------------------------------------
+
+func _touches(a: Actor, b: Actor) -> bool:
+	if b in a.already_hit or not b.can_be_hit():
+		return false
+	var tol := float(a.move.get("z_tol", Actor.Z_TOL))
+	return absf(a.world_z - b.world_z) <= tol and a.attack_box().intersects(b.hurt_box())
 
 func _resolve_hits() -> void:
 	if player.attack_active():
-		var box := player.attack_box()
-		for enemy in enemies:
-			if not is_instance_valid(enemy) or not enemy.can_be_hit():
-				continue
-			if abs(player.world_z - enemy.world_z) > Actor.Z_TOL:
-				continue
-			if box.intersects(enemy.hurt_box()):
-				player.hit_applied = true
-				var finisher := player.attack_step >= 3
-				enemy.take_hit(player.world_x, 1, 18.0 if finisher else 8.0, finisher)
-				_impact(enemy.world_x, enemy.feet_y() - 18.0, finisher)
-				break
-	for enemy in enemies:
-		if not is_instance_valid(enemy) or not enemy.attack_active():
-			continue
-		if not player.can_be_hit():
-			continue
-		if abs(player.world_z - enemy.world_z) > Actor.Z_TOL:
-			continue
-		if enemy.attack_box().intersects(player.hurt_box()):
-			enemy.hit_applied = true
-			player.take_hit(enemy.world_x, 1, 10.0, false)
-			_impact(player.world_x, player.feet_y() - 18.0, false)
-			_play(Sfx.hurt())
+		for e in enemies:
+			if _touches(player, e):
+				_player_hits(e)
+		_hit_props()
+	for e in enemies:
+		if e.attack_active() and _touches(e, player):
+			e.already_hit.append(player)
+			_hurt_player(e.world_x, e.move)
 
-func _impact(x: float, y: float, heavy: bool) -> void:
-	hitstop = 0.07 if heavy else 0.05
-	shake = 3.0 if heavy else 1.6
-	_play(Sfx.hit())
-	var spark := Sprite2D.new()
-	spark.texture = Art.texture_from(Art.spark(0))
-	spark.position = Vector2(x, y)
-	spark.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	spark.set_meta("life", 0.16)
-	spark.set_meta("kind", "spark")
-	fx_root.add_child(spark)
-	var dust := Sprite2D.new()
-	dust.texture = Art.texture_from(Art.dust(0))
-	dust.position = Vector2(x, y + 16)
-	dust.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	dust.set_meta("life", 0.22)
-	dust.set_meta("kind", "dust")
-	fx_root.add_child(dust)
+func _count_hit(e: Enemy) -> void:
+	hits += 1
+	best_hits = maxi(best_hits, hits)
+	hits_timer = 1.8
+	last_enemy = e
+	last_enemy_t = 2.5
 
-func _update_fx(delta: float) -> void:
-	for child in fx_root.get_children():
-		var life: float = child.get_meta("life") - delta
-		child.set_meta("life", life)
-		if life <= 0.0:
-			child.queue_free()
-		elif child.get_meta("kind") == "spark":
-			child.modulate.a = clamp(life / 0.16, 0.0, 1.0)
+func _player_hits(e: Enemy) -> void:
+	var m := player.move
+	player.already_hit.append(e)
+	player.hit_confirm = true
+	_count_hit(e)
+	var x := (player.world_x + e.world_x) * 0.5 + player.facing * 8.0
+	var y := e.feet_y() - e.height - e.body_height * 0.6
+	if m.get("vaccine", false):
+		e.vaccinate(player.world_x)
+		_impact(x, y, e.z_index, false, "vacina")
+		for i in 2:
+			_add_fx("frutas", x, y, e.z_index + 2, {"frame": i % 4, "life": 0.6, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-140.0, -60.0), "g": 420.0})
+		return
+	var heavy: bool = m.get("heavy", false)
+	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
+		player.wear("lapis")
+	e.take_hit(player.world_x, m["dmg"], m["knock"], m["lift"], m.get("kill", ""))
+	_impact(x, y, e.z_index, heavy, m["sound"])
+	if player.anim == "special":
+		hitstop = 0.03
+	_drops(x, y, e.z_index, 3 if heavy else 1)
+
+func _hurt_player(from_x: float, m: Dictionary) -> void:
+	player.take_hit(from_x, m["dmg"], m["knock"], m["lift"])
+	hits = 0
+	_impact(player.world_x, player.feet_y() - player.height - 26.0, player.z_index, m.get("heavy", false), m["sound"])
+	audio.sfx("dor")
+	# Vida baixa: um pedido de ajuda, no máximo uma vez por vida.
+	if not called_help and player.hp > 0 and player.hp * 4 <= player.max_hp:
+		called_help = true
+		audio.say("isis", "v_isis_vida_baixa", 1.0, 0.0, true)
+	else:
+		audio.say("isis", "v_isis_dor", 0.8, 0.0, true)
+
+func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
+	hitstop = 0.1 if heavy else 0.05
+	shake = maxf(shake, 1.6 if heavy else 0.0)
+	audio.sfx(sound)
+	_strip("fx_hit", x, y, z + 2, 22.0)
+	if heavy:
+		_strip("fx_slam", x, y + 18.0, z + 1, 18.0)
+	_stars(x, y, z, 3 if heavy else 1)
+
+func _on_died(e: Enemy) -> void:
+	score += e.score_value() + hits * 10
+	audio.say("outros", "b_%s_derrota" % e.kind, 0.4, 0.6)
+	var how: String = {"melt": "derrete", "balloon": "balao", "shrink": "encolhe", "dance": "danca"}.get(e.death, "")
+	if how != "":
+		audio.sfx(how)
+	if e.death != "fruit":
+		# Uma fruta só por zumbi, valendo o que ele dava antes: menos coisa caindo na tela.
+		_add_item("fruta", e.world_x, e.world_z, e.height + e.body_height * 0.5)
+		items[-1]["value"] = int(e.info["fruit"])
+
+func _bury() -> void:
+	var kept: Array[Enemy] = []
+	for e in enemies:
+		if e.gone:
+			_farewell(e)
+			e.queue_free()
 		else:
-			child.position.y -= 8.0 * delta
-
-func _cleanup_dead() -> void:
-	var kept: Array[Actor] = []
-	for enemy in enemies:
-		if not is_instance_valid(enemy):
-			continue
-		if enemy.dead and not enemy.visible:
-			enemy.queue_free()
-			wave_alive = max(wave_alive - 1, 0)
-		else:
-			kept.append(enemy)
+			kept.append(e)
 	enemies = kept
 
-func _update_waves() -> void:
-	if cleared:
-		return
-	if not locked and lock_index < LOCKS.size() and player.world_x >= LOCKS[lock_index]:
-		locked = true
-		cam_x = LOCKS[lock_index] - 40.0
-		_spawn_wave(lock_index)
-		_set_msg("WAVE %d" % (lock_index + 1))
-	if locked and wave_alive <= 0:
-		locked = false
-		lock_index += 1
-		go_timer = 1.6
-		_play(Sfx.go())
-		_set_msg("GO")
-		if lock_index >= LOCKS.size():
-			cleared = true
-			_play(Sfx.clear())
-			_set_msg("DECK CLEAR")
+func _on_isis_attack(a: Actor) -> void:
+	audio.sfx(a.move["swing"])
+	if a.move.get("heavy", false) and a.anim != "special":
+		audio.say("isis", "v_isis_golpe", 0.45)
+	elif a.anim == "inject":
+		audio.say("isis", "v_isis_vacina", 0.9)
+	if a.anim == "special":
+		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
+		flor.howl(player)
+		_strip("fx_ring", player.world_x, player.feet_y() - 4.0, player.z_index - 1, 12.0)
 
-func _spawn_wave(index: int) -> void:
-	var specs: Array = []
-	if index == 0:
-		specs = [
-			[Actor.Kind.BRAWLER, cam_x + 280.0, 16.0],
-			[Actor.Kind.BRAWLER, cam_x + 300.0, 32.0],
-		]
+func _on_landed(a: Actor) -> void:
+	audio.sfx("pouso")
+	_strip("fx_dust", a.world_x, a.feet_y() - 3.0, a.z_index + 1, 14.0)
+
+func _on_bounced(a: Actor) -> void:
+	audio.sfx("pouso")
+	shake = maxf(shake, 2.0)
+	_strip("fx_hit", a.world_x, a.feet_y() - a.height - 16.0, a.z_index + 2, 22.0)
+	_stars(a.world_x, a.feet_y() - a.height - 16.0, a.z_index, 3)
+
+func _on_pound() -> void:
+	shake = maxf(shake, 3.0)
+	_strip("fx_slam", player.world_x, player.feet_y() - 12.0, player.z_index + 1, 16.0)
+	_strip("fx_ring", player.world_x, player.feet_y() - 4.0, player.z_index - 1, 14.0)
+
+# --- especial: energia das frutas --------------------------------------
+
+func _tick_special_show(delta: float) -> void:
+	if player.anim != "special" or player.state != Actor.State.ATTACK:
+		return
+	orbit_t -= delta
+	if orbit_t <= 0.0:
+		orbit_t = 0.16
+		var a := clock * 9.0
+		_add_fx("frutas", player.world_x + cos(a) * 30.0, player.feet_y() - 26.0 + sin(a) * 9.0, player.z_index + (2 if sin(a) > 0.0 else -2),
+			{"frame": randi() % 4, "life": 0.5, "vy": -50.0})
+
+func _on_special_burst() -> void:
+	audio.sfx("sp_isis", 0.0)       # no lugar do uivo com explosão: um som só, para não somar volume
+	shake = 2.0
+	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
+	# Chuva de frutas na tela toda.
+	for i in 9:
+		_add_fx("frutas", cam_x + randf_range(0.0, VIEW_W), randf_range(-60.0, 0.0), 800, {"frame": i % 4, "life": 1.3, "vx": randf_range(-20.0, 20.0), "vy": randf_range(120.0, 220.0), "g": 200.0})
+	for e in enemies:
+		if e.can_be_hit() and absf(e.world_x - player.world_x) < VIEW_W:
+			_count_hit(e)
+			e.take_hit(player.world_x, 4, 160.0, 240.0, "fruit")
+
+# --- brinquedos --------------------------------------------------------
+
+func _on_toy(kind: String) -> void:
+	audio.say("isis", "v_isis_" + kind, 0.8)
+	var f := player.facing
+	var z := player.world_z
+	match kind:
+		"bolhas":
+			audio.sfx("bolha")
+			for i in 3:
+				_add_shot("bolha", "fx_bolhinha", player.world_x + f * 16.0, z + (i - 1) * 10.0, 22.0, {"vx": f * (86.0 + i * 16.0), "life": 1.7})
+		"giz":
+			_add_shot("rabisco", "fx_rabisco", player.world_x + f * 26.0, z, 0.0, {"vx": f * 120.0, "life": 3.4, "hit": {}})
+			_stars(player.world_x + f * 26.0, player.feet_y() - 14.0, player.z_index, 6)
+		"pato":
+			var x := clampf(player.world_x + f * 58.0, cam_x + 34.0, cam_x + VIEW_W - 34.0)
+			var s := _add_shot("pato", "fx_pato", x, z, 230.0, {"vy": -120.0, "life": 9.0, "landed": false})
+			var sh := Sheets.sprite("shadow")
+			world.add_child(sh)
+			s["shadow"] = sh
+		"agua":
+			# Esguicho curto nos dois primeiros tiros; o terceiro é um jatão que atravessa a fila.
+			var big := player.anim == "w2"
+			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 10.0, z, 24.0, {"vx": f * (300.0 if big else 240.0), "life": 0.9 if big else 0.6, "hit": {}})
+			if player.move.get("up", false):
+				# Tiro para cima: sobe em diagonal, feito para os voadores.
+				s["vx"] = f * 170.0
+				s["vh"] = 150.0
+			s["node"].modulate = Color(0.55, 0.85, 1.0)
+			if big:
+				s["node"].scale *= 2.4
+				shake = maxf(shake, 1.5)
+		"onda_lapis", "onda_agua":
+			# Especial da arma: uma onda larga que atravessa a tela e carrega quem estiver no caminho, no chão ou voando.
+			var water := kind == "onda_agua"
+			audio.sfx("sp_agua" if water else "sp_lapis", 0.0)
+			var s := _add_shot("onda", "fx_drop" if water else "fx_rabisco", player.world_x + f * 30.0, z, 20.0, {"vx": f * 230.0, "life": 1.6, "hit": {}, "water": water})
+			s["node"].scale *= 4.2 if water else 2.4
+			if water:
+				s["node"].modulate = Color(0.55, 0.85, 1.0)
+			shake = maxf(shake, 1.5)
+		"ioio":
+			audio.sfx("ioio")
+			_add_shot("ioio", "fx_ioio", player.world_x, z, 20.0, {"life": 0.62, "dir": f, "hit": {}})
+
+## Bola de sorvete de quem ataca de longe: voa reta e dá para desviar andando para o fundo ou pulando.
+func _on_enemy_shot(e: Enemy) -> void:
+	audio.sfx("bolha")
+	var n := int(e.info.get("fan", 1))
+	for i in n:
+		var s := Sheets.sprite("fx_drop")
+		s.scale *= 1.8
+		world.add_child(s)
+		# O leque do Capitão Canudo cobre três faixas do chão: dá para passar entre elas ou pular.
+		var z := clampf(e.world_z + (i - (n - 1) * 0.5) * 16.0, Actor.Z_MIN, Actor.Z_MAX)
+		enemy_shots.append({"node": s, "x": e.world_x + e.facing * 14.0, "z": z, "h": 26.0, "vx": e.facing * (135.0 - absf(i - (n - 1) * 0.5) * 18.0), "t": 0.0})
+
+func _tick_enemy_shots(delta: float) -> void:
+	for s in enemy_shots.duplicate():
+		s["t"] += delta
+		s["x"] += s["vx"] * delta
+		var node: Sprite2D = s["node"]
+		var y := _ground_y(s["z"])
+		node.position = Sheets.snap(Vector2(s["x"], y - s["h"]))
+		node.z_index = int(y)
+		node.frame = int(s["t"] * 8.0) % 3
+		var touch: bool = absf(player.world_x - s["x"]) < 11.0 and absf(player.world_z - s["z"]) < 9.0 and player.height < 34.0
+		if touch and player.can_be_hit():
+			_hurt_player(s["x"] - signf(s["vx"]) * 10.0, {"dmg": 1, "knock": 60.0, "lift": 0.0, "sound": "gruda"})
+		if touch or s["t"] > 2.6 or s["x"] < cam_x - 20.0 or s["x"] > cam_x + VIEW_W + 20.0:
+			_puff(s["x"], y - s["h"], node.z_index, 3)
+			node.queue_free()
+			enemy_shots.erase(s)
+
+# --- Uivo da Lua: o especial da Maria Flor ---------------------------------
+
+func _on_moon_warn() -> void:
+	audio.sfx("latido")
+	banner = "MARIA FLOR: UIVO DA LUA!"
+	banner_t = 1.6
+	_strip("fx_ring", flor.world_x, flor.feet_y() - 4.0, flor.z_index - 1, 10.0)
+
+func _on_moon_howl() -> void:
+	audio.sfx("uivo", 0.0)
+	shake = maxf(shake, 2.0)
+	_strip("fx_howl", flor.world_x, flor.feet_y() - 14.0, flor.z_index + 3, 13.0)
+	for e in enemies:
+		if e.can_be_hit() and e.height <= 0.0 and absf(e.world_x - flor.world_x) < 170.0:
+			e.stun(2.0)
+			_stars(e.world_x, e.feet_y() - e.body_height - 6.0, e.z_index, 3)
+
+func _on_moon_hit(e: Enemy) -> void:
+	# Derruba e machuca um pouco, mas deixa o golpe final para a Isis.
+	_count_hit(e)
+	e.take_hit(flor.world_x - flor.facing * 10.0, 1 if e.hp > 2 else 0, 120.0, 130.0)
+	_impact(e.world_x, e.feet_y() - e.body_height * 0.5, e.z_index, false, "mordida")
+
+func _add_shot(kind: String, sheet: String, x: float, z: float, h: float, data: Dictionary) -> Dictionary:
+	var s := Sheets.sprite(sheet)
+	world.add_child(s)
+	var d := {"kind": kind, "node": s, "x": x, "z": z, "h": h, "t": 0.0, "vx": 0.0}
+	d.merge(data, true)
+	shots.append(d)
+	return d
+
+func _near(s: Dictionary, e: Enemy, rx: float, rz: float) -> bool:
+	return absf(e.world_x - float(s["x"])) < rx + e.half_width and absf(e.world_z - float(s["z"])) < rz
+
+func _toy_hit(e: Enemy, from_x: float, dmg: int, knock: float, lift: float, kill: String) -> void:
+	_count_hit(e)
+	e.take_hit(from_x, dmg, knock, lift, kill)
+	_impact(e.world_x, e.feet_y() - e.height - e.body_height * 0.5, e.z_index, false, "soco")
+
+func _tick_shots(delta: float) -> void:
+	string.visible = false
+	for s in shots.duplicate():
+		s["t"] += delta
+		var node: Sprite2D = s["node"]
+		var done: bool = s["t"] >= s["life"]
+		match s["kind"]:
+			"bolha":
+				s["x"] += s["vx"] * delta
+				s["h"] = 22.0 + sin(s["t"] * 7.0 + s["z"]) * 4.0
+				node.frame = int(s["t"] * 6.0) % 2
+				for e in enemies:
+					if not e.dead and e.state != Actor.State.BUBBLE and e.height < 30.0 and _near(s, e, 6.0, 9.0):
+						e.bubble()
+						_count_hit(e)
+						done = true
+						break
+				if done:
+					_pop_bubbles(s["x"], _ground_y(s["z"]) - s["h"], node.z_index, 3)
+			"onda":
+				s["x"] += s["vx"] * delta
+				node.frame = int(s["t"] * 8.0) % node.hframes
+				node.flip_h = s["vx"] < 0.0
+				var swept: Dictionary = s["hit"]
+				for e in enemies:
+					if e.can_be_hit() and not swept.has(e) and absf(e.world_x - float(s["x"])) < 26.0 + e.half_width:
+						swept[e] = true
+						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 5, 220.0, 170.0, "melt" if s["water"] else "apart")
+			"agua", "jato":
+				s["x"] += s["vx"] * delta
+				s["h"] += float(s.get("vh", 0.0)) * delta
+				node.frame = int(s["t"] * 12.0) % 3
+				node.flip_h = s["vx"] < 0.0
+				var big: bool = s["kind"] == "jato"
+				if int(s["t"] * 30.0) % 2 == 0:
+					_add_fx("fx_drop", s["x"] - signf(s["vx"]) * 8.0, _ground_y(s["z"]) - s["h"] + randf_range(-3.0, 3.0), node.z_index, {"life": 0.25, "vy": 30.0, "frame": 2})
+				var wet: Dictionary = s["hit"]
+				# A água também abre caixa de brinde.
+				for p in props:
+					if p["hp"] > 0 and not wet.has(p) and s["h"] < 40.0 and absf(float(p["x"]) - float(s["x"])) < 14.0 and absf(float(p["z"]) - float(s["z"])) < 14.0:
+						wet[p] = true
+						_crack_prop(p, 2 if big else 1)
+						done = not big
+				for e in enemies:
+					var high: bool = absf(e.height + e.body_height * 0.5 - float(s["h"])) > e.body_height * 0.5 + 12.0
+					if e.can_be_hit() and not high and not wet.has(e) and _near(s, e, 8.0 if not big else 14.0, 10.0 if not big else 14.0):
+						wet[e] = true
+						player.wear("agua")
+						if big:
+							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 3, 230.0, 110.0, "melt")
+						else:
+							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 1, 70.0, 0.0, "melt")
+							done = true
+							break
+			"rabisco":
+				# O bicho rabiscado corre de um lado para o outro mordendo quem encontra.
+				s["x"] += s["vx"] * delta
+				if s["x"] < cam_x + 12.0 or s["x"] > cam_x + VIEW_W - 12.0:
+					s["x"] = clampf(s["x"], cam_x + 12.0, cam_x + VIEW_W - 12.0)
+					s["vx"] = -s["vx"]
+				node.frame = int(s["t"] * 10.0) % 4
+				node.flip_h = s["vx"] < 0.0
+				var seen: Dictionary = s["hit"]
+				for e in enemies:
+					if e.can_be_hit() and e.height < 24.0 and _near(s, e, 12.0, 12.0) and float(seen.get(e, -9.0)) < s["t"] - 0.8:
+						seen[e] = s["t"]
+						audio.sfx("mordida")
+						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 2, 70.0, 170.0, "apart")
+				if done:
+					_stars(s["x"], _ground_y(s["z"]) - 14.0, node.z_index, 8)
+					audio.sfx("giz")
+			"pato":
+				var sh: Sprite2D = s["shadow"]
+				if not s["landed"]:
+					s["vy"] -= 900.0 * delta
+					s["h"] += s["vy"] * delta
+					var k := clampf(1.0 - s["h"] / 230.0, 0.2, 1.0) * 2.2
+					sh.scale = Vector2(k, k) * Sheets.ART
+					sh.position = Sheets.snap(Vector2(s["x"], _ground_y(s["z"])))
+					sh.z_index = int(_ground_y(s["z"])) - 1
+					if s["h"] <= 0.0:
+						s["h"] = 0.0
+						s["landed"] = true
+						s["t"] = 0.0
+						s["life"] = 0.9
+						node.frame = 1
+						audio.sfx("quack", 0.0)
+						audio.sfx("explosao")
+						shake = 3.0
+						_strip("fx_slam", s["x"], _ground_y(s["z"]) - 12.0, node.z_index + 1, 16.0)
+						_strip("fx_ring", s["x"], _ground_y(s["z"]) - 4.0, node.z_index - 2, 12.0)
+						for e in enemies:
+							if e.can_be_hit() and _near(s, e, 40.0, 22.0):
+								_toy_hit(e, s["x"], 5, 130.0, 190.0, "flat")
+				else:
+					node.frame = 1 if s["t"] < 0.18 else 0
+					node.modulate.a = clampf((s["life"] - s["t"]) / 0.25, 0.0, 1.0)
+					sh.modulate.a = node.modulate.a
+				if done:
+					sh.queue_free()
+			"ioio":
+				# Vai, volta e puxa quem tocou para perto da Isis.
+				var hand := Vector2(player.world_x + player.facing * 10.0, player.feet_y() - player.height - 24.0)
+				s["x"] = player.world_x + s["dir"] * (14.0 + sin(s["t"] / s["life"] * PI) * 118.0)
+				s["z"] = player.world_z
+				var seen: Dictionary = s["hit"]
+				for e in enemies:
+					if e.can_be_hit() and not seen.has(e) and e.height < 30.0 and _near(s, e, 8.0, 12.0):
+						seen[e] = true
+						var gap := maxf(absf(e.world_x - player.world_x) - 30.0, 0.0)
+						_toy_hit(e, e.world_x + s["dir"] * 10.0, 1, 0.0, 0.0, "")
+						if not e.dead:
+							e.stun(1.4)
+							e.vx = -s["dir"] * sqrt(1200.0 * gap)
+				string.visible = true
+				string.points = PackedVector2Array([hand, Vector2(s["x"], _ground_y(s["z"]) - s["h"])])
+				string.z_index = player.z_index + 1
+		var gy := _ground_y(s["z"])
+		node.position = Sheets.snap(Vector2(s["x"], gy - s["h"] - float(Sheets.meta(_shot_sheet(s["kind"]))["h"]) * 0.5 * Sheets.ART * (1.0 if s["kind"] in ["pato", "rabisco"] else 0.0)))
+		node.z_index = int(gy) + 1
+		if done:
+			node.queue_free()
+			shots.erase(s)
+
+func _shot_sheet(kind: String) -> String:
+	return {"bolha": "fx_bolhinha", "rabisco": "fx_rabisco", "pato": "fx_pato", "ioio": "fx_ioio", "agua": "fx_drop", "jato": "fx_drop", "onda": "fx_drop"}[kind]
+
+func _ground_y(z: float) -> float:
+	return Actor.FRONT_Y - z * Actor.DEPTH
+
+# --- jeitos de sumir ---------------------------------------------------
+
+func _on_outro_fx(e: Enemy, what: String) -> void:
+	var x := e.world_x
+	var mid := e.feet_y() - e.height - e.body_height * 0.5
+	var z := e.z_index
+	match what:
+		"blink":
+			_strip("fx_boom", x, mid, z + 2, 14.0)
+		"puddle":
+			_strip("fx_poca", x, e.feet_y() - 3.0, z - 1, 5.0)
+			_drops(x, e.feet_y() - 8.0, z, 4)
+		"squash":
+			audio.sfx("amassa")
+			_strip("fx_dust", x - 10.0, e.feet_y() - 3.0, z + 1, 12.0)
+			_strip("fx_dust", x + 10.0, e.feet_y() - 3.0, z + 1, 12.0)
+			_stars(x, e.feet_y() - 8.0, z, 5)
+		"head":
+			_pieces(e)
+			audio.sfx("desmonta")
+		"paf":
+			audio.sfx("gruda")
+			shake = maxf(shake, 2.0)
+			_strip("fx_slam", x, mid + 10.0, -4, 16.0)
+			_drops(x, mid, -4, 6)
+		"drip":
+			_add_fx("fx_calda", x + randf_range(-8.0, 8.0), mid + 10.0, -4, {"fps": 6.0, "life": 0.5, "vy": 30.0, "g": 300.0})
+		"confetti":
+			audio.sfx("estouro")
+			for i in 14:
+				_add_fx("fx_confete", x, 10.0, 600, {"frame": i % 4, "life": 1.6, "vx": randf_range(-70.0, 70.0), "vy": randf_range(-40.0, 60.0), "g": 120.0})
+		"bubble":
+			audio.sfx("bolha")
+		"pop":
+			_pop_bubbles(x, mid, z, 6)
+		"infect":
+			audio.sfx("pega", 0.0)
+			for o in enemies:
+				if o != e and absf(o.world_x - x) < 80.0 and absf(o.world_z - e.world_z) < 30.0:
+					o.dance(2.4)
+		"note":
+			_add_fx("fx_nota", x + randf_range(-12.0, 12.0), mid - 20.0, z + 2, {"frame": randi() % 3, "life": 0.9, "vy": -34.0, "vx": randf_range(-14.0, 14.0)})
+		"hic":
+			audio.sfx("soluco", 0.2)
+			_add_fx("fx_bolhinha", x + e.facing * 6.0, mid - 12.0, z + 2, {"fps": 5.0, "life": 1.1, "vy": -40.0, "vx": randf_range(-12.0, 12.0)})
+		"bandage":
+			_add_fx("fx_curativo", x, mid - 6.0, z + 3, {"life": 1.0, "vy": -10.0})
+
+func _pop_bubbles(x: float, y: float, z: int, n: int) -> void:
+	audio.sfx("estouro", 0.2)
+	for i in n:
+		_add_fx("fx_bolhinha", x, y, z + 2, {"fps": 6.0, "life": 0.45, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-70.0, 30.0)})
+
+## O zumbi se desmonta em três pedaços, que depois se juntam de novo quando ele é curado.
+func _pieces(e: Enemy) -> void:
+	var m := Sheets.meta(e.sheet)
+	var fw := float(m["w"])
+	var fh := float(m["h"])
+	var cell := Vector2((e.body.frame % int(m["cols"])) * fw, (e.body.frame / int(m["cols"])) * fh)
+	var ox := fw - float(m["ox"]) if e.body.flip_h else float(m["ox"])
+	var tall := e.body_height * Sheets.PX + 12.0
+	var top := float(m["oy"]) - tall
+	var parts := [
+		[Rect2(ox - 26.0, top, 52.0, tall * 0.5), Vector2(e.away * 30.0, -230.0), 5.0],
+		[Rect2(ox - 26.0, top + tall * 0.5, 26.0, tall * 0.5), Vector2(-70.0, -130.0), -7.0],
+		[Rect2(ox, top + tall * 0.5, 26.0, tall * 0.5), Vector2(70.0, -150.0), 7.0]]
+	for p in parts:
+		var r: Rect2 = p[0]
+		var s := Sprite2D.new()
+		s.texture = e.body.texture
+		s.region_enabled = true
+		s.region_rect = Rect2(cell + r.position, r.size)
+		s.flip_h = e.body.flip_h
+		s.scale = Vector2(Sheets.ART, Sheets.ART)
+		world.add_child(s)
+		var at := e.position + (r.get_center() - Vector2(ox, float(m["oy"]))) * Sheets.ART
+		var v: Vector2 = p[1]
+		_track_fx(s, at.x, at.y, e.z_index + 1, {"life": 0.9, "vx": v.x, "vy": v.y, "g": 560.0, "rot": p[2], "floor": e.feet_y() - 6.0})
+	_stars(e.world_x, e.feet_y() - e.body_height * 0.6, e.z_index, 6)
+	_drops(e.world_x, e.feet_y() - e.body_height * 0.6, e.z_index, 5)
+
+## Depois da cena de derrota: quem era visitante volta ao normal e sai correndo, feliz.
+func _farewell(e: Enemy) -> void:
+	if not e.cure_me:
+		if e.death in ["fly", "melt", "flat", "fruit", ""]:
+			_puff(e.world_x, e.feet_y() - 12.0, e.z_index, 4)
+		if e.death == "fruit":
+			_fruit_burst(e.world_x, e.feet_y() - e.height - 16.0, e.z_index)
+		return
+	var x := clampf(e.world_x, cam_x + 12.0, cam_x + VIEW_W - 12.0)
+	var z := clampf(e.world_z, Actor.Z_MIN, Actor.Z_MAX)
+	if e.death == "fruit":
+		_fruit_burst(e.world_x, e.feet_y() - e.height - 16.0, e.z_index)
+	var happy := Actor.new()
+	happy.half_width = e.half_width
+	world.add_child(happy)
+	happy.build(e.kind, x, z)
+	happy.facing = 1 if player.world_x > x else -1
+	happy.play("cured")
+	cured.append(happy)
+	rescued += 1
+	audio.say("outros", "b_curado", 0.5, 1.2)
+	_puff(x, happy.feet_y() - 16.0, happy.z_index, 6)
+	_add_fx("fx_heart", x, happy.feet_y() - e.body_height - 14.0, 500, {"fps": 5.0, "life": 1.3, "vy": -14.0})
+	if e.bandage:
+		_add_fx("fx_curativo", x, happy.feet_y() - e.body_height - 4.0, 501, {"life": 1.3, "vy": -8.0})
+
+func _fruit_burst(x: float, y: float, z: int) -> void:
+	_strip("fx_boom", x, y, z + 2, 14.0)
+	for i in 2:
+		_add_fx("frutas", x, y, z + 3, {"frame": i % 4, "life": 0.8, "vx": randf_range(-90.0, 90.0), "vy": randf_range(-170.0, -60.0), "g": 420.0})
+
+func _tick_cured(delta: float) -> void:
+	for a in cured.duplicate():
+		a.anim_t += delta
+		a.state_t += delta
+		if a.anim == "cured" and a.state_t > 0.8:
+			# Sai correndo pelo lado mais perto da tela.
+			a.facing = 1 if a.world_x > cam_x + VIEW_W * 0.5 else -1
+			a.play("crun")
+		if a.anim == "crun":
+			a.world_x += a.facing * 210.0 * delta
+		a.sync_view()
+		if a.world_x < cam_x - 30.0 or a.world_x > cam_x + VIEW_W + 30.0 or a.state_t > 3.5:
+			a.queue_free()
+			cured.erase(a)
+
+func _flor_bites(e: Enemy) -> void:
+	flor.bite_target = null
+	if not e.can_be_hit():
+		return
+	e.take_hit(flor.world_x, 1, 60.0, 0.0)
+	last_enemy = e
+	last_enemy_t = 2.0
+	_strip("fx_hit", e.world_x, e.feet_y() - e.body_height * 0.4, e.z_index + 2, 26.0)
+	audio.sfx("latido")
+
+# --- caixas e itens ------------------------------------------------
+
+func _add_prop(x: float, z: float, item: String) -> void:
+	var s := Sheets.sprite("prop_caixa")
+	var y := _ground_y(z)
+	s.position = Sheets.snap(Vector2(x, y - 13.0))
+	s.z_index = int(y)
+	world.add_child(s)
+	props.append({"node": s, "x": x, "z": z, "hp": 2, "item": item})
+
+func _hit_props() -> void:
+	for p in props:
+		if p["hp"] <= 0 or p in player.already_hit:
+			continue
+		var box := Rect2(float(p["x"]) - 12.0, -34.0, 24.0, 34.0)
+		if absf(player.world_z - float(p["z"])) > 14.0 or not player.attack_box().intersects(box):
+			continue
+		player.already_hit.append(p)
+		player.hit_confirm = true
+		_crack_prop(p, 2 if player.move.get("heavy", false) else 1)
+
+func _crack_prop(p: Dictionary, dmg: int) -> void:
+	p["hp"] -= dmg
+	var node: Sprite2D = p["node"]
+	node.frame = 1 if p["hp"] > 0 else 2
+	_impact(p["x"], node.position.y - 6.0, node.z_index, false, "quebra")
+	if p["hp"] <= 0:
+		score += 50
+		var kind: String = p["item"]
+		if kind == "sorte":
+			kind = TOY_KINDS.pick_random()
+		_add_item(kind, float(p["x"]) + 14.0, maxf(float(p["z"]) - 12.0, 2.0), 20.0)
+
+func _add_item(kind: String, x: float, z: float, h: float) -> void:
+	var s: Sprite2D
+	if kind == "fruta":
+		s = Sheets.sprite("frutas")
+		s.frame = randi() % 4
+	elif kind == "maca":
+		s = Sheets.sprite("item_maca")
 	else:
-		specs = [
-			[Actor.Kind.BRAWLER, cam_x + 280.0, 14.0],
-			[Actor.Kind.RUNNER, cam_x - 20.0, 28.0],
-			[Actor.Kind.BRAWLER, cam_x + 300.0, 34.0],
-		]
-	wave_alive = specs.size()
-	for spec in specs:
-		var enemy := Actor.new()
-		enemy.setup(spec[0], spec[1], spec[2])
-		actors_root.add_child(enemy)
-		enemies.append(enemy)
+		s = Sheets.sprite("brinquedos")
+		s.frame = int(Player.TOYS[kind]["icon"])
+	world.add_child(s)
+	items.append({"node": s, "kind": kind, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "h": h, "v": 130.0, "vx": randf_range(-40.0, 40.0) if kind == "fruta" else 0.0, "t": 0.0})
+
+func _tick_items(delta: float) -> void:
+	for it in items.duplicate():
+		it["t"] += delta
+		it["v"] -= 500.0 * delta
+		it["h"] += it["v"] * delta
+		if it["h"] <= 0.0:
+			# Quica um pouquinho antes de parar.
+			it["h"] = 0.0
+			it["v"] = -it["v"] * 0.4 if it["v"] < -60.0 else 0.0
+			it["vx"] *= 0.5
+		it["x"] = clampf(it["x"] + it["vx"] * delta, cam_x + 8.0, maxf(cam_x + VIEW_W - 8.0, it["x"]))
+		var d := Vector2(player.world_x - it["x"], player.world_z - it["z"])
+		var alive := not player.dead and not player.gone
+		# As frutas correm para a Isis quando ela chega perto.
+		if it["kind"] == "fruta" and alive and it["t"] > 0.45:
+			var pull := d.normalized() * minf(d.length(), (150.0 + it["t"] * 160.0) * delta)
+			it["x"] += pull.x
+			it["z"] += pull.y
+		var node: Sprite2D = it["node"]
+		var y := _ground_y(it["z"])
+		var bob := sin(it["t"] * 5.0) * 1.5 if it["kind"] != "fruta" else 0.0
+		node.position = Sheets.snap(Vector2(it["x"], y - 8.0 - float(it["h"]) + bob))
+		node.z_index = int(y)
+		var close: bool = absf(d.x) < 14.0 and absf(d.y) < 11.0 and it["h"] < 30.0
+		if close and alive and it["t"] > 0.3:
+			_pick(it)
+			node.queue_free()
+			items.erase(it)
+		elif it["kind"] == "fruta" and it["t"] > 12.0:
+			node.queue_free()
+			items.erase(it)
+
+func _pick(it: Dictionary) -> void:
+	var kind: String = it["kind"]
+	if kind == "fruta":
+		var before := player.meter
+		player.meter = mini(player.meter + int(it.get("value", 1)), Player.METER_MAX)
+		score += 20
+		audio.sfx("fruta", 0.12)
+		if player.meter == Player.METER_MAX and before < Player.METER_MAX:
+			audio.sfx("energia", 0.0)
+			_show_banner("ENERGIA DAS FRUTAS CHEIA!")
+		return
+	score += 200
+	audio.sfx("pega", 0.0)
+	if kind == "maca":
+		player.hp = mini(player.hp + 6, player.max_hp)
+		_add_fx("fx_heart", player.world_x, player.feet_y() - 56.0, 500, {"fps": 5.0, "life": 1.0, "vy": -14.0})
+	else:
+		player.give_toy(kind)
+		audio.say("isis", "v_isis_pega", 0.8)
+		_show_banner("BRINQUEDO: " + str(Player.TOYS[kind]["name"]))
+
+func _show_banner(text: String) -> void:
+	banner = text
+	banner_t = 2.2
+
+# --- efeitos -----------------------------------------------------------
+
+func _track_fx(s: Sprite2D, x: float, y: float, z: int, data: Dictionary) -> Dictionary:
+	s.position = Sheets.snap(Vector2(x, y))
+	s.z_index = z
+	var f := {"node": s, "x": x, "y": y, "t": 0.0, "fps": 0.0, "life": 1.0, "vx": 0.0, "vy": 0.0, "g": 0.0, "rot": 0.0, "floor": INF}
+	f.merge(data, true)
+	if f.has("frame"):
+		s.frame = int(f["frame"])
+	fx.append(f)
+	return f
+
+func _add_fx(sheet: String, x: float, y: float, z: int, data: Dictionary) -> Dictionary:
+	var s := Sheets.sprite(sheet)
+	world.add_child(s)
+	return _track_fx(s, x, y, z, data)
+
+func _strip(sheet: String, x: float, y: float, z: int, fps: float) -> void:
+	_add_fx(sheet, x, y, z, {"fps": fps, "life": float(Sheets.meta(sheet)["cols"]) / fps})
+
+## Enfeites (gotas e estrelas) têm teto: com a tela cheia de efeitos, os novos não nascem.
+const FX_BUDGET := 26
+
+func _drops(x: float, y: float, z: int, n: int) -> void:
+	for i in n:
+		if fx.size() >= FX_BUDGET:
+			return
+		_add_fx("fx_drop", x, y, z + 1, {"fps": 5.0, "life": randf_range(0.35, 0.6), "vx": randf_range(-80.0, 80.0), "vy": randf_range(-120.0, -20.0), "g": 420.0})
+
+func _stars(x: float, y: float, z: int, n: int) -> void:
+	for i in (n + 1) / 2:
+		if fx.size() >= FX_BUDGET:
+			return
+		_add_fx("fx_star", x, y, z + 1, {"fps": randf_range(4.0, 6.0), "life": randf_range(0.4, 0.7), "vx": randf_range(-90.0, 90.0), "vy": randf_range(-150.0, -40.0), "g": 260.0})
+
+func _puff(x: float, y: float, z: int, stars: int) -> void:
+	audio.sfx("cura", 0.1)
+	_strip("fx_boom", x, y, z + 2, 14.0)
+	_stars(x, y, z, stars)
+
+func _tick_fx(delta: float) -> void:
+	for f in fx.duplicate():
+		f["t"] += delta
+		var node: Sprite2D = f["node"]
+		if f["t"] >= f["life"]:
+			node.queue_free()
+			fx.erase(f)
+			continue
+		f["vy"] += f["g"] * delta
+		f["x"] += f["vx"] * delta
+		f["y"] += f["vy"] * delta
+		if f["y"] > f["floor"]:
+			# Pedaço que bate no chão quica e vai parando.
+			f["y"] = f["floor"]
+			f["vy"] = -f["vy"] * 0.35
+			f["vx"] *= 0.5
+			f["rot"] *= 0.4
+		node.position = Sheets.snap(Vector2(f["x"], f["y"]))
+		node.rotation += f["rot"] * delta
+		if f["fps"] > 0.0:
+			node.frame = int(f["t"] * f["fps"]) % node.hframes
+		if f["life"] - f["t"] < 0.15:
+			node.modulate.a = (f["life"] - f["t"]) / 0.15
 
 func _update_camera(delta: float) -> void:
 	if not locked:
-		var target := clampf(player.world_x - 110.0, 0.0, LEVEL_W - VIEW_W)
-		cam_x = lerp(cam_x, target, min(1.0, delta * 6.0))
-	var shake_x := 0.0
-	var shake_y := 0.0
-	if shake > 0.0:
-		shake = max(shake - delta * 12.0, 0.0)
-		shake_x = randf_range(-shake, shake)
-		shake_y = randf_range(-shake, shake)
-	position = Vector2(-cam_x + shake_x, shake_y)
-	bg_far.position = Vector2(cam_x * 0.75, 0)
-	bg_mid.position = Vector2(cam_x * 0.4, 0)
-
-func _update_hud() -> void:
-	hp_label.text = "NIA  %d/%d" % [max(player.hp, 0), player.max_hp]
-	if player.hp <= 0 and player.dead:
-		_set_msg("DOWN  -  R TO RETRY")
-		if Input.is_physical_key_pressed(KEY_R):
-			get_tree().reload_current_scene()
-
-func _set_msg(text: String) -> void:
-	msg_label.text = text
-
-func _play(stream: AudioStreamWAV) -> void:
-	sfx_player.stream = stream
-	sfx_player.play()
-
-func _music_loop() -> AudioStreamWAV:
-	var rate := 22050
-	var notes := [196.0, 233.0, 262.0, 311.0, 262.0, 233.0, 196.0, 175.0]
-	var step := int(rate * 0.18)
-	var data := PackedByteArray()
-	data.resize(step * notes.size() * 2)
-	var cursor := 0
-	for note in notes:
-		var freq: float = note
-		for i in step:
-			var t := float(i) / float(rate)
-			var env := 0.7 if i < step - 400 else float(step - i) / 400.0
-			var phase := fmod(t * freq, 1.0)
-			var s := 0.55 if phase < 0.5 else -0.55
-			var bass_phase := fmod(t * (freq * 0.5), 1.0)
-			s += 0.25 if bass_phase < 0.5 else -0.25
-			var sample := int(clampf(s * env * 0.18, -1.0, 1.0) * 32767.0)
-			data[cursor] = sample & 0xFF
-			data[cursor + 1] = (sample >> 8) & 0xFF
-			cursor += 2
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = rate
-	stream.stereo = false
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = step * notes.size()
-	stream.data = data
-	return stream
+		var target := clampf(player.world_x - 124.0, 0.0, Stage.WIDTH - VIEW_W)
+		if wave < Stage.WAVES.size():
+			target = minf(target, float(Stage.WAVES[wave]["cam"]))
+		# A câmera só avança, como nos fliperamas, e alcança a Isis com suavidade.
+		if target > cam_x:
+			cam_x = minf(lerpf(cam_x, target, minf(1.0, delta * 5.0)) + 4.0 * delta, target)
+	shake = maxf(shake - delta * 14.0, 0.0)
+	# O tremor é curto e só mexe para baixo, para nunca mostrar a borda do cenário.
+	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
+	var cam := Sheets.snap(Vector2(cam_x, 0.0)).x
+	world.position = Vector2(-cam, 0.0) + jolt
+	for l in layers:
+		(l["node"] as Node2D).position.x = -roundf(cam * Sheets.PX * float(l["k"])) * Sheets.ART
+	front.region_rect = Rect2(roundf(cam * Sheets.PX * 1.5), 0, 480, 96)

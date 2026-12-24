@@ -1,0 +1,158 @@
+{
+ "fx_hit": {
+  "cols": 4,
+  "rows": 1,
+  "w": 64,
+  "h": 64
+ },
+ "fx_slam": {
+  "cols": 6,
+  "rows": 1,
+  "w": 112,
+  "h": 58
+ },
+ "fx_boom": {
+  "cols": 6,
+  "rows": 1,
+  "w": 90,
+  "h": 90
+ },
+ "fx_dust": {
+  "cols": 4,
+  "rows": 1,
+  "w": 34,
+  "h": 18
+ },
+ "fx_star": {
+  "cols": 4,
+  "rows": 1,
+  "w": 14,
+  "h": 14
+ },
+ "fx_drop": {
+  "cols": 3,
+  "rows": 1,
+  "w": 10,
+  "h": 10
+ },
+ "fx_calda": {
+  "cols": 3,
+  "rows": 1,
+  "w": 8,
+  "h": 10
+ },
+ "fx_heart": {
+  "cols": 2,
+  "rows": 1,
+  "w": 20,
+  "h": 18
+ },
+ "fx_howl": {
+  "cols": 6,
+  "rows": 1,
+  "w": 300,
+  "h": 112
+ },
+ "fx_ring": {
+  "cols": 5,
+  "rows": 1,
+  "w": 150,
+  "h": 50
+ },
+ "shadow": {
+  "cols": 1,
+  "rows": 1,
+  "w": 40,
+  "h": 14
+ },
+ "ui_vai": {
+  "cols": 2,
+  "rows": 1,
+  "w": 84,
+  "h": 40
+ },
+ "fx_bolha": {
+  "cols": 2,
+  "rows": 1,
+  "w": 52,
+  "h": 52
+ },
+ "fx_bolhinha": {
+  "cols": 2,
+  "rows": 1,
+  "w": 16,
+  "h": 16
+ },
+ "fx_curativo": {
+  "cols": 1,
+  "rows": 1,
+  "w": 14,
+  "h": 6
+ },
+ "fx_nota": {
+  "cols": 3,
+  "rows": 1,
+  "w": 8,
+  "h": 8
+ },
+ "fx_confete": {
+  "cols": 4,
+  "rows": 1,
+  "w": 4,
+  "h": 4
+ },
+ "fx_poca": {
+  "cols": 4,
+  "rows": 1,
+  "w": 48,
+  "h": 16
+ },
+ "frutas": {
+  "cols": 4,
+  "rows": 1,
+  "w": 14,
+  "h": 14
+ },
+ "fx_rabisco": {
+  "cols": 4,
+  "rows": 1,
+  "w": 60,
+  "h": 42
+ },
+ "prop_caixa": {
+  "cols": 3,
+  "rows": 1,
+  "w": 44,
+  "h": 46
+ },
+ "item_maca": {
+  "cols": 1,
+  "rows": 1,
+  "w": 24,
+  "h": 30
+ },
+ "brinquedos": {
+  "cols": 7,
+  "rows": 1,
+  "w": 30,
+  "h": 30
+ },
+ "fx_pato": {
+  "cols": 2,
+  "rows": 1,
+  "w": 96,
+  "h": 80
+ },
+ "fx_ioio": {
+  "cols": 1,
+  "rows": 1,
+  "w": 30,
+  "h": 30
+ },
+ "portraits": {
+  "cols": 3,
+  "rows": 1,
+  "w": 48,
+  "h": 48
+ }
+}

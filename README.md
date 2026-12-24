@@ -1,24 +1,134 @@
-# Core Breach
+# Maria Flor Adventures
 
-Vertical slice original de beat 'em up em pixel art, feito em Godot 4.
+Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque fugiu e deu um sabor maluco a quatro capangas, que bagunçaram um pedaço do parque cada um. A loba de pelúcia Maria Flor fareja o caminho e a Isis resolve: as duas curam todo mundo, área por área, até descobrir que a pista leva à fábrica do Sorvetão.
 
-A referência de linguagem visual foi um curta em estilo side-scroller. Personagens, cenário, sons e código deste repositório são originais. Nenhum sprite, logo, fala ou trilha de terceiros entra no projeto.
+Esta versão tem a fase 1 com quatro áreas e 9 ondas: cada área tem uma ou duas ondas curtas e logo vem o capanga. Cada área tem cor, objetos passando no fundo e um capanga:
+
+| Área | Capanga | O que ele faz |
+|---|---|---|
+| Bastidores do carrossel | Dona Manivela | investe com a chave de boca; as engrenagens do fundo mudam de lugar e de tamanho |
+| Sala da calda de menta | Capitão Canudo | solta três esguichos em leque; a calda sobe no fundo |
+| Entrada do túnel dos espelhos | Madame Reflexo | bate com o espelho, some e reaparece do outro lado; o fundo vira de cabeça para baixo |
+| Torre do parque | Barão Algodão | voa numa nuvem e desce para bater; nuvens de algodão-doce tomam o fundo |
+
+A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela), e entre uma área e outra há um portal com uma névoa da cor da área nova.
+
+Os capangas são chefes com três fases de vida, mostradas numa barra grande embaixo da tela:
+
+- Eles não caem com qualquer golpe: aguentam uns três combos em pé e só então vão ao chão.
+- Fase 1: golpes simples. Fase 2 (dois terços da vida): chamam dois ajudantes e emendam dois golpes. Fase 3 (um terço): emendam três golpes, a arena muda e entra o especial.
+- O especial sempre avisa antes: marcas coral crescem no chão por mais de um segundo e só então cai alguma coisa ali. Depois o chefe cansa e fica aberto por quase dois segundos.
+- Dona Manivela faz uma roda de engrenagens em volta da Isis (o meio é seguro, mas a última cai no centro); Capitão Canudo varre a arena com uma fileira de calda que tem um vão; os cacos da Madame Reflexo seguem a Isis; o Barão Algodão espalha tufos pela arena.
+- Na troca de fase o chefe para um instante e não leva dano.
+
+O jogo abre num menu com a logo: Jogar, Roupas, Como jogar, Opções e Sair. Em Roupas dá para ligar a roupa de neon peça por peça na Isis (laço, vestido, mangas, meia-calça, tênis) e na Maria Flor (lacinho e orelhas, pelo, patas, coleira), escolher a cor da luz e misturar com a roupa normal. A escolha fica salva.
 
 ## Como jogar
 
 Abra a pasta no Godot 4.8 e rode a cena principal.
 
-- Mover: WASD ou setas
-- Golpe: J ou Z. Aperte de novo no fim do golpe para encadear o combo de 3
-- Pulo: K ou Espaço
+| Ação | Teclado | Controle |
+|---|---|---|
+| Andar em todas as direções | WASD ou setas | direcional ou analógico |
+| Correr | dois toques para o lado, ou Shift | LB |
+| Pular (segure para ir mais alto) | Espaço | A |
+| Golpe médio | J ou Z | X |
+| Golpe forte | K ou X | Y |
+| Usar o brinquedo | I ou V | RB |
+| Trocar de brinquedo | Q e E | L2 e R2 |
+| Especial, com dez frutas | L ou C | B |
+| Pausa, volume, botões do controle e sair do jogo | Enter, Esc ou P | Start |
+| Tela cheia | F11 | |
 
-O setor trava a câmera em duas ondas. A seta GO aparece quando a onda acaba.
+- Combos: J J J J e K K K, e dá para emendar médio em forte no meio. Cada combo começa por um caminho sorteado, diferente do anterior, então a mesma sequência de botões mostra golpes diferentes (soco, chute, gancho, empurrão, rasteira) e sempre fecha num golpe final. Depois de jogar o zumbi para o alto dá para pular atrás dele.
+- No ar, J dá um chute e K mergulha no chão. Correndo, J vira carrinho.
+- Zumbi derrotado solta uma fruta, que voa sozinha até a Isis; os maiores valem mais. Dez pontos de fruta enchem a energia e liberam o especial.
+- Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
+- Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A troca por L2 e R2 passa também pelas mãos livres.
+- O bastão de lápis e a pistola de água são armas: têm durabilidade em vez de usos, mostrada numa barrinha, e ela só gasta quando o golpe acerta. Pegar outra igual deixa a arma nova. Com a arma na mão, os botões de golpe usam a arma:
+  - Bastão de lápis, com golpes simples de kung fu: médio emenda estocada, varrida baixa, golpe de cima e um giro completo que acerta em volta; forte começa pelo golpe de cima e emenda o giro. Especial: Rabisco Gigante, um desenho que atravessa a tela.
+  - Pistola: médio emenda dois esguichos e um jatão; forte atira para cima, bom contra quem voa. Especial: Tsunami de Bolso, uma onda que carrega o grupo.
+  - O especial da arma usa a energia das frutas no botão de especial. De mãos livres sai o especial de sempre.
+- Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.
+- O morcegoma voa fora do alcance dos golpes do chão. A sombra mostra onde ele está; dá para acertar com pulo, com golpe que joga para cima ou com brinquedo, e de tempos em tempos ele desce para morder.
+- Maria Flor morde mais vezes quando a Isis está cercada e, com a tela cheia, solta sozinha o Uivo da Lua: cresce, uiva, atordoa o grupo e atravessa correndo. Ela ajuda, mas o golpe final é da Isis.
+- O caminho da fase aparece no alto da tela, com um ponto por onda. Ao entrar numa área nova aparece o nome dela.
+- Quem perde as três vidas continua do mesmo ponto, com metade dos pontos.
 
-## Recorte técnico
+## Controle
 
-- Resolução lógica 320×180, escala inteira, filtro nearest
-- Eixos X, Z e Y, sombra no chão e ordenação pelo pé
-- Golpe só acerta com tolerância de profundidade
-- Hitstop, combo, queda, levantar com invencibilidade
-- IA com um token de ataque
-- Dois arquétipos: brawler e runner
+Qualquer controle que o Windows reconheça funciona, ligado antes ou depois de abrir o jogo. Um aviso aparece quando ele conecta, as dicas de botão da tela mudam sozinhas entre teclado e controle, e o jogo pausa se o controle cair no meio da luta. Se os botões vierem trocados, a pausa tem "Configurar controle", que pede um botão para cada ação e guarda a escolha.
+
+## Volume e sons
+
+A pausa tem volumes separados de música, efeitos e vozes, salvos entre as partidas. Um limitador no canal final segura os picos.
+
+A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. Ninguém fala. Os barulhos dos zumbis, do Morcegoma, da Maria Flor, dos capangas, dos socos, do bastão, da pistola de água e dos especiais são efeitos de desenho animado (blé, pato de borracha, kazoo, molas, buzinas), todos CC0 ou criados por código: a origem e a licença de cada um estão em `tools/sons_cc0/`. Cada grupo tem de 2 a 4 variações, o jogo nunca repete a mesma em seguida e toca no máximo 6 efeitos ao mesmo tempo. Quem é curado dá uma risadinha de três notas.
+
+Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...); arquivos numerados (`soco1.wav`, `soco2.wav`...) viram as variações. Os que não tiverem arquivo continuam com o som original.
+
+| Nome | Quando toca |
+|---|---|
+| `soco`, `chute`, `marreta`, `final` | golpe leve, chute, golpe forte e golpe que fecha o combo |
+| `vento`, `vento_forte` | golpe saindo, antes de acertar |
+| `pulo`, `pouso`, `dor` | pulo, queda no chão e a Isis levando um golpe |
+| `mordida`, `latido`, `uivo` | zumbi mordendo, Maria Flor mordendo e uivando no especial |
+| `fruta`, `energia`, `explosao` | pega uma fruta; energia cheia e começo do especial; fim do especial |
+| `cura`, `quebra`, `pega` | zumbi volta ao normal; caixa quebrando; pega maçã ou brinquedo |
+| `bolha`, `estouro`, `quack`, `ioio`, `giz`, `vacina` | brinquedos |
+| `derrete`, `amassa`, `desmonta`, `gruda`, `balao`, `encolhe`, `danca`, `soluco` | cada jeito de o zumbi sumir |
+| `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
+| `vitoria`, `derrota` | fim da fase; fim das vidas |
+| `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
+| `b_<zumbi>_ataque`, `b_<zumbi>_derrota`, `b_curado` | barulhos de cada zumbi (bocejo, rodinha, algodao, bolinha, gelado, pirulito, pipoca, chiclete, morcegoma, manivela, canudo, reflexo, barao) e de quem é curado |
+| `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vida_baixa`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
+
+## Organização
+
+- `scripts/`: regras do jogo. `stage.gd` tem as ondas, as caixas e as falas; `actor.gd` é a base de quem luta.
+- `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
+- `scripts/outfit.gd` e `flash.gdshader`: a roupa de neon. Cada folha de personagem tem uma irmã `_pecas.png` que diz a que peça cada pixel pertence.
+- `tests/`: `foto_menu.gd` fotografa o menu e as roupas e `foto_eventos.gd`, cada área com o fundo transformado; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
+
+A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
+
+## Testes
+
+```
+godot --headless --import
+godot --headless -s tests/test_combat.gd
+godot --headless -s tests/test_controle.gd
+godot --headless --fixed-fps 60 -s tests/test_playthrough.gd
+godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --lento
+```
+
+Para gravar quadros do jogo (precisa de tela, por exemplo com `xvfb-run`):
+
+```
+godot --fixed-fps 60 -s tests/test_playthrough.gd -- --demo --shots=pasta --cada=2 --ate=60
+```
+
+## Refazer a arte e o som
+
+Os personagens são bonecos 3D feitos por código, renderizados no Blender e convertidos em pixel art com poucas cores por material. Precisa de Python 3.13, `bpy`, `numpy`, `pillow` e, para a música, `ffmpeg`. Rode de dentro de `tools/`:
+
+```
+python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
+python3 stage32.py       # cenário
+python3 fx32.py          # efeitos, itens, brinquedos e retratos
+python3 gen_audio.py     # efeitos e música
+python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
+python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
+python3 passantes.py     # objetos que passam no trilho do fundo
+python3 logo.py          # logo do menu
+```
+
+Os outros arquivos de `tools/` são a base que esses usam e os estudos de estilo anteriores.
+
+## Versão para Windows
+
+```
+godot --headless --export-release "Windows" export/IsisEMariaFlor.exe
+```
+
+Personagens, cenário, falas, sons e código são originais deste projeto.
