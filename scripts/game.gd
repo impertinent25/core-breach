@@ -52,6 +52,12 @@ var gear_home: Array[Vector2] = []
 var event_wave: Array[int] = [-1, -1, -1, -1]
 var event_k: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var event_on: Array[bool] = [false, false, false, false]
+## Avisos no chão dos especiais dos chefes: [{x, z, t, delay, follow, shadow, drop}].
+var hazards: Array[Dictionary] = []
+## Quanto da área atual já foi vencido (0 a 1): o fundo fica mais agitado até o chefe.
+var prog: float = 0.0
+var motes: Array[Polygon2D] = []
+var pass_run: float = 0.0
 var flood: Polygon2D
 var clouds: Polygon2D
 var enemy_shots: Array = []
@@ -275,6 +281,43 @@ func _build_scenery() -> void:
 		s.region_enabled = true
 		s.z_index = -9
 		falls.append(s)
+	# Passagem entre áreas: um portal no fundo e uma cortina de névoa da cor da área nova, que a câmera atravessa.
+	for zi in range(1, Stage.ZONES.size()):
+		var gx := float(Stage.ZONES[zi][0])
+		var c: Color = Stage.ZONES[zi][2]
+		c = Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0))
+		for part: Array in [[-96.0, 0.0, 22.0, 150.0], [74.0, 0.0, 22.0, 150.0], [-96.0, 0.0, 192.0, 20.0]]:
+			var post := Polygon2D.new()
+			post.polygon = PackedVector2Array([Vector2(part[0], part[1]), Vector2(part[0] + part[2], part[1]), Vector2(part[0] + part[2], part[1] + part[3]), Vector2(part[0], part[1] + part[3])])
+			post.color = Color("2b2036")
+			post.position = Vector2(gx, 0)
+			post.scale = Vector2(Sheets.ART, Sheets.ART)
+			post.z_index = -8
+			world.add_child(post)
+			var trim := Polygon2D.new()
+			trim.polygon = PackedVector2Array([Vector2(part[0] + 4.0, part[1] + 4.0), Vector2(part[0] + part[2] - 4.0, part[1] + 4.0), Vector2(part[0] + part[2] - 4.0, part[1] + part[3] - 4.0), Vector2(part[0] + 4.0, part[1] + part[3] - 4.0)])
+			trim.color = c.darkened(0.25)
+			trim.position = Vector2(gx, 0)
+			trim.scale = Vector2(Sheets.ART, Sheets.ART)
+			trim.z_index = -8
+			world.add_child(trim)
+		var veil := Polygon2D.new()
+		veil.polygon = PackedVector2Array([Vector2(-260, 0), Vector2(0, 0), Vector2(260, 0), Vector2(260, 270), Vector2(0, 270), Vector2(-260, 270)])
+		var clear := Color(c, 0.0)
+		var thick := Color(c, 0.42)
+		veil.vertex_colors = PackedColorArray([clear, thick, clear, clear, thick, clear])
+		veil.position = Vector2(gx, 0)
+		veil.scale = Vector2(Sheets.ART, Sheets.ART)
+		veil.z_index = 850
+		world.add_child(veil)
+	# Partículas do ambiente, só na parte de cima da tela: aumentam conforme a área avança.
+	for mi in 18:
+		var m := Polygon2D.new()
+		var r := 1.5 + (mi % 3)
+		m.polygon = PackedVector2Array([Vector2(-r, 0), Vector2(0, -r), Vector2(r, 0), Vector2(0, r)])
+		m.z_index = -7
+		add_child(m)
+		motes.append(m)
 	front = _picture("frente", self)
 	front.z_index = 900
 	front.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
@@ -282,13 +325,14 @@ func _build_scenery() -> void:
 
 func _tick_scenery(delta: float) -> void:
 	clock += delta
+	pass_run += delta * 30.0 * prog       # o trilho acelera perto do chefe
 	for g in gears:
 		g.frame = posmod(int(clock * float(g.get_meta("fps"))), 8)
 	for k in horses.size():
 		# A fila anda sem parar e cada cavalo sobe e desce no seu tempo.
 		# A fila dá a volta em torno da câmera, para ter cavalo em qualquer ponto da fase.
 		var base := cam_x * 0.75 * Sheets.PX
-		var px := fposmod(k * 150.0 - clock * 22.0 - base, 18.0 * 150.0) + base - 90.0
+		var px := fposmod(k * 150.0 - clock * 22.0 - pass_run - base, 18.0 * 150.0) + base - 90.0
 		# Quando dá a volta, fora da tela, troca para o objeto da área atual.
 		if absf(px - passer_x[k]) > 600.0:
 			horses[k].texture = passer_tex[zone]
@@ -299,7 +343,7 @@ func _tick_scenery(delta: float) -> void:
 	var here := 0
 	for i in Stage.ZONES.size():
 		var z: Array = Stage.ZONES[i]
-		var k := clampf((cam_x + VIEW_W * 0.5 - float(z[0])) / 220.0, 0.0, 1.0)
+		var k := smoothstep(0.0, 1.0, clampf((cam_x + VIEW_W * 0.5 - float(z[0]) + 260.0) / 520.0, 0.0, 1.0))
 		tint = tint.lerp(z[2], k)
 		if cam_x + VIEW_W * 0.5 >= float(z[0]):
 			here = i
@@ -309,6 +353,28 @@ func _tick_scenery(delta: float) -> void:
 		zone = here
 		if mode == Mode.PLAY:
 			_show_banner("ÁREA %d: %s" % [zone + 1, Stage.ZONES[zone][1]])
+	# Avanço dentro da área: conta as ondas vencidas dela.
+	var first := -1
+	var count := 0
+	for w in Stage.WAVES.size():
+		if Stage.zone_of(float(Stage.WAVES[w]["cam"])) == zone:
+			if first < 0:
+				first = w
+			count += 1
+	var want_prog := clampf(float(wave - first + (0.5 if locked else 0.0)) / maxf(count, 1.0), 0.0, 1.0) if first >= 0 else 0.0
+	prog = move_toward(prog, want_prog, delta * 0.12)
+	# Faíscas, bolhas, brilhos ou flocos, conforme a área; devagar e sem piscar.
+	var mc: Color = [Color(1.0, 0.75, 0.35), Color(0.6, 1.0, 0.82), Color(0.78, 0.9, 1.0), Color(1.0, 0.72, 0.9)][zone]
+	var shown := int(5.0 + 13.0 * prog)
+	for i in motes.size():
+		var m := motes[i]
+		m.visible = i < shown and mode != Mode.TITLE
+		var up := -1.0 if zone < 2 else 1.0
+		var sp := (9.0 + (i % 5) * 4.0) * (1.0 + prog)
+		var mx := fposmod(i * 97.0 - cam_x * 0.9 * Sheets.PX + sin(clock * 0.7 + i) * 10.0, 500.0) - 10.0
+		var my := fposmod(i * 53.0 + up * clock * sp, 150.0)
+		m.position = Vector2(roundf(mx), roundf(my))
+		m.color = Color(mc, 0.5 * sin(my / 150.0 * PI))
 	_tick_events(delta)
 	for s in falls:
 		s.region_rect = Rect2((int(clock * 9.0) % 4) * 40, 0, 40, 88)
@@ -317,6 +383,122 @@ func _tick_scenery(delta: float) -> void:
 	if drip_t <= 0.0 and mode != Mode.TITLE:
 		drip_t = randf_range(0.5, 1.4)
 		_add_fx("fx_calda", cam_x + randf_range(10.0, VIEW_W - 10.0), 22.0, -8, {"fps": 6.0, "life": 0.9, "vy": 40.0, "g": 260.0})
+
+# --- chefes ------------------------------------------------------------
+
+func boss() -> Enemy:
+	for e in enemies:
+		if e.info.get("boss", false) and not e.dead:
+			return e
+	return null
+
+## Fase nova do chefe: uma onda de choque sem clarão, reforços na segunda fase e a arena muda na terceira.
+func _on_phase_up(e: Enemy) -> void:
+	audio.sfx("uivo", 0.0)
+	shake = maxf(shake, 2.0)
+	_strip("fx_howl", e.world_x, e.feet_y() - e.height - 14.0, e.z_index + 3, 13.0)
+	var z := Stage.BOSSES.find(e.kind)
+	if e.phase == 1:
+		for i in 2:
+			var m := _add_enemy(["rodinha", "gelado", "pirulito", "morcegoma"][z], cam_x + (-18.0 if i == 0 else VIEW_W + 18.0), 14.0 + i * 30.0)
+			m.height = float(m.info.get("hover", 0.0))
+	elif z >= 0:
+		event_on[z] = true
+
+## Especial do chefe: marca o chão com aviso e, depois de um tempo, alguma coisa cai ali. Cada chefe tem um desenho.
+func _on_boss_special(e: Enemy) -> void:
+	var px := player.world_x
+	var pz := player.world_z
+	var lo := cam_x + 20.0
+	var hi := cam_x + VIEW_W - 20.0
+	match e.kind:
+		"manivela":
+			# Roda de engrenagens em volta da Isis: quem fica no meio escapa; depois ela fecha no centro.
+			for i in 6:
+				var a := i * TAU / 6.0
+				_add_hazard("eng_c", clampf(px + cos(a) * 44.0, lo, hi), pz + sin(a) * 20.0, 1.2, 0.0)
+			_add_hazard("eng_c", px, pz, 2.1, 1.5)
+		"canudo":
+			# Maré de calda: uma fileira que varre a arena de um lado ao outro, com um vão para passar.
+			var gap := randi_range(1, 5)
+			for i in 7:
+				if i != gap:
+					_add_hazard("calda", lerpf(lo, hi, i / 6.0), pz, 1.1 + i * 0.16, 0.0)
+		"reflexo":
+			# Cacos de espelho que perseguem a Isis: é preciso continuar andando.
+			for i in 5:
+				_add_hazard("passa2", px, pz, 1.1 + i * 0.5, 0.6 + i * 0.5)
+		_:
+			# Tempestade de algodão-doce: tufos caem espalhados pela arena.
+			for i in 8:
+				_add_hazard("algodao", randf_range(lo, hi), randf_range(Actor.Z_MIN + 4.0, Actor.Z_MAX - 4.0), 1.1 + i * 0.22, 0.0)
+			_add_hazard("algodao", px, pz, 1.4, 0.7)
+
+## follow: até esse tempo o aviso acompanha a Isis; depois fica parado.
+func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) -> void:
+	# Marca de aviso no chão: um disco coral com miolo claro, que cresce até a hora da queda (sem piscar).
+	var sh := Node2D.new()
+	for ring: Array in [[1.0, Color(0.95, 0.3, 0.3, 0.55)], [0.62, Color(1.0, 0.85, 0.55, 0.6)]]:
+		var disc := Polygon2D.new()
+		var pts := PackedVector2Array()
+		for a in 16:
+			pts.append(Vector2(cos(a * TAU / 16.0) * 17.0, sin(a * TAU / 16.0) * 7.0) * float(ring[0]))
+		disc.polygon = pts
+		disc.color = ring[1]
+		sh.add_child(disc)
+	world.add_child(sh)
+	var d := Sprite2D.new()
+	match what:
+		"eng_c":
+			d.texture = load("res://assets/stage/eng_c.png")
+			d.hframes = 8
+			d.scale = Vector2(0.6, 0.6) * Sheets.ART
+			d.modulate = Color(1.5, 1.25, 0.7)
+		"passa2":
+			d.texture = load("res://assets/stage/passa2.png")
+			d.hframes = 4
+			d.frame = randi() % 4
+			d.scale = Vector2(0.5, 0.5) * Sheets.ART
+		"calda":
+			d.texture = Sheets.sprite("fx_drop").texture
+			d.hframes = 3
+			d.modulate = Color(0.6, 1.0, 0.8)
+			d.scale = Vector2(5.0, 5.0) * Sheets.ART
+		_:
+			d.texture = Sheets.sprite("fx_boom").texture
+			d.hframes = int(Sheets.meta("fx_boom")["cols"])
+			d.modulate = Color(1.0, 0.75, 0.9)
+			d.scale = Vector2(0.9, 0.9) * Sheets.ART
+	world.add_child(d)
+	hazards.append({"x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "t": 0.0, "delay": delay, "follow": follow, "shadow": sh, "drop": d})
+
+func _tick_hazards(delta: float) -> void:
+	for h in hazards.duplicate():
+		h["t"] += delta
+		if h["t"] < h["follow"]:
+			h["x"] = move_toward(h["x"], player.world_x, 170.0 * delta)
+			h["z"] = move_toward(h["z"], player.world_z, 90.0 * delta)
+		var k := clampf(float(h["t"]) / float(h["delay"]), 0.0, 1.0)
+		var y := _ground_y(h["z"])
+		var sh: Node2D = h["shadow"]
+		var d: Sprite2D = h["drop"]
+		# O aviso cresce devagar no chão; o objeto só aparece caindo no último meio segundo.
+		sh.position = Sheets.snap(Vector2(h["x"], y))
+		sh.scale = Vector2(0.35 + k * 0.65, 0.35 + k * 0.65)
+		sh.z_index = -6
+		var fall := clampf((float(h["delay"]) - float(h["t"])) / 0.5, 0.0, 1.0)
+		d.visible = fall < 1.0
+		d.position = Sheets.snap(Vector2(h["x"], y - 10.0 - fall * 190.0))
+		d.z_index = int(y) + 1
+		if h["t"] >= h["delay"]:
+			audio.sfx("pouso")
+			_strip("fx_dust", h["x"], y - 3.0, int(y) + 1, 12.0)
+			var near: bool = absf(player.world_x - float(h["x"])) < 17.0 and absf(player.world_z - float(h["z"])) < 11.0 and player.height < 30.0
+			if near and player.can_be_hit() and mode == Mode.PLAY:
+				_hurt_player(float(h["x"]) - player.facing, {"dmg": 2, "knock": 120.0, "lift": 130.0, "sound": "marreta", "heavy": true})
+			sh.queue_free()
+			d.queue_free()
+			hazards.erase(h)
 
 # --- eventos de cenário ------------------------------------------------
 
@@ -346,6 +528,9 @@ func _tick_events(delta: float) -> void:
 	# Tudo acontece devagar, em uns quatro segundos, sem clarão.
 	for z in event_k.size():
 		var want := 1.0 if event_on[z] and (z == 0 or z == zone) else 0.0
+		# Antes do evento, o fundo já vai mudando um pouco a cada onda vencida.
+		if z == zone and z != 2:
+			want = maxf(want, prog * 0.3)
 		event_k[z] = move_toward(event_k[z], want, delta / 4.0)
 	# 1) Dona Manivela: as engrenagens mudam de lugar e de tamanho, e passam a girar mais rápido.
 	var k := smoothstep(0.0, 1.0, event_k[0])
@@ -550,6 +735,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_resolve_hits()
 	_tick_shots(delta)
 	_tick_enemy_shots(delta)
+	_tick_hazards(delta)
 	_tick_items(delta)
 	_tick_special_show(delta)
 	_bury()
@@ -659,6 +845,8 @@ func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	var e := Enemy.new()
 	e.setup(kind, x, z, wave if wave < Stage.WAVES.size() else 0)
 	e.shot.connect(_on_enemy_shot)
+	e.phase_up.connect(_on_phase_up)
+	e.boss_special.connect(_on_boss_special)
 	e.landed.connect(_on_landed)
 	e.bounced.connect(_on_bounced)
 	e.died.connect(_on_died)
@@ -740,7 +928,7 @@ func _player_hits(e: Enemy) -> void:
 			_add_fx("frutas", x, y, e.z_index + 2, {"frame": i % 4, "life": 0.6, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-140.0, -60.0), "g": 420.0})
 		return
 	var heavy: bool = m.get("heavy", false)
-	if str(m["anim"]) in ["p1", "p2", "p3"]:
+	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
 		player.wear("lapis")
 	e.take_hit(player.world_x, m["dmg"], m["knock"], m["lift"], m.get("kill", ""))
 	_impact(x, y, e.z_index, heavy, m["sound"])

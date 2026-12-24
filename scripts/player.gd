@@ -24,9 +24,10 @@ const MOVES := {
 	"m5": {"anim": "m5", "from": 1, "to": 2, "cancel": 3, "reach": 34.0, "top": 60.0, "tall": 50.0, "dmg": 2, "knock": 40.0, "lift": 150.0, "step": 30.0, "sound": "soco", "swing": "vento", "next": {"m": "m2", "s": "s2"}},
 	"m6": {"anim": "m6", "from": 1, "to": 2, "cancel": 3, "reach": 40.0, "dmg": 1, "knock": 120.0, "lift": 0.0, "step": 40.0, "sound": "soco", "swing": "vento", "next": {"m": "m2", "s": "s1"}},
 	"m7": {"anim": "m7", "from": 1, "to": 2, "cancel": 3, "reach": 42.0, "top": 18.0, "tall": 20.0, "dmg": 1, "knock": 30.0, "lift": 110.0, "step": 36.0, "z_tol": 12.0, "sound": "chute", "swing": "vento", "next": {"m": "m3", "s": "s2"}},
-	"p1": {"anim": "p1", "from": 1, "to": 2, "cancel": 3, "reach": 60.0, "top": 50.0, "tall": 44.0, "dmg": 2, "knock": 80.0, "lift": 0.0, "step": 36.0, "z_tol": 13.0, "sound": "corte", "swing": "vento_forte", "next": {"t": "p2"}},
-	"p2": {"anim": "p2", "from": 1, "to": 2, "cancel": 3, "reach": 58.0, "top": 70.0, "tall": 66.0, "dmg": 2, "knock": 40.0, "lift": 190.0, "step": 30.0, "z_tol": 13.0, "sound": "corte", "swing": "vento_forte", "next": {"t": "p3"}},
-	"p3": {"anim": "p3", "from": 2, "to": 4, "cancel": 6, "lunge": 2, "reach": 70.0, "top": 40.0, "tall": 30.0, "dmg": 4, "knock": 260.0, "lift": 110.0, "step": 150.0, "z_tol": 13.0, "sound": "final", "swing": "vento_forte", "heavy": true, "kill": "apart", "next": {}},
+	"p1": {"anim": "p1", "from": 1, "to": 2, "cancel": 3, "reach": 66.0, "top": 46.0, "tall": 36.0, "dmg": 2, "knock": 70.0, "lift": 0.0, "step": 40.0, "z_tol": 13.0, "sound": "corte", "swing": "vento", "next": {"t": "p2"}},
+	"p2": {"anim": "p2", "from": 1, "to": 2, "cancel": 3, "reach": 54.0, "around": true, "top": 26.0, "tall": 26.0, "dmg": 2, "knock": 30.0, "lift": 120.0, "step": 14.0, "z_tol": 18.0, "sound": "corte", "swing": "vento", "next": {"t": "p3"}},
+	"p3": {"anim": "p3", "from": 3, "to": 5, "cancel": 6, "reach": 62.0, "top": 74.0, "tall": 74.0, "dmg": 3, "knock": 60.0, "lift": 60.0, "step": 30.0, "z_tol": 14.0, "sound": "corte", "swing": "vento_forte", "heavy": true, "next": {"t": "p4"}},
+	"p4": {"anim": "p4", "from": 0, "to": 7, "cancel": 9, "reach": 62.0, "around": true, "top": 60.0, "tall": 60.0, "dmg": 4, "knock": 240.0, "lift": 150.0, "step": 0.0, "z_tol": 22.0, "sound": "final", "swing": "vento_forte", "heavy": true, "kill": "apart", "next": {}},
 	"w1": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "next": {"t": "w1b"}},
 	"w1b": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "next": {"t": "w2"}},
 	"w2": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
@@ -51,7 +52,7 @@ const TOYS := {
 	"ioio": {"name": "IOIÔ", "uses": 4, "move": "toss", "icon": 3},
 	"vacina": {"name": "VACINA MALUCA", "uses": 3, "move": "inject", "icon": 4},
 	# Armas: em vez de usos, têm durabilidade, que só gasta quando o golpe acerta.
-	"lapis": {"name": "ESPADA DE LÁPIS", "uses": 36, "move": "p1", "strong": "p2", "icon": 5, "weapon": true},
+	"lapis": {"name": "BASTÃO DE LÁPIS", "uses": 36, "move": "p1", "strong": "p3", "icon": 5, "weapon": true},
 	"agua": {"name": "PISTOLA DE ÁGUA", "uses": 48, "move": "w1", "strong": "w3", "icon": 6, "weapon": true},
 }
 ## Cada combo começa por um caminho sorteado, diferente do anterior. Apertar o golpe médio

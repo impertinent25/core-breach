@@ -238,7 +238,7 @@ func _run() -> void:
 	check(isis.anim == "p1", "com a espada na mão, o golpe médio é o corte")
 	step(60)
 	step(1, {}, {"strong": true})
-	check(isis.anim == "p2", "e o golpe forte é o corte para o alto")
+	check(isis.anim == "p3", "e o golpe forte é o golpe de cima do bastão")
 	step(60)
 	isis.meter = Player.METER_MAX
 	var waves0: int = game.shots.size()
@@ -367,6 +367,51 @@ func _run() -> void:
 		if mad.world_x < isis.world_x:
 			crossed = true
 	check(crossed, "Madame Reflexo reaparece do outro lado")
+	# Chefes: aguentam vários golpes em pé, têm três fases de vida e um especial com aviso no chão.
+	reset()
+	var chief: Enemy = game._add_enemy("manivela", isis.world_x + 30.0, isis.world_z)
+	chief.cooldown = 99.0
+	var stood := 0
+	while stood < 40 and chief.state != Actor.State.FLY and chief.phase == 0:
+		chief.take_hit(isis.world_x, 2, 80.0, 0.0)
+		stood += 1
+	check(stood >= 10 and chief.state == Actor.State.FLY, "chefe aguenta em pé uns três combos antes de cair (%d golpes)" % stood)
+	check(chief.poise == Enemy.POISE, "depois de cair, o chefe recupera a resistência")
+	step(200)
+	var before_n: int = game.enemies.size()
+	chief.hp = chief.max_hp * 2 / 3 + 2
+	chief.take_hit(isis.world_x, 3, 0.0, 0.0)
+	check(chief.phase == 1 and chief.phase_t > 0.0, "com dois terços da vida o chefe entra na fase 2")
+	check(game.enemies.size() == before_n + 2, "e chama dois ajudantes")
+	var hp_mid: int = chief.hp
+	chief.take_hit(isis.world_x, 5, 0.0, 0.0)
+	check(chief.hp == hp_mid, "durante a troca de fase o chefe não leva dano")
+	step(120)
+	chief.hp = chief.max_hp / 3 + 2
+	chief.take_hit(isis.world_x, 3, 0.0, 0.0)
+	check(chief.phase == 2 and game.event_on[0], "com um terço da vida vem a fase 3 e a arena muda")
+	step(100)
+	chief.special_cd = 0.0
+	chief.cooldown = 99.0
+	isis.world_x = chief.world_x - 120.0
+	var cast := false
+	for i in 200:
+		step(1)
+		if chief.casting > 0.0:
+			cast = true
+			break
+	check(cast and game.hazards.size() >= 6, "especial da Dona Manivela marca o chão com avisos (%d)" % game.hazards.size())
+	isis.hp = isis.max_hp
+	isis.invuln = 0.0
+	var hp_iso: int = isis.hp
+	var tired := false
+	for i in 260:
+		step(1)
+		if chief.state == Actor.State.STUN:
+			tired = true
+	check(tired, "depois do especial o chefe cansa e abre a guarda")
+	check(game.hazards.is_empty(), "os avisos somem depois de cair")
+	check(isis.hp >= hp_iso - 4, "parada no meio da roda, a Isis leva no máximo a última engrenagem (%d)" % (hp_iso - isis.hp))
 
 	print("TESTES_OK" if failed == 0 else "TESTES_FALHARAM: %d" % failed)
 	game.queue_free()

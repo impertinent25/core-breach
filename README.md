@@ -2,7 +2,7 @@
 
 Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque fugiu e deu um sabor maluco a quatro capangas, que bagunçaram um pedaço do parque cada um. A loba de pelúcia Maria Flor fareja o caminho e a Isis resolve: as duas curam todo mundo, área por área, até descobrir que a pista leva à fábrica do Sorvetão.
 
-Esta versão tem a fase 1 com quatro áreas e 17 ondas, uns 10 minutos de jogo. Cada área tem cor, objetos passando no fundo e um capanga:
+Esta versão tem a fase 1 com quatro áreas e 9 ondas: cada área tem uma ou duas ondas curtas e logo vem o capanga. Cada área tem cor, objetos passando no fundo e um capanga:
 
 | Área | Capanga | O que ele faz |
 |---|---|---|
@@ -11,7 +11,15 @@ Esta versão tem a fase 1 com quatro áreas e 17 ondas, uns 10 minutos de jogo. 
 | Entrada do túnel dos espelhos | Madame Reflexo | bate com o espelho, some e reaparece do outro lado; o fundo vira de cabeça para baixo |
 | Torre do parque | Barão Algodão | voa numa nuvem e desce para bater; nuvens de algodão-doce tomam o fundo |
 
-A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão.
+A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela), e entre uma área e outra há um portal com uma névoa da cor da área nova.
+
+Os capangas são chefes com três fases de vida, mostradas numa barra grande embaixo da tela:
+
+- Eles não caem com qualquer golpe: aguentam uns três combos em pé e só então vão ao chão.
+- Fase 1: golpes simples. Fase 2 (dois terços da vida): chamam dois ajudantes e emendam dois golpes. Fase 3 (um terço): emendam três golpes, a arena muda e entra o especial.
+- O especial sempre avisa antes: marcas coral crescem no chão por mais de um segundo e só então cai alguma coisa ali. Depois o chefe cansa e fica aberto por quase dois segundos.
+- Dona Manivela faz uma roda de engrenagens em volta da Isis (o meio é seguro, mas a última cai no centro); Capitão Canudo varre a arena com uma fileira de calda que tem um vão; os cacos da Madame Reflexo seguem a Isis; o Barão Algodão espalha tufos pela arena.
+- Na troca de fase o chefe para um instante e não leva dano.
 
 O jogo abre num menu com a logo: Jogar, Roupas, Como jogar, Opções e Sair. Em Roupas dá para ligar a roupa de neon peça por peça na Isis (laço, vestido, mangas, meia-calça, tênis) e na Maria Flor (lacinho e orelhas, pelo, patas, coleira), escolher a cor da luz e misturar com a roupa normal. A escolha fica salva.
 
@@ -37,8 +45,8 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 - Zumbi derrotado solta uma fruta, que voa sozinha até a Isis; os maiores valem mais. Dez pontos de fruta enchem a energia e liberam o especial.
 - Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
 - Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A troca por L2 e R2 passa também pelas mãos livres.
-- A espada de lápis e a pistola de água são armas: têm durabilidade em vez de usos, mostrada numa barrinha, e ela só gasta quando o golpe acerta. Pegar outra igual deixa a arma nova. Com a arma na mão, os botões de golpe usam a arma:
-  - Espada: médio emenda corte, corte para o alto e estocada; forte começa pelo corte para o alto. Especial: Rabisco Gigante, um desenho que atravessa a tela.
+- O bastão de lápis e a pistola de água são armas: têm durabilidade em vez de usos, mostrada numa barrinha, e ela só gasta quando o golpe acerta. Pegar outra igual deixa a arma nova. Com a arma na mão, os botões de golpe usam a arma:
+  - Bastão de lápis, com golpes simples de kung fu: médio emenda estocada, varrida baixa, golpe de cima e um giro completo que acerta em volta; forte começa pelo golpe de cima e emenda o giro. Especial: Rabisco Gigante, um desenho que atravessa a tela.
   - Pistola: médio emenda dois esguichos e um jatão; forte atira para cima, bom contra quem voa. Especial: Tsunami de Bolso, uma onda que carrega o grupo.
   - O especial da arma usa a energia das frutas no botão de especial. De mãos livres sai o especial de sempre.
 - Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.

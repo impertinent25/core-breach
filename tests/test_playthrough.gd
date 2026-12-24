@@ -13,6 +13,7 @@ var slow: bool = false
 var demo: bool = false
 var play_f: int = 0
 var last_wave: int = -1
+var was_locked: bool = false
 var seen: Dictionary = {}
 var moves: Dictionary = {}
 
@@ -36,6 +37,9 @@ func _run() -> void:
 	while frame < 60 * limit:
 		await physics_frame
 		frame += 1
+		if game.locked != was_locked:
+			was_locked = game.locked
+			print("  t=%.1fs %s onda=%d" % [frame / 60.0, "TRAVA" if game.locked else "LIVRE", game.wave])
 		if game.wave != last_wave:
 			last_wave = game.wave
 			print("t=%.1fs onda=%d vida=%d vidas=%d frutas=%d" % [frame / 60.0, game.wave, game.player.hp, game.lives, game.player.meter])

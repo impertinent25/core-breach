@@ -22,13 +22,13 @@ const TYPES := {
 	"morcegoma": {"name": "MORCEGOMA", "small": true, "fly": true, "hover": 50.0, "hp": 4, "speed": 64.0, "range": 26.0, "windup": 0.4, "cool": 1.6, "half": 9.0, "tall": 20.0, "score": 220, "fruit": 2, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 110.0, "sound": "mordida"}},
 	# Os quatro capangas do Sorvetão, um por área.
-	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 60, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
+	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 120, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 46.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
-	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 64, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
+	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 130, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
-	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 66, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
+	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 136, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
-	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 76, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
+	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 150, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
@@ -42,6 +42,14 @@ signal died(e: Enemy)
 signal growled(e: Enemy)
 ## Zumbi que joga de longe soltou a bola de sorvete.
 signal shot(e: Enemy)
+## Chefe: mudou de fase de vida (1 ou 2) e começou o especial (o jogo desenha os avisos no chão).
+signal phase_up(e: Enemy)
+signal boss_special(e: Enemy)
+
+## Quanto um chefe aguenta antes de cair: uns três combos completos.
+const POISE := 24
+## Tempo de preparo do especial do chefe, com os avisos já no chão.
+const CAST := 1.3
 
 var kind: String = "bocejo"
 var info: Dictionary = {}
@@ -66,6 +74,13 @@ var bubble_node: Sprite2D
 var shot_done: bool = false
 var fly_t: float = 0.0
 var target_x: float = 0.0
+## Chefes: fase de vida (0, 1, 2), resistência a cair, golpes que ainda faltam no combo e especial.
+var phase: int = 0
+var poise: int = POISE
+var combo_left: int = 0
+var phase_t: float = 0.0
+var casting: float = 0.0
+var special_cd: float = 4.0
 
 ## level: número da área. Cada área deixa os zumbis um pouco mais resistentes e rápidos.
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
@@ -115,6 +130,33 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 		outro_fx.emit(self, "pop")
 		damage += 1
 		lift = maxf(lift, 120.0)
+	if info.get("boss", false):
+		if phase_t > 0.0:
+			return                  # trocando de fase: não leva dano
+		if hp > damage:
+			# Chefe não cai com qualquer golpe: aguenta uns três combos e só então vai ao chão.
+			hp -= damage
+			poise -= damage
+			flash = 0.09
+			jolt = 0.16
+			if hp * 3 <= max_hp * (2 - phase) and phase < 2:
+				phase += 1
+				poise = POISE
+				phase_t = 1.5
+				winding = false
+				casting = 0.0
+				combo_left = 0
+				special_cd = 2.5
+				speed *= 1.12
+				set_state(State.ATTACK, "windup")
+				phase_up.emit(self)
+			elif poise <= 0 and state != State.FLY:
+				poise = POISE
+				winding = false
+				casting = 0.0
+				combo_left = 0
+				super.take_hit(from_x, 0, 130.0, 170.0, hint)
+			return
 	# Blindado durante o preparo: golpe leve machuca, mas não interrompe.
 	if info.get("armor", false) and winding and lift <= 0.0 and hp > damage:
 		hp -= damage
@@ -181,6 +223,9 @@ func _finish(cure: bool) -> void:
 func bubble() -> void:
 	if dead or state == State.OUTRO or state == State.BUBBLE:
 		return
+	if info.get("boss", false):
+		take_hit(world_x - facing, 3, 0.0, 0.0)      # chefe estoura a bolha na hora
+		return
 	winding = false
 	outro_fx.emit(self, "bubble")
 	if hp <= 2:
@@ -195,7 +240,7 @@ func bubble() -> void:
 
 ## Contágio da dança: fica dançando, sem atacar.
 func dance(t: float) -> void:
-	if dead or state in [State.OUTRO, State.BUBBLE, State.FLY, State.DOWN]:
+	if dead or state in [State.OUTRO, State.BUBBLE, State.FLY, State.DOWN] or info.get("boss", false):
 		return
 	winding = false
 	dance_t = t
@@ -242,6 +287,30 @@ func tick(delta: float, target: Player) -> void:
 			if dance_t <= 0.0:
 				set_state(State.IDLE, "idle")
 			return
+	if phase_t > 0.0:
+		# Troca de fase: uma pausa curta, crescendo e tremendo, antes de voltar mais bravo.
+		phase_t -= delta
+		anim_t += delta
+		state_t += delta
+		flash = maxf(flash - delta, 0.0)
+		jolt = 0.1
+		if phase_t <= 0.0:
+			set_state(State.IDLE, "idle")
+		return
+	special_cd = maxf(special_cd - delta, 0.0)
+	if casting > 0.0:
+		# Especial: fica parado preparando enquanto os avisos aparecem no chão; depois cansa e abre a guarda.
+		casting -= delta
+		anim_t += delta
+		state_t += delta
+		flash = maxf(flash - delta, 0.0)
+		jolt = maxf(jolt - delta, 0.0)
+		if info.get("fly", false):
+			height = move_toward(height, float(info["hover"]), 62.0 * delta)
+		if casting <= 0.0:
+			special_cd = 9.0
+			stun(1.8)
+		return
 	var flier: bool = info.get("fly", false)
 	if height > 0.0 and state != State.FLY and not flier:
 		_drop(delta)
@@ -295,7 +364,17 @@ func _tick_attack(delta: float) -> void:
 	if frame_index() <= int(move["to"]):
 		world_x += facing * float(move["step"]) * delta
 	if anim_done():
-		cooldown = float(info["cool"]) * randf_range(0.8, 1.3)
+		if combo_left > 0:
+			# Combo do chefe: emenda outro golpe com um preparo bem curto, virado para a Isis.
+			combo_left -= 1
+			facing = 1 if target_x > world_x else -1
+			winding = true
+			shot_done = false
+			move = {}
+			set_state(State.ATTACK, "windup")
+			state_t = float(info["windup"]) * 0.5
+			return
+		cooldown = float(info["cool"]) * randf_range(0.8, 1.3) * (1.0 - 0.12 * phase)
 		set_state(State.IDLE, "idle")
 		if info.get("blink", false):
 			# Some numa nuvem e reaparece do outro lado de quem ela estava atacando.
@@ -318,6 +397,13 @@ func _think(delta: float, target: Player) -> void:
 	facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
+	if info.get("boss", false) and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
+		casting = CAST
+		walk_v = Vector2.ZERO
+		set_state(State.ATTACK, "windup")
+		growled.emit(self)
+		boss_special.emit(self)
+		return
 	if has_token and not target.is_busy():
 		if absf(dz) > 3.0:
 			dir.y = signf(dz)
@@ -326,6 +412,7 @@ func _think(delta: float, target: Player) -> void:
 		elif absf(dx) < reach * 0.45:
 			dir.x = -signf(dx)
 		if absf(dx) <= reach + 4.0 and absf(dz) <= Z_TOL - 3.0 and cooldown <= 0.0:
+			combo_left = phase if info.get("boss", false) else 0
 			begin_windup()
 			return
 	else:

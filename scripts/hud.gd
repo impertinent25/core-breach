@@ -30,8 +30,31 @@ func _ready() -> void:
 	toys = Sheets.texture("brinquedos")
 	logo = Sheets.texture("logo")
 
+## Vida e pontos com reação: um rastro claro mostra o dano que acabou de entrar e o placar dá um pulinho.
+var hp_trail: float = 1.0
+var boss_trail: float = 1.0
+var score_seen: int = 0
+var score_pop: float = 0.0
+var hurt_pop: float = 0.0
+var hp_seen: int = 0
+
 func _process(delta: float) -> void:
 	clock += delta
+	if game == null or game.player == null:
+		return
+	var ratio: float = float(game.player.hp) / float(game.player.max_hp)
+	if game.player.hp < hp_seen:
+		hurt_pop = 0.35
+	hp_seen = game.player.hp
+	hp_trail = ratio if ratio > hp_trail else move_toward(hp_trail, ratio, delta * 0.45)
+	if game.score != score_seen:
+		score_pop = 0.25 if game.score > score_seen else 0.0
+		score_seen = game.score
+	score_pop = maxf(score_pop - delta, 0.0)
+	hurt_pop = maxf(hurt_pop - delta, 0.0)
+	var b: Enemy = game.boss()
+	var br: float = float(b.hp) / float(b.max_hp) if b != null else 1.0
+	boss_trail = br if br > boss_trail else move_toward(boss_trail, br, delta * 0.3)
 
 # --- pausa: volume e controle ---------------------------------------------
 
@@ -374,11 +397,20 @@ func _draw_status() -> void:
 	PixelFont.draw(self, Vector2(62, 2), "ISIS", CREAM)
 	PixelFont.draw(self, Vector2(92, 2), "VIDAS %d" % maxi(game.lives, 0), GOLD)
 	var ratio := float(p.hp) / p.max_hp
-	_bar(Vector2(63, 17), 130, 8, ratio, TEAL if ratio > 0.3 or not _blink() else CORAL)
+	# Barra de vida grande, com contorno grosso; o pedaço claro é o dano que acabou de entrar.
+	var lp := Vector2(63, 15 + (1 if hurt_pop > 0.25 else 0))
+	draw_rect(Rect2(lp - Vector2(3, 3), Vector2(140, 17)), INK)
+	draw_rect(Rect2(lp - Vector2(2, 2), Vector2(138, 15)), GOLD if hurt_pop <= 0.0 else CREAM)
+	draw_rect(Rect2(lp - Vector2(1, 1), Vector2(136, 13)), INK)
+	draw_rect(Rect2(lp, Vector2(134, 11)), Color("43324c"))
+	draw_rect(Rect2(lp, Vector2(ceilf(134 * hp_trail), 11)), Color("f4e9d0"))
+	var lc := TEAL if ratio > 0.3 else CORAL
+	draw_rect(Rect2(lp, Vector2(ceilf(134 * ratio), 11)), lc)
+	draw_rect(Rect2(lp, Vector2(ceilf(134 * ratio), 3)), lc.lightened(0.4))
 	# Energia das frutas: cada fruta pega acende uma casa.
 	var full := p.meter >= Player.METER_MAX
 	for i in Player.METER_MAX:
-		var at := Vector2(61 + i * 13, 31)
+		var at := Vector2(61 + i * 13, 32)
 		if i < p.meter:
 			var lift := Vector2(0, -1) if full and int(clock * 3.0 + i * 0.5) % 2 == 0 else Vector2.ZERO
 			draw_texture_rect_region(fruits, Rect2(at + lift, Vector2(14, 14)), Rect2((i % 4) * 14, 0, 14, 14))
@@ -412,11 +444,16 @@ func _draw_status() -> void:
 	else:
 		PixelFont.draw(self, Vector2(217, 9), "?", Color("7a6a8c"))
 	var pts := "%06d" % game.score
-	PixelFont.draw(self, Vector2(W - 6 - PixelFont.width(pts), 2), pts, CREAM)
-	if game.last_enemy_t > 0.0 and is_instance_valid(game.last_enemy):
+	var pw := PixelFont.width(pts, 2)
+	draw_rect(Rect2(W - 10 - pw, 1, pw + 8, 19), Color(INK, 0.7))
+	PixelFont.draw(self, Vector2(W - 6 - pw, 2 - (2 if score_pop > 0.12 else 0)), pts, GOLD if score_pop > 0.0 else CREAM, 2)
+	var chief: Enemy = game.boss()
+	if chief != null:
+		_draw_boss(chief)
+	elif game.last_enemy_t > 0.0 and is_instance_valid(game.last_enemy):
 		var e: Enemy = game.last_enemy
-		PixelFont.draw(self, Vector2(W - 6 - PixelFont.width(e.display_name()), 16), e.display_name(), GOLD)
-		_bar(Vector2(W - 96, 32), 90, 5, float(e.hp) / e.max_hp, CORAL)
+		PixelFont.draw(self, Vector2(W - 6 - PixelFont.width(e.display_name()), 22), e.display_name(), GOLD)
+		_bar(Vector2(W - 96, 35), 90, 4, float(e.hp) / e.max_hp, CORAL)
 	_draw_progress()
 	if game.hits >= 3:
 		var n := str(game.hits)
@@ -425,6 +462,35 @@ func _draw_status() -> void:
 		PixelFont.draw(self, Vector2(16 + PixelFont.width(n, pop), 72), "ACERTOS", CREAM)
 	if game.go_timer > 0.0 and _blink(1.5):
 		draw_texture_rect_region(arrow, Rect2(W - 96, 96, 84, 40), Rect2(0, 0, 84, 40))
+
+## Barra grande do chefe embaixo da tela, em três pedaços: um para cada fase de vida.
+func _draw_boss(e: Enemy) -> void:
+	var w := 300.0
+	var x0 := (W - w) * 0.5
+	var y := H - 20.0
+	var ratio := clampf(float(e.hp) / e.max_hp, 0.0, 1.0)
+	var note := "FASE %d DE 3" % (e.phase + 1)
+	var note_c := CREAM
+	if e.phase_t > 0.0:
+		note = "FICOU MAIS BRAVO!" if e.phase == 1 else "ÚLTIMA FASE!"
+	elif e.casting > 0.0:
+		note = "CUIDADO COM AS MARCAS NO CHÃO!"
+	elif e.stun_t > 0.0 and e.state == Actor.State.STUN and e.phase >= 2:
+		note = "CANSOU: BATE AGORA!"
+		note_c = TEAL
+	draw_rect(Rect2(x0 - 6, y - 16, w + 12, 32), Color(INK, 0.72))
+	PixelFont.draw(self, Vector2(x0, y - 15), e.display_name(), GOLD)
+	PixelFont.draw(self, Vector2(x0 + w - PixelFont.width(note), y - 15), note, note_c)
+	draw_rect(Rect2(x0 - 3, y - 3, w + 6, 15), INK)
+	draw_rect(Rect2(x0 - 2, y - 2, w + 4, 13), CREAM)
+	draw_rect(Rect2(x0 - 1, y - 1, w + 2, 11), INK)
+	draw_rect(Rect2(x0, y, w, 9), Color("43324c"))
+	draw_rect(Rect2(x0, y, ceilf(w * boss_trail), 9), Color("f4e9d0"))
+	var c: Color = [CORAL, Color("f0a24a"), Color("e0527a")][e.phase]
+	draw_rect(Rect2(x0, y, ceilf(w * ratio), 9), c)
+	draw_rect(Rect2(x0, y, ceilf(w * ratio), 3), c.lightened(0.35))
+	for i in [1, 2]:
+		draw_rect(Rect2(x0 + roundf(w * i / 3.0) - 1, y - 2, 3, 13), INK)
 
 ## Caminho da fase no alto da tela: um ponto por área e a carinha da Maria Flor onde as duas estão.
 func _draw_progress() -> void:
