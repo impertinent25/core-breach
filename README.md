@@ -1,8 +1,10 @@
-# Isis e Maria Flor contra os zumbis fofinhos
+# Maria Flor Adventures
 
 Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque enlouqueceu e quem provou virou zumbi fofinho. A Isis e a loba de pelúcia Maria Flor, que nunca sai do lado dela, entram nos bastidores do carrossel para curar todo mundo.
 
-Esta versão tem a primeira área da fase 1: oito ondas, uns 5 minutos de jogo.
+Esta versão tem a fase 1 com três áreas, cada uma com o cenário de outra cor: os bastidores do carrossel, a sala da calda de menta e a entrada do túnel dos espelhos. São 14 ondas, de 6 a 10 minutos de jogo.
+
+O jogo abre num menu com a logo: Jogar, Roupas, Como jogar, Opções e Sair. Em Roupas dá para ligar a roupa de neon peça por peça na Isis (laço, vestido, mangas, meia-calça, tênis) e na Maria Flor (lacinho e orelhas, pelo, patas, coleira), escolher a cor da luz e misturar com a roupa normal. A escolha fica salva.
 
 ## Como jogar
 
@@ -28,7 +30,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 - Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A espada de lápis (corte, contra-corte e estocada) e a pistola de água (dois esguichos e um jatão) emendam os próprios golpes apertando o botão do brinquedo.
 - Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.
 - Maria Flor morde mais vezes quando a Isis está cercada e, com a tela cheia, solta sozinha o Uivo da Lua: cresce, uiva, atordoa o grupo e atravessa correndo. Ela ajuda, mas o golpe final é da Isis.
-- O caminho da fase aparece no alto da tela, com um ponto por área.
+- O caminho da fase aparece no alto da tela, com um ponto por onda. Ao entrar numa área nova aparece o nome dela.
 - Quem perde as três vidas continua do mesmo ponto, com metade dos pontos.
 
 ## Controle
@@ -67,7 +69,8 @@ As vozes do locutor, dos zumbis e dos visitantes são sintéticas, feitas com o 
 
 - `scripts/`: regras do jogo. `stage.gd` tem as ondas, as caixas e as falas; `actor.gd` é a base de quem luta.
 - `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
-- `tests/`: `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
+- `scripts/outfit.gd` e `flash.gdshader`: a roupa de neon. Cada folha de personagem tem uma irmã `_pecas.png` que diz a que peça cada pixel pertence.
+- `tests/`: `foto_menu.gd` fotografa o menu e as roupas; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
 
 A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
 
@@ -97,6 +100,8 @@ python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
 python3 recolor.py       # zumbis novos: folhas prontas em outra cor
+python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
+python3 logo.py          # logo do menu
 python3 gen_voz.py       # vozes; precisa do kokoro-onnx e do modelo (ver o começo do arquivo)
 ```
 

@@ -13,6 +13,9 @@ static var sfx: int = 5
 static var voice: int = 6
 ## Botões do controle trocados pelo jogador: ação -> número do botão. Vazio usa o padrão.
 static var pad: Dictionary = {}
+## Roupa neon: personagem -> lista de peças ligadas (ver Outfit). light é a cor da luz.
+static var outfit: Dictionary = {}
+static var light: int = 0
 
 static func load_all() -> void:
 	var f := ConfigFile.new()
@@ -25,6 +28,10 @@ static func load_all() -> void:
 	var saved: Variant = f.get_value("controle", "botoes", {})
 	if saved is Dictionary:
 		pad = saved
+	var worn: Variant = f.get_value("roupa", "pecas", {})
+	if worn is Dictionary:
+		outfit = worn
+	light = int(f.get_value("roupa", "luz", 0))
 
 static func save() -> void:
 	var f := ConfigFile.new()
@@ -33,6 +40,8 @@ static func save() -> void:
 	f.set_value("som", "efeitos", sfx)
 	f.set_value("som", "vozes", voice)
 	f.set_value("controle", "botoes", pad)
+	f.set_value("roupa", "pecas", outfit)
+	f.set_value("roupa", "luz", light)
 	f.save(PATH)
 
 ## Volume em decibéis: cada passo muda pouco no alto e mais perto do zero, como o ouvido espera.

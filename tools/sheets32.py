@@ -13,6 +13,18 @@ SHEETS = {
 }
 NECK = {"bocejo": 26, "rodinha": 24, "algodao": 33}       # altura do pescoço, em pixels acima do pé
 
+# Cor marcada -> (cor de verdade, número da peça). Ver as constantes de peças em gen_dolls.py.
+# Isis: 1 laço, 2 vestido, 3 mangas, 4 meia-calça, 5 sapatos. Maria Flor: 1 lacinho e orelhas, 2 pelo, 3 patas, 4 coleira.
+TAG = {"#f7a3be": ("#f7a3bd", 1), "#e86f94": ("#e86f95", 1), "#e86f96": ("#e86f95", 2), "#fffffe": ("#ffffff", 2), "#fff3e9": ("#fff3e8", 3),
+       "#fff3e7": ("#fff3e8", 4), "#e86f97": ("#e86f95", 5), "#fffffd": ("#ffffff", 5),
+       "#f7a3bc": ("#f7a3bd", 1), "#e86f93": ("#e86f95", 1), "#f7a3bb": ("#f7a3bd", 1), "#f3f1f4": ("#f3f1f5", 3), "#f7a3ba": ("#f7a3bd", 4), "#ffc23e": ("#ffc23d", 4)}
+PART = {"isis": {"#f49fb4": 2, "#ffbcc4": 2, "#ffd3d2": 2, "#ffcfcf": 2, "#ffa9b4": 2, "#ffc4c4": 2}, "flor": {"#8d92a6": 2}}
+
+
+def real(k):
+    return TAG[k][0] if k in TAG else k
+
+
 KO = ["k...k", ".k.k.", "..k..", ".k.k.", "k...k"]
 ARC = [".lllll.", "l.....l"]
 I_ON = px32.BK["isis"]["on"]
@@ -72,8 +84,11 @@ def strip(doll, poses, cw, ch, ox, oy, own_sq):
     xx = xx % cw
     v = .2 + l * .74
     r = np.full((ch, W), .5)
+    part = np.zeros((ch, W), np.uint8)
     for i, k in enumerate(ids):
         m = nu == i + 1
+        part[m] = TAG[k][1] if k in TAG else PART.get(doll, {}).get(k, 0)
+        k = real(k)
         if k in ("#4a1c10", "#642a16"):
             v[m] = (v * .86 + .02 + (st - .5) * .5)[m]; r[m] = .2
         elif k in ("#8d92a6", "#f3f1f5"):
@@ -85,9 +100,9 @@ def strip(doll, poses, cw, ch, ox, oy, own_sq):
         else:
             v[m] = (v + (g - .5) * .16)[m]; r[m] = .7
     t = tidy(shade6(v, nu, r), nu, 2)
-    a = compose(nu, t, de, .10, lambda k: CH.get(k) or auto(k), (14, 6, 26))
+    a = compose(nu, t, de, .10, lambda k: CH.get(real(k)) or auto(real(k)), (14, 6, 26))
     faces(a, F)
-    return a
+    return a, part
 
 
 def build(name, only=None):
@@ -101,22 +116,29 @@ def build(name, only=None):
         frames += poses
     rows = -(-len(frames) // cols)
     sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
+    parts = np.zeros((rows * ch, cols * cw), np.uint8)
     for r in range(rows):
         part = frames[r * cols:(r + 1) * cols]
-        sheet[r * ch:(r + 1) * ch, :len(part) * cw] = strip(doll, part, cw, ch, ox, oy, own)
+        sheet[r * ch:(r + 1) * ch, :len(part) * cw], parts[r * ch:(r + 1) * ch, :len(part) * cw] = strip(doll, part, cw, ch, ox, oy, own)
         print(name, r + 1, "/", rows, flush=True)
     info = {"cols": cols, "rows": rows, "w": cw, "h": ch, "ox": ox, "oy": oy, "anims": meta}
     if name in NECK:
         info["neck"] = NECK[name]
-    return Image.fromarray(sheet), info
+    # Folha de peças: o vermelho guarda o número da peça de roupa de cada pixel (vezes 40).
+    mask = np.zeros((*parts.shape, 4), np.uint8)
+    mask[..., 0] = parts * 40
+    mask[..., 3] = 255
+    return Image.fromarray(sheet), info, (Image.fromarray(mask) if parts.any() else None)
 
 
 if __name__ == "__main__":
     only = next((a[5:].split(",") for a in sys.argv if a.startswith("--so=")), None)
     for n in [a for a in sys.argv[1:] if a in SHEETS] or list(SHEETS):
-        im, info = build(n, only)
+        im, info, mask = build(n, only)
         if "--previa" in sys.argv:
             im.save(f"/tmp/prev_{n}.png"); json.dump(info, open(f"/tmp/prev_{n}.json", "w"))
             continue
         im.save(f"{OUT}/{n}.png")
+        if mask:
+            mask.save(f"{OUT}/{n}_pecas.png")
         json.dump(info, open(f"{OUT}/{n}.json", "w"))

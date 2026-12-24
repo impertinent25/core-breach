@@ -9,7 +9,9 @@ const ATTACKERS_EARLY := 2
 const ATTACKERS_LATE := 3
 const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina", "lapis", "agua"]
 ## Canos estourados na parede do fundo, em unidades.
-const FALLS := [350.0, 1280.0]
+const FALLS := [350.0, 1280.0, 2650.0, 3760.0]
+## Peças de parede da fase, da esquerda para a direita: bastidores, menta e túnel dos espelhos.
+const WALLS := ["parede0", "parede1", "parede2", "parede3", "parede_b0", "parede_b1", "parede_c0", "parede_c1"]
 
 var mode: Mode = Mode.TITLE
 var player: Player
@@ -37,6 +39,9 @@ var hits: int = 0
 var best_hits: int = 0
 var rescued: int = 0
 var cured: Array[Actor] = []
+var far: Node2D
+var gear_layer: Node2D
+var zone: int = 0
 var enemy_shots: Array = []
 var hits_timer: float = 0.0
 var last_enemy: Actor = null
@@ -96,6 +101,7 @@ func _ready() -> void:
 	flor = Companion.new()
 	flor.setup(34.0, 32.0)
 	world.add_child(flor)
+	dress()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
 	flor.moon_hit.connect(_on_moon_hit)
@@ -204,13 +210,15 @@ func _layer(factor: float, z: int) -> Node2D:
 
 func _build_scenery() -> void:
 	_picture("brasa", self).z_index = -50
-	_picture("fundo", _layer(0.25, -40))
+	far = _layer(0.25, -40)
+	for t in 3:
+		_picture("fundo", far, Vector2(t * 1350.0, 0)).flip_h = t % 2 == 1      # espelhado, a emenda some
 	# Engrenagens girando devagar atrás da mureta.
 	var back := _layer(0.5, -30)
 	var spec := [["eng_a", 174, 26], ["eng_c", 90, 96], ["eng_b", 126, 40], ["eng_c", 90, 30], ["eng_a", 174, 54], ["eng_b", 126, 84]]
 	var x := 40.0
 	var i := 0
-	while x < 1900.0:
+	while x < (Stage.WIDTH * 0.5 + VIEW_W) * Sheets.PX:
 		var g: Array = spec[i % spec.size()]
 		var s := _picture(g[0], back, Vector2(x, g[2]))
 		s.hframes = 8
@@ -219,6 +227,7 @@ func _build_scenery() -> void:
 		x += g[1] + 60.0 + (i % 3) * 34.0
 		i += 1
 	# Cavalos do carrossel passando pendurados num trilho.
+	gear_layer = back
 	var mid := _layer(0.75, -20)
 	for k in 18:
 		var s := _picture("cavalos", mid)
@@ -227,8 +236,8 @@ func _build_scenery() -> void:
 		horses.append(s)
 	world = Node2D.new()
 	add_child(world)
-	for t in 4:
-		_picture("parede%d" % t, world, Vector2(t * 825.0, 0)).z_index = -10
+	for t in WALLS.size():
+		_picture(WALLS[t], world, Vector2(t * 825.0, 0)).z_index = -10
 	for fall_x in FALLS:
 		var s := _picture("queda", world, Vector2(fall_x * Sheets.PX - 13.0, 94.0))
 		s.region_enabled = true
@@ -245,8 +254,25 @@ func _tick_scenery(delta: float) -> void:
 		g.frame = posmod(int(clock * float(g.get_meta("fps"))), 8)
 	for k in horses.size():
 		# A fila anda sem parar e cada cavalo sobe e desce no seu tempo.
-		var px := fposmod(k * 150.0 - clock * 22.0, 18.0 * 150.0) - 90.0
+		# A fila dá a volta em torno da câmera, para ter cavalo em qualquer ponto da fase.
+		var base := cam_x * 0.75 * Sheets.PX
+		var px := fposmod(k * 150.0 - clock * 22.0 - base, 18.0 * 150.0) + base - 90.0
 		horses[k].position = Vector2(roundf(px), roundf(78.0 + sin(clock * 1.6 + k * 1.9) * 7.0)) * Sheets.ART
+	# O fundo distante muda de cor aos poucos conforme a área; ao entrar numa área, aparece o nome.
+	var tint := Color(1, 1, 1)
+	var here := 0
+	for i in Stage.ZONES.size():
+		var z: Array = Stage.ZONES[i]
+		var k := clampf((cam_x + VIEW_W * 0.5 - float(z[0])) / 220.0, 0.0, 1.0)
+		tint = tint.lerp(z[2], k)
+		if cam_x + VIEW_W * 0.5 >= float(z[0]):
+			here = i
+	far.modulate = tint
+	gear_layer.modulate = tint
+	if here != zone:
+		zone = here
+		if mode == Mode.PLAY:
+			_show_banner("ÁREA %d: %s" % [zone + 1, Stage.ZONES[zone][1]])
 	for s in falls:
 		s.region_rect = Rect2((int(clock * 9.0) % 4) * 40, 0, 40, 88)
 	# Pingos de calda caindo do teto, de vez em quando.
@@ -283,8 +309,10 @@ func _physics_process(delta: float) -> void:
 	var confirm: bool = pad.get("attack", false) or pad.get("jump", false)
 	match mode:
 		Mode.TITLE:
-			if confirm:
-				_start_talk(Stage.INTRO, _begin_play)
+			# O menu principal é da HUD (ver Hud._title_input); aqui as duas só ficam à vontade.
+			_idle_all(delta)
+			if bot.is_valid() and confirm:
+				start_game()
 		Mode.TALK:
 			_tick_talk(delta, confirm)
 			_idle_all(delta)
@@ -305,7 +333,7 @@ func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused:
+	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused and hud.screen == "":
 		get_tree().paused = true
 		hud.open_menu()
 		get_viewport().set_input_as_handled()
@@ -339,6 +367,27 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 			if talk_i >= talk.size():
 				talk_next.call()
 
+func start_game() -> void:
+	if mode == Mode.TITLE:
+		_start_talk(Stage.INTRO, _begin_play)
+
+## Veste as duas com a roupa escolhida no menu.
+func dress() -> void:
+	Outfit.apply(player)
+	Outfit.apply(flor)
+
+## Na tela de roupas as duas vêm para a frente, em tamanho grande.
+func show_wardrobe(on: bool) -> void:
+	player.grow = 2.4 if on else 1.0
+	flor.grow = 2.4 if on else 1.0
+	player.world_x = 44.0 if on else 64.0
+	player.world_z = 6.0 if on else 24.0
+	flor.world_x = 104.0 if on else 34.0
+	flor.world_z = 4.0 if on else 32.0
+	flor.facing = -1 if on else 1
+	player.sync_view()
+	flor.sync_view()
+
 func _begin_play() -> void:
 	audio.say("locutor", "v_loc_inicio")
 	audio.say("isis", "v_isis_inicio")
@@ -355,7 +404,11 @@ func _idle_all(delta: float) -> void:
 		player.vel = Vector2.ZERO
 		player.play("idle")
 	player.sync_view()
-	flor.follow(delta, player)
+	if hud.screen == "roupas":
+		flor.anim_t += delta
+		flor.play("idle")
+	else:
+		flor.follow(delta, player)
 	flor.sync_view()
 	for e in enemies:
 		e.sync_view()

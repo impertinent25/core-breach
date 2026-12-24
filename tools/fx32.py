@@ -214,7 +214,7 @@ def toy(d, p):
 
 def models(name, fn, poses, cw, ch, ox, oy):
     gd.DOLLS["_peca"] = (fn,)
-    a = sh.strip("_peca", poses, cw, ch, ox, oy, True)
+    a = sh.strip("_peca", poses, cw, ch, ox, oy, True)[0]
     strip_out(name, [a[:, i * cw:(i + 1) * cw] for i in range(len(poses))])
 
 
@@ -247,12 +247,12 @@ def portraits():
         base = Image.new("RGBA", (48, 48), (*rgb(bg), 255))
         if b:
             gd.DOLLS["_peca"] = (b,)
-            base.alpha_composite(Image.fromarray(sh.strip("_peca", [{}], 48, 48, 22, 26, True)))
+            base.alpha_composite(Image.fromarray(sh.strip("_peca", [{}], 48, 48, 22, 26, True)[0]))
         else:                                                       # alto-falante do parque
             def spk(d, p):
                 d.cap((0, 0, -30), (0, 0, 0), 3, 3, M("#2c2f6e")); d.obj(unit("cone"), T(18, 0, 6) @ R("Y", -90) @ S(17, 17, 32), M("#ffc23d")); d.ell((17, 0, 6), (4, 14, 14), M("#7a3d1a")); d.ell((-10, 0, 6), 7, M("#e23b4e"))
             gd.DOLLS["_peca"] = (spk,)
-            base.alpha_composite(Image.fromarray(sh.strip("_peca", [{}], 48, 48, 22, 30, True)))
+            base.alpha_composite(Image.fromarray(sh.strip("_peca", [{}], 48, 48, 22, 30, True)[0]))
         out.append(base)
     strip_out("portraits", out)
 

@@ -16,6 +16,7 @@ var portraits: Texture2D
 var arrow: Texture2D
 var fruits: Texture2D
 var toys: Texture2D
+var logo: Texture2D
 var clock: float = 0.0
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _ready() -> void:
 	arrow = Sheets.texture("ui_vai")
 	fruits = Sheets.texture("frutas")
 	toys = Sheets.texture("brinquedos")
+	logo = Sheets.texture("logo")
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -50,8 +52,101 @@ func _close_menu() -> void:
 	Settings.save()
 	get_tree().paused = false
 
+# --- menu principal e roupas ----------------------------------------------
+
+const MAIN := ["JOGAR", "ROUPAS", "COMO JOGAR", "OPÇÕES", "SAIR"]
+
+var main_i: int = 0
+## Tela aberta por cima do menu principal: "" nenhuma, "roupas" ou "ajuda".
+var screen: String = ""
+var wear_i: int = 0
+
+## Linhas da tela de roupas: [personagem, peça] para cada peça, depois luz e voltar.
+func _wear_rows() -> Array:
+	var rows: Array = []
+	for who in ["isis", "flor"]:
+		for i in Outfit.PARTS[who].size():
+			rows.append([who, i])
+		rows.append([who, -1])
+	rows.append(["luz", 0])
+	rows.append(["voltar", 0])
+	return rows
+
+func _title_input(event: InputEvent) -> bool:
+	var ok := event.is_action_pressed("attack") or event.is_action_pressed("jump")
+	var up := event.is_action_pressed("move_up")
+	var down := event.is_action_pressed("move_down")
+	var side := 0
+	if event.is_action_pressed("move_right"):
+		side = 1
+	elif event.is_action_pressed("move_left"):
+		side = -1
+	if not (ok or up or down or side != 0 or event.is_action_pressed("strong")):
+		return false
+	if screen == "ajuda":
+		screen = ""
+		game.audio.sfx("menu", 0.0)
+	elif screen == "roupas":
+		var rows := _wear_rows()
+		if up or down:
+			wear_i = posmod(wear_i + (1 if down else -1), rows.size())
+			game.audio.sfx("menu", 0.0)
+		elif event.is_action_pressed("strong"):
+			_leave_wardrobe()
+		elif ok or side != 0:
+			var row: Array = rows[wear_i]
+			match row[0]:
+				"voltar":
+					_leave_wardrobe()
+				"luz":
+					Settings.light = posmod(Settings.light + (side if side != 0 else 1), Outfit.LIGHTS.size())
+				_:
+					if row[1] < 0:
+						# Liga tudo; se já está tudo ligado, volta para a roupa de sempre.
+						var all_on := true
+						for i in Outfit.PARTS[row[0]].size():
+							all_on = all_on and Outfit.is_on(row[0], i)
+						Outfit.set_all(row[0], not all_on)
+					else:
+						Outfit.toggle(row[0], row[1])
+			if screen == "roupas":
+				game.audio.sfx("pega", 0.0)
+				game.dress()
+	elif up or down:
+		main_i = posmod(main_i + (1 if down else -1), MAIN.size())
+		game.audio.sfx("menu", 0.0)
+	elif ok:
+		match main_i:
+			0:
+				game.start_game()
+			1:
+				screen = "roupas"
+				wear_i = 0
+				game.show_wardrobe(true)
+			2:
+				screen = "ajuda"
+			3:
+				get_tree().paused = true
+				open_menu()
+			4:
+				Settings.save()
+				get_tree().quit()
+		game.audio.sfx("pega", 0.0)
+	return true
+
+func _leave_wardrobe() -> void:
+	screen = ""
+	Settings.save()
+	game.show_wardrobe(false)
+	game.audio.sfx("menu", 0.0)
+
 func _input(event: InputEvent) -> void:
 	if not get_tree().paused:
+		if game.mode == 0:
+			game._input(event)      # quem aperta primeiro decide as dicas: teclado ou controle
+		if game.mode == 0 and _title_input(event):
+			get_viewport().set_input_as_handled()
+			queue_redraw()
 		return
 	if remap_i >= 0:
 		_remap_input(event)
@@ -192,12 +287,29 @@ func _draw() -> void:
 		PixelFont.centered(self, 62, game.banner, CREAM)
 
 func _draw_title() -> void:
-	_dim(0.6)
+	if screen == "roupas":
+		_draw_wardrobe()
+		return
+	_dim(0.55)
+	if screen == "ajuda":
+		_draw_help()
+		return
 	var bob := roundf(sin(clock * 2.0) * 2.0)
-	_box(Rect2(104, 22 + bob, 272, 58), PINK, CREAM)
-	PixelFont.centered(self, 24 + bob, "ISIS E MARIA FLOR", CREAM, 2)
-	PixelFont.centered(self, 46 + bob, "CONTRA OS ZUMBIS FOFINHOS", Color("ffd0e2"))
-	PixelFont.centered(self, 62 + bob, "FASE 1: BASTIDORES DO CARROSSEL", GOLD)
+	draw_texture(logo, Vector2(90, 14 + bob))
+	PixelFont.centered(self, 124, "ISIS E MARIA FLOR CONTRA OS ZUMBIS FOFINHOS", Color("ffd0e2"))
+	_box(Rect2(176, 142, 128, 94), Color("2b2036"), CREAM)
+	for i in MAIN.size():
+		var y := 148 + i * 17
+		var on := i == main_i
+		if on:
+			draw_rect(Rect2(180, y - 1, 120, 15), PINK)
+			PixelFont.draw(self, Vector2(186, y), ">", GOLD)
+		PixelFont.draw(self, Vector2(200, y), MAIN[i], GOLD if on else CREAM)
+	PixelFont.centered(self, 246, "%s ESCOLHE   %s: PAUSA E VOLUME" % [game.label("attack"), game.label("pause")], Color("b9a8c9"))
+
+func _draw_help() -> void:
+	_box(Rect2(70, 24, 340, 222), Color("2b2036"), CREAM)
+	PixelFont.centered(self, 30, "COMO JOGAR", GOLD, 2)
 	var pad: bool = game.using_pad
 	var rows := [
 		["DIRECIONAL OU ANALÓGICO" if pad else "WASD OU SETAS", "ANDAR (2 TOQUES OU %s: CORRER)" % game.label("run")],
@@ -208,13 +320,51 @@ func _draw_title() -> void:
 		[game.label("toy_prev") + " " + game.label("toy_next"), "TROCAR DE BRINQUEDO"],
 		[game.label("special"), "ESPECIAL (10 FRUTAS)"]]
 	for i in rows.size():
-		var y := 94 + i * 14
-		PixelFont.draw(self, Vector2(196 - PixelFont.width(rows[i][0]), y), rows[i][0], GOLD)
-		PixelFont.draw(self, Vector2(206, y), rows[i][1], CREAM)
-	PixelFont.centered(self, 198, "MISTURE %s E %s PARA FAZER COMBOS!" % [game.label("attack"), game.label("strong")], TEAL)
+		var y := 62 + i * 16
+		PixelFont.draw(self, Vector2(212 - PixelFont.width(rows[i][0]), y), rows[i][0], GOLD)
+		PixelFont.draw(self, Vector2(222, y), rows[i][1], CREAM)
+	PixelFont.centered(self, 182, "MISTURE %s E %s: CADA COMBO SAI DIFERENTE!" % [game.label("attack"), game.label("strong")], TEAL)
+	PixelFont.centered(self, 200, "A MARIA FLOR AJUDA SOZINHA E UIVA QUANDO APERTA.", TEAL)
 	if _blink():
-		PixelFont.centered(self, 222, "APERTE %s PARA COMEÇAR" % game.label("attack"), GOLD)
-	PixelFont.centered(self, 240, "%s: PAUSA, VOLUME E CONTROLE" % game.label("pause"), Color("b9a8c9"))
+		PixelFont.centered(self, 226, "%s PARA VOLTAR" % game.label("attack"), GOLD)
+
+## Roupas: as duas ficam à esquerda, em tamanho grande, e mudam na hora.
+func _draw_wardrobe() -> void:
+	draw_rect(Rect2(214, 0, 266, H), Color(INK, 0.88))
+	draw_rect(Rect2(212, 0, 2, H), CREAM)
+	PixelFont.draw(self, Vector2(228, 8), "ROUPAS", GOLD, 2)
+	var rows := _wear_rows()
+	var y := 34
+	var last := ""
+	for i in rows.size():
+		var row: Array = rows[i]
+		var who: String = row[0]
+		if Outfit.PARTS.has(who) and who != last:
+			PixelFont.draw(self, Vector2(228, y), Outfit.NAMES[who], TEAL)
+			y += 14
+		last = who
+		if who in ["luz", "voltar"] and last != "x":
+			y += 4
+		var on := i == wear_i
+		var color := GOLD if on else CREAM
+		if on:
+			draw_rect(Rect2(224, y - 1, 246, 14), Color("5a3a78"))
+			PixelFont.draw(self, Vector2(228, y), ">", GOLD)
+		if who == "voltar":
+			PixelFont.draw(self, Vector2(242, y), "VOLTAR", color)
+		elif who == "luz":
+			PixelFont.draw(self, Vector2(242, y), "COR DA LUZ", color)
+			draw_rect(Rect2(370, y + 1, 12, 10), INK)
+			draw_rect(Rect2(371, y + 2, 10, 8), Outfit.light())
+			PixelFont.draw(self, Vector2(388, y), str(Outfit.LIGHTS[Settings.light][0]), color)
+		elif row[1] < 0:
+			PixelFont.draw(self, Vector2(242, y), "TUDO NEON / TUDO NORMAL", color)
+		else:
+			PixelFont.draw(self, Vector2(242, y), str(Outfit.PARTS[who][row[1]]), color)
+			var neon := Outfit.is_on(who, row[1])
+			PixelFont.draw(self, Vector2(388, y), "NEON" if neon else "NORMAL", Outfit.light() if neon else Color("b9a8c9"))
+		y += 14
+	PixelFont.draw(self, Vector2(228, 254), "%s: TROCAR   %s: VOLTAR" % [game.label("attack"), game.label("strong")], Color("b9a8c9"))
 
 func _draw_status() -> void:
 	var p: Player = game.player

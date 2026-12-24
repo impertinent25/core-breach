@@ -2,7 +2,10 @@ class_name Stage
 extends RefCounted
 ## Dados da fase 1: os bastidores do carrossel.
 
-const WIDTH := 2200.0
+const WIDTH := 4400.0
+## Áreas da fase: [começo, nome, cor que tinge o fundo distante]. As paredes mudam junto (ver Game.WALLS).
+const ZONES := [[0.0, "BASTIDORES DO CARROSSEL", Color(1, 1, 1)], [2200.0, "SALA DA CALDA DE MENTA", Color(0.62, 1.0, 0.82)],
+	[3300.0, "ENTRADA DO TÚNEL DOS ESPELHOS", Color(0.7, 0.85, 1.25)]]
 const VIEW_W := 320.0
 
 ## Cada trava segura a câmera em "cam" e solta os grupos em ordem; "talk" abre uma conversa antes.
@@ -45,17 +48,55 @@ const WAVES := [
 		[["bolinha", "T", 10.0], ["bolinha", "T", 22.0], ["bolinha", "T", 34.0], ["bolinha", "T", 46.0], ["bocejo", "E", 26.0]]]},
 	{"cam": 1880.0, "talk": [
 		[2, "ALTO-FALANTE", "ATENÇÃO: MUITOS ZUMBIS FOFINHOS NA SAÍDA DOS BASTIDORES."],
-		[0, "ISIS", "É A ÚLTIMA TURMA. COM A GENTE NINGUÉM FICA DOENTE!"]],
+		[0, "ISIS", "É A ÚLTIMA TURMA DESTA SALA. COM A GENTE NINGUÉM FICA DOENTE!"]],
 		"groups": [
 		[["algodao", "D", 14.0], ["bocejo", "E", 26.0], ["bocejo", "D", 40.0], ["rodinha", "E", 12.0]],
 		[["rodinha", "D", 10.0], ["rodinha", "E", 20.0], ["rodinha", "D", 32.0], ["rodinha", "E", 44.0]],
 		[["chiclete", "E", 20.0], ["algodao", "D", 38.0], ["pipoca", "T", 14.0], ["pipoca", "T", 44.0]],
 		[["bocejo", "D", 14.0], ["bocejo", "E", 26.0], ["bocejo", "D", 38.0], ["bolinha", "T", 20.0], ["gelado", "T", 34.0], ["pirulito", "E", 46.0]]]},
+	# --- sala da calda de menta ---
+	{"cam": 2270.0, "talk": [
+		[1, "MARIA FLOR", "AU? (AQUI TUDO TEM CHEIRO DE MENTA!)"],
+		[0, "ISIS", "É A SALA DA CALDA. OLHA OS GELADOS: ELES JOGAM DE LONGE!"]],
+		"groups": [
+		[["gelado", "D", 12.0], ["gelado", "D", 40.0], ["bocejo", "E", 26.0], ["pipoca", "T", 30.0]],
+		[["pirulito", "D", 18.0], ["pirulito", "E", 38.0], ["gelado", "D", 46.0]],
+		[["pipoca", "T", 10.0], ["pipoca", "T", 22.0], ["pipoca", "T", 34.0], ["pipoca", "T", 46.0], ["rodinha", "D", 26.0]]]},
+	{"cam": 2580.0, "groups": [
+		[["chiclete", "D", 24.0], ["gelado", "E", 10.0], ["gelado", "E", 44.0]],
+		[["bocejo", "D", 12.0], ["bocejo", "E", 28.0], ["pirulito", "D", 44.0], ["pirulito", "E", 16.0]],
+		[["algodao", "E", 30.0], ["pipoca", "D", 12.0], ["pipoca", "D", 44.0], ["pipoca", "T", 28.0]]]},
+	{"cam": 2880.0, "groups": [
+		[["rodinha", "D", 10.0], ["rodinha", "E", 24.0], ["pirulito", "D", 38.0], ["gelado", "E", 46.0]],
+		[["chiclete", "E", 18.0], ["algodao", "D", 38.0]],
+		[["gelado", "D", 10.0], ["gelado", "E", 28.0], ["gelado", "D", 46.0], ["bolinha", "T", 20.0], ["bolinha", "T", 36.0]]]},
+	# --- entrada do túnel dos espelhos ---
+	{"cam": 3370.0, "talk": [
+		[2, "ALTO-FALANTE", "VOCÊS CHEGARAM À ENTRADA DO TÚNEL DOS ESPELHOS. CUIDADO: TEM ZUMBI EM DOBRO!"],
+		[1, "MARIA FLOR", "GRRR... AUUU! (DEIXA COMIGO, EU UIVO!)"]],
+		"groups": [
+		[["bocejo", "D", 10.0], ["bocejo", "E", 10.0], ["bocejo", "D", 42.0], ["bocejo", "E", 42.0], ["pirulito", "D", 26.0]],
+		[["gelado", "D", 14.0], ["gelado", "E", 38.0], ["pipoca", "T", 20.0], ["pipoca", "T", 32.0], ["rodinha", "E", 26.0]],
+		[["chiclete", "D", 16.0], ["chiclete", "E", 36.0]]]},
+	{"cam": 3680.0, "groups": [
+		[["pirulito", "D", 10.0], ["pirulito", "E", 22.0], ["pirulito", "D", 34.0], ["pirulito", "E", 46.0]],
+		[["algodao", "D", 14.0], ["gelado", "E", 30.0], ["gelado", "D", 44.0], ["bolinha", "T", 24.0]],
+		[["pipoca", "D", 12.0], ["pipoca", "E", 12.0], ["pipoca", "D", 40.0], ["pipoca", "E", 40.0], ["pipoca", "T", 20.0], ["pipoca", "T", 32.0]]]},
+	{"cam": 4000.0, "talk": [
+		[0, "ISIS", "A PORTA DO TÚNEL É ALI! SÓ FALTA ESSA TURMA, MARIA FLOR."],
+		[1, "MARIA FLOR", "AU AU AU! (VAMOS JUNTAS!)"]],
+		"groups": [
+		[["chiclete", "D", 14.0], ["gelado", "E", 26.0], ["gelado", "D", 40.0], ["pirulito", "E", 12.0]],
+		[["rodinha", "D", 10.0], ["pirulito", "E", 20.0], ["rodinha", "D", 32.0], ["pirulito", "E", 44.0], ["pipoca", "T", 26.0]],
+		[["chiclete", "E", 20.0], ["algodao", "D", 38.0], ["gelado", "T", 14.0], ["gelado", "T", 44.0]],
+		[["bocejo", "D", 14.0], ["bocejo", "E", 26.0], ["bocejo", "D", 38.0], ["pipoca", "T", 20.0], ["pipoca", "T", 34.0], ["pirulito", "E", 46.0]]]},
 ]
 
 ## Caixas de brindes: [x, z, item]. "maca" cura; os outros são brinquedos; "sorte" sorteia um brinquedo.
 const PROPS := [[215.0, 49.0, "vacina"], [470.0, 48.0, "lapis"], [700.0, 49.0, "maca"], [790.0, 48.0, "pato"], [1010.0, 49.0, "agua"], [1085.0, 48.0, "maca"],
-	[1300.0, 49.0, "giz"], [1420.0, 48.0, "vacina"], [1570.0, 49.0, "bolhas"], [1690.0, 48.0, "sorte"], [1840.0, 49.0, "maca"], [1960.0, 48.0, "sorte"], [2110.0, 49.0, "vacina"]]
+	[1300.0, 49.0, "giz"], [1420.0, 48.0, "vacina"], [1570.0, 49.0, "bolhas"], [1690.0, 48.0, "sorte"], [1840.0, 49.0, "maca"], [1960.0, 48.0, "sorte"], [2110.0, 49.0, "vacina"],
+	[2400.0, 48.0, "agua"], [2540.0, 49.0, "maca"], [2760.0, 48.0, "sorte"], [2990.0, 49.0, "maca"], [3150.0, 48.0, "lapis"], [3480.0, 49.0, "maca"],
+	[3600.0, 48.0, "sorte"], [3820.0, 49.0, "vacina"], [3960.0, 48.0, "maca"], [4180.0, 49.0, "sorte"], [4300.0, 48.0, "maca"]]
 
 ## Falas: [retrato, nome, texto]. Retratos: 0 Isis, 1 Maria Flor, 2 alto-falante.
 const INTRO := [

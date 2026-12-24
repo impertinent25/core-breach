@@ -11,6 +11,14 @@ HAIR = ("#4a1c10", .45, 0, .12)
 WHITE, BLACK = ("#ffffff", .25, .12), ("#1c1018", .25)
 PINK, ROSE, DEEP = ("#f7a3bd", .45), ("#ffcfcf", .7), ("#e86f95", .5)
 CREAM = ("#fff3e8", .7)
+# Peças de roupa: a mesma cor com um número a menos ou a mais no fim. O desenho sai igual, mas a
+# folha de peças (sheets32.py) sabe a qual peça cada pixel pertence, para o jogo trocar a roupa.
+BOW_A, BOW_B = ("#f7a3be", .45), ("#e86f94", .5)          # laço
+WAIST, SPARK = ("#e86f96", .5), ("#fffffe", .1, 1.2)      # cintura e brilhos do vestido
+SLEEVE, TIGHTS = ("#fff3e9", .7), ("#fff3e7", .7)          # mangas e meia-calça
+SHOE, SHOE_W = ("#e86f97", .5), ("#fffffd", .25, .12)      # sapatos
+F_BOW_A, F_BOW_B, F_EAR = ("#f7a3bc", .45), ("#e86f93", .5), ("#f7a3bb", .45)   # lacinho e orelhas da Maria Flor
+F_PAW, F_COLLAR, F_TAG = ("#f3f1f4", .85), ("#f7a3ba", .45), ("#ffc23e", .3, 0, .3)
 RED, GOLD, WOOD = ("#e23b4e", .3, 0, .5), ("#ffc23d", .3, 0, .3), ("#c98a4b", .55)
 
 
@@ -171,16 +179,16 @@ def isis(d, p):
     # pernas com meia-calça e sapatinho
     for ang, y in ((g["ll"], 5), (g["rl"], -5)):
         k = g.get("legk", 1.0) if y < 0 else 1.0          # perna da frente estica no chute
-        f = limb(d, (hip[0], y, hip[2]), *ang, 9.5 * k, 9 * k, (4.4, 3.8, 3.4), CREAM)
+        f = limb(d, (hip[0], y, hip[2]), *ang, 9.5 * k, 9 * k, (4.4, 3.8, 3.4), TIGHTS)
         fa = radians(ang[1] * .6)
-        d.obj(unit("sphere"), T(f[0] + 2.4 * cos(fa), y, f[2] - .4) @ R("Y", -ang[1] * .6) @ S(6.2, 4.2, 3.7), M(DEEP))
-        d.ell((f[0] + 4.5, y, f[2] + 2.6), (1.5, 2.2, 1.2), M(WHITE))
+        d.obj(unit("sphere"), T(f[0] + 2.4 * cos(fa), y, f[2] - .4) @ R("Y", -ang[1] * .6) @ S(6.2, 4.2, 3.7), M(SHOE))
+        d.ell((f[0] + 4.5, y, f[2] + 2.6), (1.5, 2.2, 1.2), M(SHOE_W))
     # saia de tule em camadas, na inclinação do quadril
     keep = d.m.copy()
     d.m = d.m @ T(*hip) @ R("Y", g["lean"] * .5)
     for i, (r1, z, c) in enumerate(((16.5, -10.5, "#f49fb4"), (18.5, -8.2, "#ffbcc4"), (17, -4.6, "#ffd3d2"))):
         d.frill(6.5 - i * .3, z, 6.4, r1, mat(c, .8), 9 + i * 2, .13, g["phase"] + i * 1.7, g["sway"])
-    d.ell((0, 0, 6), (7.2, 7.4, 2.6), M(DEEP))
+    d.ell((0, 0, 6), (7.2, 7.4, 2.6), M(WAIST))
     d.m = keep
     # tronco: blusa clara, colete com babados e brilhos
     d.cap(pol(hip, 180 - g["lean"], 6), chest, 7.2, 6.8, M(ROSE))
@@ -190,7 +198,7 @@ def isis(d, p):
             d.ell((q[0] + dx - i * .15, y + (i % 2) * .8, q[2]), (2.0, 3.0, 2.1), mat("#ffa9b4" if i % 2 else "#ffc4c4", .85))
     for i in range(5):
         q = pol(hip, 180 - g["lean"], 9 + i * 2.6)
-        d.ell((q[0] + 3.4 - i * .3, -6.7, q[2] + (i % 2)), .8, mat("#ffffff", .1, 1.2))
+        d.ell((q[0] + 3.4 - i * .3, -6.7, q[2] + (i % 2)), .8, M(SPARK))
     d.cap((chest[0], 0, chest[2] + 1), neck, 4.6, 3.6, M(CREAM))
     # cabelo comprido e ondulado nas costas
     h = g["hair"]
@@ -219,9 +227,9 @@ def isis(d, p):
         # laço rosa
         bow = T(6.5, -14.5, 14.5) @ R("X", 40) @ R("Z", 52) @ S(1.15, 1.15, 1.15)
         for s in (-1, 1):
-            d.obj(unit("sphere"), bow @ T(s * 6, 0, 1) @ R("Y", s * 24) @ S(6.4, 2.8, 5), M(PINK))
-            d.obj(unit("sphere"), bow @ T(s * 4, 0, -5) @ R("Y", s * -30) @ S(2, 1.6, 5), M(DEEP))
-        d.obj(unit("sphere"), bow @ S(2.7, 3.2, 2.9), M(DEEP))
+            d.obj(unit("sphere"), bow @ T(s * 6, 0, 1) @ R("Y", s * 24) @ S(6.4, 2.8, 5), M(BOW_A))
+            d.obj(unit("sphere"), bow @ T(s * 4, 0, -5) @ R("Y", s * -30) @ S(2, 1.6, 5), M(BOW_B))
+        d.obj(unit("sphere"), bow @ S(2.7, 3.2, 2.9), M(BOW_B))
     # braços: manga clara com pintinhas coloridas
     ls, rs = (chest[0], 7.4, chest[2] - 2), (chest[0], -7.4, chest[2] - 2)
     hands = []
@@ -233,11 +241,11 @@ def isis(d, p):
             e = (hx + sin(a) * u, -3 + (1.5 if s is ls else -1.5), hz - cos(a) * u)
             mid = [(s[i] + e[i]) / 2 for i in range(3)]
             mid[1] += 3 if s is ls else -3
-            d.cap(s, mid, 4, 3.6, M(CREAM)); d.cap(mid, e, 3.6, 3, M(CREAM)); hands.append(e)
+            d.cap(s, mid, 4, 3.6, M(SLEEVE)); d.cap(mid, e, 3.6, 3, M(SLEEVE)); hands.append(e)
     else:
         for s, ang, y in ((ls, g["la"], 3), (rs, g["ra"], -4)):
             k = g["arm"] if s is rs else 1.0
-            hands.append(limb(d, s, *ang, 9 * k, 9 * k, (4, 3.5, 3.1), CREAM, None, y))
+            hands.append(limb(d, s, *ang, 9 * k, 9 * k, (4, 3.5, 3.1), SLEEVE, None, y))
     for i, e in enumerate(hands):
         d.ell(e, (3.7, 3.4, 3.6), M(SKIN))
 
@@ -310,7 +318,7 @@ def flor(d, p):
     d.m = T(g["off"][0], 0, g["off"][1]) @ T(0, 0, b) @ R("Y", g["rot"]) @ T(0, 0, -b)
     for x, a, y in ((6, g["fl"], 4), (6, -g["fl"], -4), (-7, g["bl"], 4.4), (-7, -g["bl"], -4.4)):
         f = limb(d, (x, y, b - 2 - (4 if x < 0 and g["sit"] else 0)), a, a * .6, 4.6, 4.2, (3.6, 3.2, 3.1), FUR)
-        d.ell((f[0] + 1, y, f[2] - .6), (3.7, 3.3, 2.7), M(FUR2))
+        d.ell((f[0] + 1, y, f[2] - .6), (3.7, 3.3, 2.7), M(F_PAW))
     d.cap((-7, 0, b - (4 if g["sit"] else 0)), (6, 0, b + 2), 7.4, 7.4, M(FUR))
     d.ell((3, 0, b - 2), (9, 6.4, 6), M(FUR2))
     a = radians(g["tail"])
@@ -322,7 +330,7 @@ def flor(d, p):
         d.ell((0, 0, 0), r, M(FUR))
         for s in (-1, 1):
             d.obj(unit("cone"), T(-2, 7.5 * s, 6) @ R("X", -16 * s) @ R("Y", -g["ears"]) @ S(4.4, 5, 13), M(FUR))
-            d.obj(unit("cone"), T(-.2, 7.5 * s, 7) @ R("X", -16 * s) @ R("Y", 5 - g["ears"]) @ S(3, 3.2, 9), M(PINK))
+            d.obj(unit("cone"), T(-.2, 7.5 * s, 7) @ R("X", -16 * s) @ R("Y", 5 - g["ears"]) @ S(3, 3.2, 9), M(F_EAR))
             d.ell((5, 6.6 * s, -4), (6, 5.6, 5.4), M(FUR2))
         d.ell((9.5, 0, -3.5), (6.4, 5.4, 4.6), M(FUR2))
         d.ell((15.2, 0, -1.6), (2, 2.6, 1.9), M(BLACK))
@@ -331,9 +339,9 @@ def flor(d, p):
             d.ell((12, 0, -8), (3.4, 3, 3.4), mat("#a83a50", .5))
         elif g["face"] == "bite":
             d.ell((11, 0, -8), (4.2, 3.4, 2.4), mat("#a83a50", .5))
-        d.ell((-3, -7, 11), (3.6, 3, 2.4), M(DEEP)); d.ell((3, -7, 11.6), (3.6, 3, 2.4), M(DEEP)); d.ell((0, -8, 11.4), 1.8, M(PINK))
-    d.obj(unit("torus"), T(8, 0, b + 5) @ R("Y", 35) @ S(7, 7, 5), M(PINK))
-    d.ell((14, -1, b + 2), 2.2, M(GOLD))
+        d.ell((-3, -7, 11), (3.6, 3, 2.4), M(F_BOW_B)); d.ell((3, -7, 11.6), (3.6, 3, 2.4), M(F_BOW_B)); d.ell((0, -8, 11.4), 1.8, M(F_BOW_A))
+    d.obj(unit("torus"), T(8, 0, b + 5) @ R("Y", 35) @ S(7, 7, 5), M(F_COLLAR))
+    d.ell((14, -1, b + 2), 2.2, M(F_TAG))
 
 
 def flor_anims():
