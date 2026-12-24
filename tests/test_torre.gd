@@ -31,10 +31,43 @@ func _run() -> void:
 				if not await _jump(p, lids[k], lids[k + 1], z, hold):
 					fails += 1
 					print("CAIU: tampa %d para %d, z=%d, botão por %d quadros" % [k, k + 1, z, hold])
+	# Uma cena que troca o gesto da Maria Flor no meio da mordida não pode deixá-la parada para trás.
+	game.flor.state = Actor.State.ATTACK
+	game.flor.play("happy")
+	for i in 3:
+		await physics_frame
+	if game.flor.state == Actor.State.ATTACK:
+		fails += 1
+		print("PRESA: a Maria Flor não voltou a seguir a Isis")
+	if not await _land(p):
+		fails += 1
+		print("PRESA: o balão chegou e o cesto não abriu")
 	print("TORRE_OK" if fails == 0 else "TORRE_FALHOU %d" % fails)
 	game.queue_free()
 	await process_frame
 	quit(mini(fails, 1))
+
+## Um morcegoma que ninguém alcança não pode deixar a Isis presa no cesto para sempre.
+func _land(p: Player) -> bool:
+	game.poco.call_basket()
+	var b: Dictionary = game.poco.basket
+	input = {"dir": Vector2.ZERO}
+	game.poco.climbing = false
+	game.poco.sky_i = CenaPoco.SKY.size()
+	game.poco.flying = true
+	game.poco.from_x = b["x"]
+	game.poco.air_t = CenaPoco.FLIGHT - 1.0
+	p.plat = b
+	p.ground = b["top"]
+	var e: Enemy = game._add_enemy("morcegoma", game.cam_x - 60.0, 30.0)
+	e.max_hp = 999
+	e.hp = 999
+	for f in 60 * 14:
+		p.hp = p.max_hp
+		await physics_frame
+		if game.poco.landed:
+			return game.enemies.is_empty()
+	return false
 
 func _jump(p: Player, a: Dictionary, b: Dictionary, z: float, hold: int) -> bool:
 	for e in game.enemies:

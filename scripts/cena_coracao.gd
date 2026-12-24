@@ -112,12 +112,12 @@ func tick(delta: float) -> void:
 	match step:
 		"chega":
 			g.idle_two(delta)
-			g.torre.cover(1.0 + clampf(t / 0.9, 0.0, 1.0))
+			g.torre.sweep(clampf(t / 1.2, 0.0, 1.0), false)
 			boss.tick(delta, g.player)
 			if t > 1.0:
 				boss.play("idle")
 			if t > 1.5:
-				g.torre.cover(2.0)
+				g.torre.drop_map()
 				step = "fala"
 		"fala":
 			# A conversa da onda abre sozinha; depois dela as frutas voam.
@@ -476,7 +476,7 @@ func _sneeze(delta: float) -> void:
 		boss.play("stun")
 		boss.grow = 1.0 + 0.09 * smoothstep(0.9, 1.7, t)
 	else:
-		boss.play("attack")
+		boss.play("stun")
 		boss.grow = maxf(1.0 - (t - 1.75) * 1.5, 0.22)
 		if fmod(t, 0.12) < delta and t < 2.4:
 			g._add_fx("fx_confete", BOSS.x - 30.0, 100.0, 420, {"frame": randi() % 4, "life": 1.2, "vx": randf_range(-170.0, 20.0), "vy": randf_range(-150.0, -30.0), "g": 260.0})

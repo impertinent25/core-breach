@@ -22,16 +22,16 @@ const TYPES := {
 	"morcegoma": {"name": "MORCEGOMA", "small": true, "fly": true, "hover": 50.0, "hp": 4, "speed": 64.0, "range": 26.0, "windup": 0.4, "cool": 1.6, "half": 9.0, "tall": 20.0, "score": 220, "fruit": 2, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 110.0, "sound": "mordida"}},
 	# Os quatro capangas do Sorvetão, um por área.
-	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 120, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
+	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 104, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 46.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
 	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 130, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
-	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 136, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
+	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 112, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
 	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 106, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
 	# Não anda nem ataca sozinho: quem manda nele é a CenaCoracao.
-	"coracao": {"name": "CORAÇÃO DA MÁQUINA", "boss": true, "still": true, "hp": 130, "speed": 0.0, "range": 0.0, "windup": 1.0, "cool": 1.0, "half": 48.0, "tall": 116.0, "score": 10000, "fruit": 0, "cures": false, "move": {}},
+	"coracao": {"name": "CORAÇÃO DA MÁQUINA", "boss": true, "still": true, "hp": 96, "speed": 0.0, "range": 0.0, "windup": 1.0, "cool": 1.0, "half": 48.0, "tall": 116.0, "score": 10000, "fruit": 0, "cures": false, "move": {}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
 }

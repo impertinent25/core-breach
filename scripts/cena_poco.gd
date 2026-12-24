@@ -10,7 +10,7 @@ const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""],
 const VALVES := [2, 4, 8]
 const GUESTS := {3: ["morcegoma"], 6: ["morcegoma", "morcegoma"], 7: ["bolinha"], 9: ["morcegoma"]}
 ## Voo: quanto tempo leva e o que aparece em cada momento.
-const FLIGHT := 32.0
+const FLIGHT := 28.0
 const SKY := [[2.0, "moedas"], [4.0, "bando", 2], [9.0, "vento"], [10.0, "fogos"], [11.5, "fogos"], [13.0, "moedas"], [15.0, "bando", 3], [18.0, "fogos"], [19.5, "fogos"], [20.0, "vento"], [21.0, "estrela"], [24.0, "bando", 2]]
 
 var g: Node2D
@@ -34,6 +34,8 @@ var basket_front: Sprite2D
 var basket_ropes: Sprite2D
 var flying: bool = false
 var landed: bool = false
+## Há quanto tempo o cesto chegou e ainda espera os morcegomas.
+var wait_t: float = 0.0
 var air_t: float = 0.0
 var sky_i: int = 0
 var gust: float = 0.0
@@ -300,6 +302,15 @@ func _tick_flight(delta: float) -> void:
 	while sky_i < SKY.size() and air_t >= float(SKY[sky_i][0]):
 		_sky(SKY[sky_i])
 		sky_i += 1
+	if k >= 1.0 and not g.enemies.is_empty():
+		# O cesto só abre sem morcegoma por perto. Quem ficou longe volta para o alcance; quem demora foge, e ninguém fica preso.
+		wait_t += delta
+		for e: Enemy in g.enemies:
+			e.world_x = clampf(e.world_x, basket["x"] - 14.0, basket["x"] + basket["w"] + 14.0)
+			if wait_t > 7.0 and not e.gone:
+				g._puff(e.world_x, e.feet_y() - 12.0, e.z_index, 3)
+				e.dead = true
+				e.gone = true
 	if k >= 1.0 and g.enemies.is_empty():
 		flying = false
 		landed = true

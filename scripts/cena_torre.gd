@@ -23,7 +23,6 @@ const CREWS := [
 ## Nuvens que servem de chão no topo: [x na tela, altura do pé].
 const PUFFS := [[14.0, 20.0], [120.0, 44.0], [226.0, 20.0]]
 const CLOUD_HP := 4
-const PINKS := [Color("ff9cc8"), Color("ffb8d8"), Color("ffd8ea")]
 
 var g: Node2D
 var step: String = "espera"
@@ -51,11 +50,12 @@ var lean_t: float = 5.0
 var ball_t: float = 0.0
 var balls: Array[Dictionary] = []
 var over_t: float = 0.0
-## Virada: peças, mapa do parque e a cortina de nuvens.
+## Virada: peças, mapa do parque (dentro de uma janela que abre e fecha) e o banco de nuvens que passa na borda dela.
 var pieces: Array[Sprite2D] = []
 var map: Array[Sprite2D] = []
 var lights: Array[Sprite2D] = []
-var curtain: Array[Polygon2D] = []
+var view: Control
+var bank: Array[Sprite2D] = []
 var beat: int = 0
 
 func _init(game: Node2D) -> void:
@@ -103,13 +103,18 @@ func _init(game: Node2D) -> void:
 	ride = g._picture("nuvem", g.world)
 	ride.hframes = 5
 	ride.visible = false
-	for i in 3:
-		var c := Polygon2D.new()
-		c.color = PINKS[i]
-		c.z_index = 945 + i
+	view = Control.new()
+	view.clip_contents = true
+	view.visible = false
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.add_child(view)
+	for i in 30:
+		var c: Sprite2D = g._picture("nuvem", g)
+		c.hframes = 5
+		c.centered = true
+		c.z_index = 945 + i / 10
 		c.visible = false
-		g.add_child(c)
-		curtain.append(c)
+		bank.append(c)
 
 static func _disc(rx: float, ry: float, n: int) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -312,7 +317,9 @@ func _roof(delta: float) -> void:
 	if g.wave > 10:
 		over_t += delta
 		lean_to = 0.0
-		if over_t > 1.3 and g.player.height <= 0.0 and not g.player.dead:
+		# O Barão curado se despede antes; o corpo dele não pode sobrar na sala da máquina.
+		var clear: bool = g.enemies.is_empty() and g.cured.is_empty() or over_t > 5.0
+		if over_t > 1.3 and clear and g.player.height <= 0.0 and not g.player.dead:
 			_start_turn()
 
 ## Nuvem-chão: balança, sobe quando leva pancada e some com água, para voltar pouco depois.
@@ -495,6 +502,12 @@ const ORGAN_T := [3.3, 3.85, 4.4, 4.95]
 
 func _start_turn() -> void:
 	step = "virada"
+	for e in g.enemies:
+		e.queue_free()
+	for a in g.cured:
+		a.queue_free()
+	g.enemies.clear()
+	g.cured.clear()
 	t = 0.0
 	beat = 0
 	clear_balls()
@@ -508,13 +521,13 @@ func _start_turn() -> void:
 		s.z_index = 940
 		pieces.append(s)
 	for i in 2:
-		var m: Sprite2D = g._picture("mapa%d" % i, g)
+		var m: Sprite2D = g._picture("mapa%d" % i, view)
 		m.centered = true
 		m.z_index = 930 + i * 5
 		m.visible = false
 		map.append(m)
 	for i in 5:
-		var s: Sprite2D = g._picture("mapa1", g)
+		var s: Sprite2D = g._picture("mapa1", view)
 		s.centered = true
 		s.region_enabled = true
 		var r: Rect2 = ORGANS[mini(i, 3)] if i < 4 else Rect2(334, 0, 90, 226)
@@ -541,18 +554,17 @@ func _turn(delta: float) -> void:
 		beat = 1
 		g._strip("fx_howl", g.cam_x + 160.0, 74.0, 600, 12.0)
 		g.audio.sfx("nuvem_puf")
-	# Nuvens sobem, abrem sobre o parque visto de cima, e no fim fecham de novo.
-	cover(clampf((t - 1.5) / 0.9, 0.0, 1.0) + clampf((t - 2.5) / 0.8, 0.0, 1.0) if t < 5.7 else clampf((t - 5.9) / 0.8, 0.0, 1.0))
-	var seen := t > 2.42
-	var zoom := lerpf(3.2, 1.0, smoothstep(0.0, 1.0, clampf((t - 2.5) / 1.5, 0.0, 1.0)))
+	# Um banco de nuvens sobe pela tela: abaixo dele já aparece o parque visto de cima.
+	sweep(clampf((t - 1.7) / 1.2, 0.0, 1.0), true)
+	var zoom := lerpf(3.2, 1.0, smoothstep(0.0, 1.0, clampf((t - 2.2) / 1.8, 0.0, 1.0)))
 	var from := Vector2(0.0, 112.0) * (zoom - 1.0) * Sheets.ART      # começa colado na torre, lá no alto do mapa
 	for s: Sprite2D in map + lights:
 		s.scale = Vector2.ONE * Sheets.ART * zoom
-		s.position = Vector2(160.0, 90.0) + from
-	map[0].visible = seen
+		s.position = Vector2(160.0, 90.0) + from - view.position
+	map[0].visible = true
 	for i in lights.size():
 		var at: float = ORGAN_T[i] if i < 4 else ORGAN_T[2]
-		lights[i].visible = seen
+		lights[i].visible = true
 		lights[i].modulate.a = smoothstep(0.0, 1.0, clampf((t - at) / 0.4, 0.0, 1.0))
 	map[1].visible = t > 5.35
 	map[1].modulate.a = clampf((t - 5.35) / 0.3, 0.0, 1.0)
@@ -563,33 +575,31 @@ func _turn(delta: float) -> void:
 		beat = 3
 		g.shake = 2.0
 		g.audio.sfx("batida", 0.0)
-	if t > 6.75:
+	if t > 6.2:
 		leave()
 
-## Cortina de nuvens: k de 0 a 1 sobe e cobre a tela; de 1 a 2 continua subindo e descobre.
-func cover(k: float) -> void:
-	for i in 3:
-		var c := curtain[i]
-		c.visible = k > 0.0 and k < 2.0
-		if not c.visible:
-			continue
-		var lag := i * 0.12
-		var top := 200.0 - 250.0 * clampf(k * 1.24 - lag, 0.0, 1.0)
-		var low := 200.0 - 250.0 * clampf((k - 1.0) * 1.24 - (0.24 - lag), 0.0, 1.0)
-		var pts := PackedVector2Array()
-		for q in 41:
-			pts.append(Vector2(q * 8.0, top + 16.0 - absf(sin(q * 0.42 + i * 1.3)) * 18.0))
-		for q in range(40, -1, -1):
-			pts.append(Vector2(q * 8.0, low + 16.0 - absf(sin(q * 0.42 + i * 1.3 + 0.8)) * 14.0))
-		c.polygon = pts
+## O banco de nuvens vai de baixo (k = 0) até em cima (k = 1). Com "opening", o mapa fica do lado de baixo dele;
+## sem isso, do lado de cima, e a sala da máquina aparece por baixo. Os dois lugares se veem ao mesmo tempo.
+func sweep(k: float, opening: bool) -> void:
+	var e := roundf(lerpf(225.0, -45.0, smoothstep(0.0, 1.0, k)) / Sheets.ART) * Sheets.ART
+	var cut := clampf(e, 0.0, 180.0)
+	view.visible = k > 0.0 if opening else k < 1.0
+	var shift := Vector2(0.0, cut if opening else 0.0) - view.position
+	for s: Sprite2D in map + lights:
+		s.position -= shift
+	view.position += shift
+	view.size = Vector2(320.0, 180.0 - cut if opening else cut)
+	for i in bank.size():
+		var c := bank[i]
+		var row := i / 10
+		c.visible = k > 0.0 and k < 1.0
+		c.position = Sheets.snap(Vector2((i % 10) * 38.0 - 12.0 + row * 13.0 + sin(g.clock * 1.5 + i) * 3.0, e + (row - 1) * 15.0 + sin(i * 2.4) * 4.0))
 
 func leave() -> void:
 	step = "fim"
-	for s: Sprite2D in pieces + map + lights:
+	for s: Sprite2D in pieces:
 		s.queue_free()
 	pieces.clear()
-	map.clear()
-	lights.clear()
 	for p in trays + puffs:
 		p["on"] = false
 		p["node"].visible = false
@@ -599,6 +609,14 @@ func leave() -> void:
 	Terrain.base = 0.0
 	g.scene_done["virada"] = true
 	g.coracao.enter()
+
+## A sala da máquina já está toda à vista: o mapa pode sair.
+func drop_map() -> void:
+	sweep(1.0, false)
+	for s: Sprite2D in map + lights:
+		s.queue_free()
+	map.clear()
+	lights.clear()
 
 ## Os testes começam direto no topo.
 func jump_to_roof() -> void:

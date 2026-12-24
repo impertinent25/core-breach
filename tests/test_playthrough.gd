@@ -64,6 +64,8 @@ func _run() -> void:
 		still += 1
 		if still > 3600:
 			print("TRAVOU em ", mark, " isis x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d %s" % [game.player.world_x, game.player.world_z, game.player.ground, game.player.height, game.player.state, game.player.anim])
+			for e in game.enemies:
+				print("  %s x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d vida=%d morto=%s" % [e.kind, e.world_x, e.world_z, e.ground, e.height, e.state, e.hp, e.dead])
 			break
 		for e in game.enemies:
 			if e.death != "":

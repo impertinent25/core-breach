@@ -12,7 +12,7 @@ const CABIN_W := 170.0
 const PIT := -70.0
 ## Quanto o cenário corre por segundo.
 const SPEED := 300.0
-const TAPE := ["tunel0", "tunel1", "tunel0", "parede_t1", "parede_t3", "tunel1", "parede_t1", "tunel0"]
+const TAPE := ["tunel0", "tunel1", "tunel0", "bosque0", "bosque1", "tunel1", "bosque0", "tunel0"]
 const FLOOR_PX := 168.0
 ## Quem espera nos dois primeiros vagões: uma das três listas, sorteada a cada partida.
 const CREW := [[["bocejo", "rodinha", "pipoca"], ["gelado", "pirulito"]], [["pirulito", "bocejo"], ["morcegoma", "bocejo", "morcegoma"]], [["pipoca", "pipoca", "gelado"], ["rodinha", "bocejo", "rodinha"]]]
@@ -202,6 +202,9 @@ func _tick_hook(delta: float) -> void:
 
 func _falls() -> void:
 	var p: Player = g.player
+	if p.dead and not p.gone and p.ground + p.height < -40.0:
+		p.gone = true            # caiu no vão sem vida: volta logo, sem deixar a tela vazia
+		g.respawn_t = 0.3
 	if not p.gone and p.ground + p.height < -26.0 and p.vy <= 0.0:
 		# Tropeçou no vão: volta com um pulo para o vagão da frente.
 		if p.can_be_hit():
@@ -309,6 +312,10 @@ func _tick_lift(delta: float) -> void:
 	for a: Actor in [g.player, g.flor]:
 		a.world_x = clampf(a.world_x, CABIN + 12.0, CABIN + CABIN_W - 12.0)
 		a.plat = cabin
+		if a == g.flor:
+			a.ground = cabin["top"]
+			a.height = 0.0
+			a.vy = 0.0
 	g.cam_x = lerpf(g.cam_x, CABIN + CABIN_W * 0.5 - 160.0, minf(1.0, delta * 3.0))
 	if loco != null:
 		# Ela pula, morde o vento e fica com cara de quem perdeu a sobremesa.

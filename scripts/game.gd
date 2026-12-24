@@ -23,6 +23,8 @@ var fx: Array[Dictionary] = []
 var cam_x: float = 0.0
 ## Quanto a câmera subiu: só passa de zero na torre da calda e no balão.
 var cam_y: float = 0.0
+## Altura que a câmera acompanha: durante o pulo ela não desce até o chão lá de baixo.
+var cam_foot: float = 0.0
 var locked: bool = false
 var wave: int = 0
 var group: int = 0
@@ -884,7 +886,9 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		var from := Vector2(e.world_x, e.world_z)
 		e.tick(delta, player)
 		if locked and e.state in [Actor.State.HURT, Actor.State.STUN, Actor.State.DOWN, Actor.State.WAKE, Actor.State.ATTACK]:
-			e.world_x = clampf(e.world_x, cam_x + 12.0, cam_x + VIEW_W - 12.0)
+			# Chefe não encosta na borda: sobra lugar para ver a Isis dos dois lados dele.
+			var edge := 46.0 if e.info.get("boss", false) and not e.dead else 12.0
+			e.world_x = clampf(e.world_x, cam_x + edge, cam_x + VIEW_W - edge)
 		if e.state != Actor.State.OUTRO:
 			Terrain.settle(e, from.x, from.y)
 	trilho.tick(delta)
@@ -1873,7 +1877,12 @@ func _update_camera(delta: float) -> void:
 			cam_x = minf(lerpf(cam_x, target, minf(1.0, delta * 5.0)) + 4.0 * delta, target)
 	var up := 0.0
 	if poco.climbing or poco.at_top or poco.flying:
-		up = maxf((Terrain.base if poco.flying else player.ground) - 14.0, 0.0)
+		var foot := player.ground + player.height
+		if player.height <= 0.0:
+			cam_foot = player.ground
+		else:
+			cam_foot = clampf(cam_foot, foot - 52.0, foot)
+		up = maxf((Terrain.base if poco.flying else cam_foot) - 14.0, 0.0)
 	if trem.lift >= 0.0 and not trem.over:
 		up = maxf(player.ground - 6.0, 0.0)
 	cam_y = lerpf(cam_y, up, minf(1.0, delta * (6.0 if poco.flying else 3.5)))
@@ -1890,6 +1899,8 @@ func _update_camera(delta: float) -> void:
 		(l["node"] as Node2D).position.x = -roundf(cam.x * Sheets.PX * float(l["k"])) * Sheets.ART
 	front.region_rect = Rect2(roundf(cam.x * Sheets.PX * 1.5), 0, 480, 96)
 	front.position.y = cam.y
+	# Os canos pendurados bem na frente são dos bastidores; nos outros lugares pareciam manchas.
+	front.self_modulate.a = 1.0 - smoothstep(2250.0, 2500.0, cam_x)
 	# O céu quase não anda e desce só um pouco quando ela sobe.
 	night.region_rect = Rect2(roundf(cam.x * Sheets.PX * 0.06), 0, 480, 270)
 	night.position.y = roundf(cam.y * 0.1 * Sheets.PX) * Sheets.ART
@@ -1966,7 +1977,7 @@ func _tick_flor(delta: float) -> void:
 		flor.tick(delta, player, enemies)
 		if flor.bite_target:
 			_flor_bites(flor.bite_target)
-	if trem.active() and trem.gap(flor.world_x):
+	if trem.active() and trem.lift < 0.0 and trem.gap(flor.world_x):
 		# No trem ela atravessa o vão num pulinho, sem cair.
 		flor.ground = 0.0
 		flor.plat = null
@@ -1976,7 +1987,7 @@ func _tick_flor(delta: float) -> void:
 	if player.gone or player.height > 0.0 or flor.height > 0.0:
 		return
 	var rise := player.ground - flor.ground
-	if rise > 60.0 or rise < -140.0:
+	if rise > 60.0 or rise < -140.0 or flor.world_x < cam_x - 40.0:
 		# Longe demais para um pulo: ela cai do alto ao lado da Isis.
 		flor.world_x = player.world_x - player.facing * 12.0
 		flor.world_z = player.world_z

@@ -1,6 +1,6 @@
 """Cenário do terceiro lote da fase, em 32 bits: elevador e topo da torre, o parque visto de cima, o coração da máquina
 e o amanhecer no portão.
-Uso: python3 fase32c.py [andares torre nuvens mapa coracao maquina onda manha]   (sem nomes, gera tudo)"""
+Uso: python3 fase32c.py [bosque andares torre nuvens mapa coracao maquina onda manha]   (sem nomes, gera tudo)"""
 import json, os, sys
 from fase32 import *
 
@@ -419,7 +419,55 @@ def morning():
     save(o, "amanhecer")
 
 
-JOBS = {"andares": floors, "torre": tower, "nuvens": clouds_, "mapa": map_, "coracao": heart, "maquina": machine, "onda": wave_, "manha": morning}
+def forest(k):
+    """Bosque de doces que o trem atravessa: galhos em caracol, pirulitos acesos e biscoitos tortos. Tudo em pé e retorcido."""
+    LEAF = BARK = None                                                          # criados junto com a cena, que limpa os materiais
+
+    def tree(s, x, h, lean, side):
+        P = [(x + lean * (q / 6) ** 2, 40, h * q / 6) for q in range(7)]
+        s.chain(P, [11, 10, 9, 8, 7, 6, 5], BARK)
+        tx, tz = P[-1][0], P[-1][2]
+        for r, n, d in ((26, 13, side), (17, 11, -side)):                     # galhos que se enrolam
+            L = [(tx + d * (r * (1 - q / n * .75) * sin(q * .62) + q * 1.2), 38, tz + r * (1 - q / n * .75) * (1 - cos(q * .62)) - 4) for q in range(n)]
+            s.chain(L, [5 - 3 * q / n for q in range(n)], BARK)
+        s.chain([(P[3][0], 38, P[3][2]), (P[3][0] - side * 26, 36, P[3][2] + 18), (P[3][0] - side * 40, 36, P[3][2] + 10)], [5, 4, 2.4], BARK)
+
+    def lolly(s, x, h, r, c):
+        s.cap((x, 14, 0), (x, 14, h), 2.6, 2.6, material(gp.WHITE))
+        s.obj(unit("cyl"), T(x, 12, h + r) @ R("X", 90) @ S(r, r, 7), M_(c))
+        s.chain([(x + cos(q * .7) * r * q / 16, 7, h + r + sin(q * .7) * r * q / 16) for q in range(15)], [2.2] * 15, material(("#fff0b8", .4, 2.6)))
+
+    def cookie(s, x, w, h, a, sad=False):
+        keep = s.m.copy(); s.m = s.m @ T(x, 10, 0) @ R("Y", a)
+        s.slab(-w / 2, 0, 0, w, 10, h, M_("#c88a4c")); s.obj(unit("cyl"), T(0, 5, h) @ R("X", 90) @ S(w / 2, w / 2, 10), M_("#c88a4c"))
+        for q in (-1, 1):
+            s.ell((q * w * .2, -9, h), (4.4, 3, 6), M_("#3a1430"))
+        for q in range(5):
+            s.ell(((q - 2) * w * .1, -9, h * .72 - (1 - ((q - 2) / 2) ** 2) * 4), 2.6, M_("#3a1430"))
+        s.m = keep
+
+    def b(s):
+        nonlocal LEAF, BARK
+        LEAF, BARK = M_("#1f6f78"), M_("#3a2450")
+        for i in range(9):                                                      # morros de calda ao fundo
+            s.ell((i * 150 - 30, 80, 4), (110, 20, 44 + (i * 37 + k * 19) % 34), M_(("#1c4a5c", "#235a66")[i % 2]))
+        for i in range(24):
+            s.ell((i * 50, 30, 2), (34, 12, 13 + i * 7 % 9), LEAF)
+        if k == 0:
+            tree(s, 90, 150, 40, 1); tree(s, 480, 120, -34, -1); tree(s, 830, 165, 30, 1)
+            lolly(s, 270, 74, 24, "#e8604c"); lolly(s, 316, 48, 17, "#4cbca4"); lolly(s, 640, 88, 28, "#f0a030"); lolly(s, 1010, 60, 21, "#e8604c")
+            cookie(s, 390, 40, 34, -7); cookie(s, 720, 46, 40, 6); cookie(s, 935, 38, 28, -4)
+        else:
+            tree(s, 210, 170, -36, -1); tree(s, 620, 140, 40, 1); tree(s, 980, 125, -26, -1)
+            lolly(s, 60, 60, 20, "#4cbca4"); lolly(s, 400, 92, 30, "#e8604c"); lolly(s, 456, 56, 19, "#f0a030"); lolly(s, 830, 70, 25, "#4cbca4")
+            cookie(s, 310, 44, 36, 8); cookie(s, 720, 38, 30, -6); cookie(s, 1070, 44, 38, 5)
+        for x in range(-20, 1160, 92):                                          # cerquinha de bengala doce
+            s.chain([(x, 2, 0), (x, 2, 26), (x + 5, 2, 34), (x + 13, 2, 34), (x + 17, 2, 27)], [2.8] * 5, material(gp.WHITE) if x // 92 % 2 else M_("#d8405c"))
+    a = dm(layer32(TILE, H3, b, 44, 210 + k, rust=9), (.9, .92, .98)); a[F3:] = 0
+    save(a, f"bosque{k}")
+
+
+JOBS = {"bosque": lambda: (forest(0), forest(1)), "andares": floors, "torre": tower, "nuvens": clouds_, "mapa": map_, "coracao": heart, "maquina": machine, "onda": wave_, "manha": morning}
 if __name__ == "__main__":
     for n in sys.argv[1:] or JOBS:
         JOBS[n]()
