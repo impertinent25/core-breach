@@ -334,7 +334,7 @@ def flor(d, p):
             d.ell((5, 6.6 * s, -4), (6, 5.6, 5.4), M(FUR2))
         d.ell((9.5, 0, -3.5), (6.4, 5.4, 4.6), M(FUR2))
         d.ell((15.2, 0, -1.6), (2, 2.6, 1.9), M(BLACK))
-        mark(d, "flor", r, g["face"])
+        mark(d, g.get("kind", "flor"), r, g["face"])
         if g["face"] == "howl":
             d.ell((12, 0, -8), (3.4, 3, 3.4), mat("#a83a50", .5))
         elif g["face"] == "bite":
@@ -342,6 +342,21 @@ def flor(d, p):
         d.ell((-3, -7, 11), (3.6, 3, 2.4), M(F_BOW_B)); d.ell((3, -7, 11.6), (3.6, 3, 2.4), M(F_BOW_B)); d.ell((0, -8, 11.4), 1.8, M(F_BOW_A))
     d.obj(unit("torus"), T(8, 0, b + 5) @ R("Y", 35) @ S(7, 7, 5), M(F_COLLAR))
     d.ell((14, -1, b + 2), 2.2, M(F_TAG))
+
+
+def loba(d, p):
+    """Maria Flor gigante, com a Isis montada nas costas. p = {"w": pose da loba, "i": pose da Isis}."""
+    base, w, K = d.base, p["w"], 2.9
+    d.base = base @ S(K, K, K)
+    flor(d, dict(w, kind="loba"))
+    # A Isis vai sentada no lombo e acompanha a inclinação da loba.
+    b = 13 + w.get("z", 0)
+    seat = T(w["off"][0], 0, w["off"][1]) @ T(0, 0, b) @ R("Y", w["rot"]) @ T(-8.5, 0, 10.6 - 4 * w.get("sit", 0))
+    at = seat.translation * K
+    d.base = base @ T(at.x, 0, at.z) @ R("Y", w["rot"] * .7) @ T(0, 0, -9)
+    d.m = Matrix.Identity(4)
+    isis(d, p["i"])
+    d.base = base
 
 
 def flor_anims():
@@ -797,8 +812,76 @@ def sorvetao_anims():
     return A
 
 
+# ------------------------------------------------------------------ MAMÃE
+M_DRESS, M_FLOWER, M_CORE = ("#2b2233", .8), ("#f08fb4", .7), ("#ffd0de", .7)
+M_BERET, M_BAND, M_SHOE = ("#1d1a26", .8), ("#3a3448", .5), ("#241c2c", .5)
+M_HAIR, M_HAIR2 = ("#2f1713", .45, 0, .12), ("#3f2019", .45, 0, .12)
+
+
+def mamae(d, p):
+    """Adulta: pernas e tronco mais compridos que os da Isis, cabeça menor. Boina, cabelo liso e vestido florido."""
+    g = dict(lean=0, head=0, la=(14, 30), ra=(-10, 24), ll=(5, 1), rl=(-6, -7), face="on", br=0.0, hair=0.0)
+    g.update(p)
+    hip = (0, 0, 38)
+    chest = pol(hip, 180 - g["lean"], 20 + g["br"])
+    neck = pol(chest, 180 - g["lean"], 6)
+    head = pol(neck, 180 - g["lean"] - g["head"], 14)
+    for ang, y in ((g["ll"], 4.6), (g["rl"], -4.6)):
+        f = limb(d, (hip[0], y, hip[2]), *ang, 18.5, 17.5, (4.6, 3.7, 2.8), SKIN)
+        d.obj(unit("sphere"), T(f[0] + 2.6, y, f[2] - .6) @ S(6.4, 3.6, 3.2), M(M_SHOE))
+    keep = d.m.copy()
+    d.m = d.m @ T(*hip)
+    d.frill(6.4, -13.5, 5.5, 13.2, mat(*M_DRESS), 8, .08, .4, 0)
+    d.ell((0, 0, 5.5), (6.6, 7.0, 3), M(M_BAND))
+    d.m = keep
+    d.cap(pol(hip, 180 - g["lean"], 5), pol(hip, 180 - g["lean"], 11), 6, 6, M(M_DRESS))
+    d.cap(pol(hip, 180 - g["lean"], 11), (chest[0], 0, chest[2] - 2), 6.4, 6.8, M(M_DRESS))
+    d.cap((chest[0], 0, chest[2]), neck, 3.8, 3.0, M(SKIN))
+    d.ell((chest[0] + .6, 0, chest[2] + 1.6), (5.2, 8, 3), M(SKIN))
+    for y in (-4.6, 4.6):                                    # alças
+        d.cap((chest[0] + 5.2, y * .9, chest[2] - 2), (chest[0] + 1, y, chest[2] + 4.4), 1.3, 1.3, M(M_DRESS))
+    # flores: (ângulo em volta do corpo, altura acima do quadril, distância)
+    for a, z, r in ((-75, 13, 6.9), (-30, 16.5, 6.9), (5, 11.5, 6.9), (-55, 8.5, 6.9), (-85, -1, 8.8), (-48, -5, 10.4), (-10, 0, 8.9),
+                    (-68, -9.5, 12.2), (-28, -10.5, 12.6), (12, -7, 11.2), (-105, -6, 10.8)):
+        q = (cos(radians(a)) * r, sin(radians(a)) * r, hip[2] + z)
+        d.ell(q, 2.0, M(M_FLOWER))
+        d.ell((q[0] * 1.1, q[1] * 1.1, q[2] + .3), 1.0, M(M_CORE))
+    for ang, y in ((g["la"], 7.6), (g["ra"], -7.6)):
+        e = limb(d, (chest[0], y, chest[2] - .5), *ang, 12, 11, (3.4, 2.9, 2.4), SKIN, None, 3 if y > 0 else -3)
+        d.ell(e, (3, 2.8, 3.1), M(SKIN))
+    h = g["hair"]
+    with at_head(d, (head[0], 0, head[2] + 1), g["lean"] * .5 + g["head"], 0, .94):
+        for j, (y, ln, rr) in enumerate(((-13, 48, 5.4), (-7.5, 53, 6.6), (0, 55, 7.2), (7.5, 53, 6.6), (13, 47, 5.2))):
+            pts = [(-9 - 3 * sin(t * 2.4) - h * 10 * t * t, y * (1 - .1 * t), 8 - ln * t) for t in [i / 6 for i in range(7)]]
+            d.chain(pts, [rr * (1 - .45 * (i / 6) ** 3) for i in range(7)], M(M_HAIR if j % 2 else M_HAIR2))
+        d.ell((0, 0, 0), (16.6, 16.4, 16.6), M(SKIN))
+        d.ell((3.8, 0, -8), (11.4, 11.6, 9.6), M(SKIN))
+        d.ell((-3.8, 0, 3.4), (17.8, 18.2, 17.2), M(M_HAIR))
+        for y in (-15.6, 15.6):                              # mechas retas que passam do ombro
+            d.chain([(7, y * .9, 9), (7.5 - h * 2, y * 1.03, -4), (6 - h * 5, y, -19), (4.5 - h * 8, y * .92, -33)], [4.6, 4.4, 3.9, 1.6], M(M_HAIR2 if y < 0 else M_HAIR))
+        d.ell((10.5, -7.5, 11.4), (6.4, 8.6, 4.2), M(M_HAIR), R("X", -30))
+        d.ell((10.5, 8.5, 11.2), (6.2, 7.4, 4.2), M(M_HAIR2), R("X", 32))
+        mark(d, "isis", (16.5, 16.2, 16.2), g["face"])
+        b = T(-1.5, 0, 15.5) @ R("X", -9) @ R("Y", -6)       # boina caída para o lado
+        d.obj(unit("sphere"), b @ S(18.2, 18.6, 3.4), M(M_BAND))
+        d.obj(unit("sphere"), b @ T(-2, 3, 4.2) @ S(20.5, 21.5, 6.6), M(M_BERET))
+        d.obj(unit("sphere"), b @ T(-2, 3, 11) @ S(1.3, 1.3, 2.2), M(M_BERET))
+
+
+def mamae_anims():
+    """Aceno calmo: um braço no peito e o outro balançando no alto."""
+    A = []
+    for i in range(12):
+        t = i / 12 * 2 * pi
+        A.append(dict(br=.6 + .6 * sin(t), la=(118 + 4 * sin(t), 158 + 20 * sin(t * 2)), ra=(16, 112), head=2 * sin(t),
+                      hair=.05 + .04 * sin(t - 1), face="blink" if i == 9 else ("happy" if i > 9 or i < 3 else "on")))
+    return {"aceno": (7, True, A)}
+
+
 DOLLS = {
+    "mamae": (mamae, mamae_anims, 128, 176, 62, 160, 22),
     "isis": (isis, isis_anims, 160, 140, 68, 124, 22), "flor": (flor, flor_anims, 84, 76, 42, 64, 22),
+    "loba": (loba, None, 292, 232, 132, 204, 22),
     "bocejo": (lambda d, p: zombie(d, p, BOCEJO), lambda: zombie_anims(), 132, 112, 62, 98, 22),
     "rodinha": (lambda d, p: zombie(d, p, RODINHA), lambda: zombie_anims(run=True), 124, 104, 58, 90, 22),
     "algodao": (lambda d, p: zombie(d, p, ALGODAO), lambda: zombie_anims(big=True), 224, 184, 92, 158, 22),
@@ -819,7 +902,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     quick = "--rapido" in sys.argv
     sample = "--amostra" in sys.argv              # só um quadro de cada, para olhar o modelo
-    names = [a for a in sys.argv[1:] if a in DOLLS] or list(DOLLS)
+    names = [a for a in sys.argv[1:] if a in DOLLS] or [k for k in DOLLS if DOLLS[k][1]]
     for n in names:
         build, anims, w, h, ox, oy, smp = DOLLS[n]
         A = anims()

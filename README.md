@@ -2,16 +2,27 @@
 
 Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque fugiu e deu um sabor maluco a quatro capangas, que bagunçaram um pedaço do parque cada um. A loba de pelúcia Maria Flor fareja o caminho e a Isis resolve: as duas curam todo mundo, área por área, até descobrir que a pista leva à fábrica do Sorvetão.
 
-Esta versão tem a fase 1 com quatro áreas e 9 ondas: cada área tem uma ou duas ondas curtas e logo vem o capanga. Cada área tem cor, objetos passando no fundo e um capanga:
+Esta versão tem a fase 1 com nove lugares e 11 ondas, e o que se faz muda de um lugar para o outro:
 
-| Área | Capanga | O que ele faz |
+| Lugar | O que acontece | Capanga |
 |---|---|---|
-| Bastidores do carrossel | Dona Manivela | investe com a chave de boca; as engrenagens do fundo mudam de lugar e de tamanho |
-| Sala da calda de menta | Capitão Canudo | solta três esguichos em leque; a calda sobe no fundo |
-| Entrada do túnel dos espelhos | Madame Reflexo | bate com o espelho, some e reaparece do outro lado; o fundo vira de cabeça para baixo |
-| Torre do parque | Barão Algodão | voa numa nuvem e desce para bater; nuvens de algodão-doce tomam o fundo |
+| Portão e feira | luta no chão, para pegar o jeito dos golpes | |
+| Bastidores do carrossel | morcegomas, andaimes para subir | Dona Manivela: investe com a chave de boca; com ela a esteira anda e os cavalos passam em disparada |
+| Trilho desgovernado | a Isis monta num cavalo do carrossel: pular vãos, desviar de caixas e derrubar zumbis de patins, com o carrossel solto correndo atrás | |
+| Poço da calda | subida por tampas e engrenagens enquanto a calda sobe; três válvulas fecham a calda | Capitão Canudo, no topo: solta esguichos em leque; quando a maré de calda sobe, a saída é subir nos pudins de menta |
+| Voo de cesto | fuga de balão, com vento, morcegomas e fogos ao longe | |
+| Túnel dos espelhos | o reflexo mostra quais enfeites são zumbis disfarçados; um espelho se mexe ao contrário e, quebrado, puxa a Isis para dentro: um trecho se joga com a Maria Flor (mordida, bote e uivo) | Madame Reflexo: copia golpe repetido (mudar de golpe quebra a cópia) e se divide em três; só a verdadeira não tem reflexo |
+| Achados e Perdidos | juntar três peças da caixinha de música e defendê-la; bater no pião, no tambor e no urso faz os brinquedos ajudarem | |
+| Trem fantasma | luta em vagões abertos, com vãos e placas baixas; soltar o engate manda a horda embora e a locomotiva acorda com fome | |
+| Torre do parque | elevador de dois pratos que funciona como gangorra: cair com força de um lado joga para o alto quem está do outro; quatro andares abertos | Barão Algodão, no telhado: voa numa nuvem que fura com golpe forte ou pulo em cima, e a torre se inclina com ele |
+| Coração da máquina | as quatro peças dos capangas acordam o parque inteiro; as frutas fazem a Maria Flor virar loba gigante, com a Isis montada | a máquina: só apanha com a porta do coração aberta; suga e cospe caramelos, solta engrenagens, sobe a calda e copia golpe repetido. No fim, golpe médio e forte juntos |
+| Portão ao amanhecer | a onda de sorvete leva todos até a saída e o parque curado se despede | |
 
-A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela), e entre uma área e outra há um portal com uma névoa da cor da área nova.
+Um lugar vira o outro aos poucos: a parede se desfaz em pontinhos, a cor muda devagar e as peças do lugar seguinte começam a aparecer antes.
+
+Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (25 valem uma vida), achar as estrelas e completar a tarefa do lugar (puxar as alavancas do carrossel, fechar as válvulas da torre, achar os disfarces, montar a caixinha, soltar o engate). No caminho há pistas de quem as duas procuram.
+
+A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela).
 
 Os capangas são chefes com três fases de vida, mostradas numa barra grande embaixo da tela:
 
@@ -30,7 +41,8 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 | Ação | Teclado | Controle |
 |---|---|---|
 | Andar em todas as direções | WASD ou setas | direcional ou analógico |
-| Correr | dois toques para o lado, ou Shift | LB |
+| Correr | dois toques para o lado, ou Shift | segurar LB |
+| Esquivar (rola na direção apertada e não leva dano no meio) | F ou Ctrl | tocar LB |
 | Pular (segure para ir mais alto) | Espaço | A |
 | Golpe médio | J ou Z | X |
 | Golpe forte | K ou X | Y |
@@ -63,7 +75,7 @@ Qualquer controle que o Windows reconheça funciona, ligado antes ou depois de a
 
 A pausa tem volumes separados de música, efeitos e vozes, salvos entre as partidas. Um limitador no canal final segura os picos.
 
-A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. Ninguém fala. Os barulhos dos zumbis, do Morcegoma, da Maria Flor, dos capangas, dos socos, do bastão, da pistola de água e dos especiais são efeitos de desenho animado (blé, pato de borracha, kazoo, molas, buzinas), todos CC0 ou criados por código: a origem e a licença de cada um estão em `tools/sons_cc0/`. Cada grupo tem de 2 a 4 variações, o jogo nunca repete a mesma em seguida e toca no máximo 6 efeitos ao mesmo tempo. Quem é curado dá uma risadinha de três notas.
+Cada parte da fase tem um tema próprio, e um passa para o outro sem corte. Nos capangas entra um tema em três camadas, uma por fase de vida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. Ninguém fala. Os barulhos dos zumbis, do Morcegoma, da Maria Flor, dos capangas, dos socos, do bastão, da pistola de água e dos especiais são efeitos de desenho animado (blé, pato de borracha, kazoo, molas, buzinas), todos CC0 ou criados por código: a origem e a licença de cada um estão em `tools/sons_cc0/`. Cada grupo tem de 2 a 4 variações, o jogo nunca repete a mesma em seguida e toca no máximo 6 efeitos ao mesmo tempo. Quem é curado dá uma risadinha de três notas.
 
 Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...); arquivos numerados (`soco1.wav`, `soco2.wav`...) viram as variações. Os que não tiverem arquivo continuam com o som original.
 
@@ -79,7 +91,8 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 | `derrete`, `amassa`, `desmonta`, `gruda`, `balao`, `encolhe`, `danca`, `soluco` | cada jeito de o zumbi sumir |
 | `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
-| `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
+| `tema_menu`, `area1_carrossel`, `area2_calda`, `area3_espelhos`, `area4_torre` | música do menu e de cada parte da fase, em laço |
+| `chefe_base`, `chefe_camada2`, `chefe_camada3` | música dos capangas, uma camada por fase de vida |
 | `b_<zumbi>_ataque`, `b_<zumbi>_derrota`, `b_curado` | barulhos de cada zumbi (bocejo, rodinha, algodao, bolinha, gelado, pirulito, pipoca, chiclete, morcegoma, manivela, canudo, reflexo, barao) e de quem é curado |
 | `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vida_baixa`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
 
@@ -88,7 +101,7 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 - `scripts/`: regras do jogo. `stage.gd` tem as ondas, as caixas e as falas; `actor.gd` é a base de quem luta.
 - `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
 - `scripts/outfit.gd` e `flash.gdshader`: a roupa de neon. Cada folha de personagem tem uma irmã `_pecas.png` que diz a que peça cada pixel pertence.
-- `tests/`: `foto_menu.gd` fotografa o menu e as roupas e `foto_eventos.gd`, cada área com o fundo transformado; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
+- `tests/`: `foto_menu.gd` fotografa o menu e as roupas e `foto_eventos.gd`, as brigas de capanga com o fundo transformado; `foto_cenas.gd`, cada lugar da fase; `foto_final.gd`, a cena da janela; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
 
 A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
 
@@ -98,8 +111,10 @@ A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pi
 godot --headless --import
 godot --headless -s tests/test_combat.gd
 godot --headless -s tests/test_controle.gd
+godot --headless --fixed-fps 60 -s tests/test_torre.gd          # todos os pulos da torre
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --lento
+godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --onda=5   # começa numa cena
 ```
 
 Para gravar quadros do jogo (precisa de tela, por exemplo com `xvfb-run`):
@@ -119,6 +134,13 @@ python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
 python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
 python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
+python3 fase32.py        # portão, feira, trilho, poço, balão e peças de subir
+python3 fase32.py plat_tampa plat_pudim plat_engrenagem plat_guias   # só algumas peças de subir e os trilhos das que se mexem
+python3 fase32b.py       # espelhos, achados e perdidos e trem
+python3 passagens.py     # chão que troca aos poucos entre os lugares (depois dos dois de cima)
+python3 sons_lote2.py    # caixinha, canos, vidro e apito
+python3 fase32c.py       # torre, nuvens, coração da máquina, onda e amanhecer
+python3 sons_lote3.py    # gangorra, nuvens, máquina e onda de sorvete
 python3 passantes.py     # objetos que passam no trilho do fundo
 python3 logo.py          # logo do menu
 ```

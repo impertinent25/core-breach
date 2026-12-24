@@ -49,6 +49,9 @@ func tick(delta: float, isis: Player, enemies: Array[Enemy]) -> void:
 		_tick_moon(delta, enemies)
 		return
 	grow = move_toward(grow, 1.0, delta * 2.0)
+	if state == State.ATTACK and not anim in ["bite", "howl"]:
+		# Uma cena trocou o gesto dela no meio da mordida: volta a seguir a Isis.
+		state = State.IDLE
 	if state == State.ATTACK:
 		if (anim == "bite" and anim_done()) or (anim == "howl" and state_t > 0.8):
 			state = State.IDLE

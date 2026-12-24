@@ -1,5 +1,6 @@
 """Acabamento de pixel art. O modelo 3D só diz que material está em cada ponto, onde bate a luz e o que
 está na frente; a cor sai de paletas curtas, em blocos, com contorno, trama e pixels postos à mão."""
+import os
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -45,7 +46,7 @@ def clear():
     t3.reset(); ids.clear(); _mats.clear()
 
 
-def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp="/tmp/pass"):
+def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp=f"/tmp/pass{os.getpid()}"):
     """Devolve id, luz (0 a 1) e profundidade em w*SUB por h*SUB."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"

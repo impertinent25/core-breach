@@ -22,14 +22,16 @@ const TYPES := {
 	"morcegoma": {"name": "MORCEGOMA", "small": true, "fly": true, "hover": 50.0, "hp": 4, "speed": 64.0, "range": 26.0, "windup": 0.4, "cool": 1.6, "half": 9.0, "tall": 20.0, "score": 220, "fruit": 2, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 110.0, "sound": "mordida"}},
 	# Os quatro capangas do Sorvetão, um por área.
-	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 120, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
+	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 104, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 46.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
 	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 130, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
-	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 136, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
+	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 112, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
-	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 150, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
+	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 106, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
+	# Não anda nem ataca sozinho: quem manda nele é a CenaCoracao.
+	"coracao": {"name": "CORAÇÃO DA MÁQUINA", "boss": true, "still": true, "hp": 96, "speed": 0.0, "range": 0.0, "windup": 1.0, "cool": 1.0, "half": 48.0, "tall": 116.0, "score": 10000, "fruit": 0, "cures": false, "move": {}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
 }
@@ -58,6 +60,9 @@ var info: Dictionary = {}
 var has_token: bool = false
 var cooldown: float = 0.6
 var winding: bool = false
+var _wound: bool = false
+var _pop: float = 0.0
+var _squash: float = 0.0
 var slot: float = 0.0
 var wander: float = 0.0
 var walk_v: Vector2 = Vector2.ZERO
@@ -76,6 +81,7 @@ var bubble_node: Sprite2D
 var shot_done: bool = false
 var fly_t: float = 0.0
 var target_x: float = 0.0
+var hop: Vector2 = Vector2.ZERO
 var was_low: bool = false
 ## Chefes: fase de vida (0, 1, 2), resistência a cair, golpes que ainda faltam no combo e especial.
 var phase: int = 0
@@ -84,6 +90,13 @@ var combo_left: int = 0
 var phase_t: float = 0.0
 var casting: float = 0.0
 var special_cd: float = 4.0
+## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
+var fake: bool = false
+var copy: String = ""
+## Quem voa e perdeu a nuvem fica no chão por este tempo (ver CenaTorre).
+var grounded: float = 0.0
+## Casca fechada: os golpes batem e não machucam.
+var shut: bool = false
 
 ## level: número da área. Cada área deixa os zumbis um pouco mais resistentes e rápidos.
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
@@ -127,6 +140,14 @@ func sync_view() -> void:
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	if state == State.OUTRO:
+		return
+	if info.get("still", false):
+		_hit_still(damage)
+		return
+	if fake:
+		dead = true
+		gone = true
+		outro_fx.emit(self, "blink")
 		return
 	if state == State.BUBBLE:
 		# Estourar a bolha derruba de mais alto.
@@ -173,6 +194,21 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 	away = 1.0 if world_x >= from_x else -1.0
 	if dead:
 		_begin_death(hint, grounded and lift <= 0.0)
+
+## O coração da máquina não sai do lugar: ou a casca devolve o golpe, ou a vida cai. Quem encerra a luta é a cena.
+func _hit_still(damage: int) -> void:
+	if dead or damage <= 0:
+		return
+	if shut or phase_t > 0.0:
+		outro_fx.emit(self, "clang")
+		return
+	hp = maxi(hp - damage, 0)
+	flash = 0.09
+	jolt = 0.16
+	if hp > 0 and hp * 3 <= max_hp * (2 - phase) and phase < 2:
+		phase += 1
+		phase_t = 1.2
+		phase_up.emit(self)
 
 func _begin_death(hint: String, light: bool) -> void:
 	death = hint
@@ -265,7 +301,37 @@ func vaccinate(from_x: float) -> void:
 
 # --- vez de agir -------------------------------------------------------
 
+## Antecipação: o corpo se encolhe enquanto prepara o golpe, estica ao soltar e amassa ao pousar.
+## É o aviso que a criança lê antes de levar o golpe; tudo suave, sem piscar.
+func _shape(delta: float) -> void:
+	var want := Vector2.ONE
+	var busy: bool = state == State.ATTACK
+	if busy and winding:
+		var e := sin(clampf(state_t / maxf(float(info["windup"]), 0.01), 0.0, 1.0) * PI * 0.5)
+		want = Vector2(1.0 + 0.07 * e, 1.0 - 0.09 * e)
+	elif busy and _wound:
+		_pop = 0.13
+	_wound = busy and winding
+	if _pop > 0.0:
+		_pop -= delta
+		want = Vector2(0.95, 1.08)
+	elif _squash > 0.0:
+		_squash -= delta
+		want = Vector2(1.08, 0.9)
+	if state == State.OUTRO:
+		want = Vector2.ONE
+	stretch = stretch.lerp(want, minf(1.0, delta * 20.0))
+
 func tick(delta: float, target: Player) -> void:
+	if info.get("still", false):
+		anim_t += delta
+		state_t += delta
+		phase_t = maxf(phase_t - delta, 0.0)
+		flash = maxf(flash - delta, 0.0)
+		jolt = maxf(jolt - delta, 0.0)
+		return
+	grounded = maxf(grounded - delta, 0.0)
+	_shape(delta)
 	match state:
 		State.OUTRO:
 			_tick_outro(delta, target)
@@ -308,13 +374,13 @@ func tick(delta: float, target: Player) -> void:
 		state_t += delta
 		flash = maxf(flash - delta, 0.0)
 		jolt = maxf(jolt - delta, 0.0)
-		if info.get("fly", false):
+		if info.get("fly", false) and grounded <= 0.0:
 			height = move_toward(height, float(info["hover"]), 62.0 * delta)
 		if casting <= 0.0:
 			special_cd = 9.0
 			stun(1.8)
 		return
-	var flier: bool = info.get("fly", false)
+	var flier: bool = info.get("fly", false) and grounded <= 0.0
 	if height > 0.0 and state != State.FLY and not flier:
 		_drop(delta)
 		return
@@ -353,16 +419,23 @@ func _drop(delta: float) -> void:
 	anim_t += delta
 	vy -= GRAVITY * delta
 	height += vy * delta
+	# Caindo de um degrau ou pulando para subir nele, segue andando no mesmo rumo.
+	if not is_busy():
+		world_x += hop.x * delta
+		world_z += hop.y * delta
+		clamp_depth()
 	if height <= 0.0:
 		height = 0.0
 		vy = 0.0
+		hop = Vector2.ZERO
+		_squash = 0.1
 		landed.emit(self)
 
 func _tick_attack(delta: float) -> void:
 	if winding:
 		if state_t >= float(info["windup"]):
 			winding = false
-			start_move(info["move"])
+			start_move(_copied() if copy != "" else info["move"])
 		return
 	if move.get("shoot", false) and not shot_done and frame_index() >= int(move["fire"]):
 		shot_done = true
@@ -389,6 +462,20 @@ func _tick_attack(delta: float) -> void:
 			world_x = clampf(target_x + side * 78.0, bound_l + 10.0, bound_r - 10.0)
 			outro_fx.emit(self, "blink")
 
+## O golpe que a Madame Reflexo imita: o forte bate mais longe, o bote avança e os outros saem mais secos.
+func _copied() -> Dictionary:
+	var m: Dictionary = (info["move"] as Dictionary).duplicate()
+	match copy:
+		"forte", "especial":
+			m["reach"] = 78.0
+			m["lift"] = 170.0
+		"bote", "ar":
+			m["step"] = 190.0
+		_:
+			m["step"] = 90.0
+			m["lift"] = 0.0
+	return m
+
 func begin_windup() -> void:
 	growled.emit(self)
 	winding = true
@@ -403,7 +490,7 @@ func _think(delta: float, target: Player) -> void:
 	facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
-	if info.get("boss", false) and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
+	if info.get("boss", false) and not fake and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
 		casting = CAST
 		walk_v = Vector2.ZERO
 		set_state(State.ATTACK, "windup")
@@ -431,6 +518,14 @@ func _think(delta: float, target: Player) -> void:
 			dir = to.normalized() * 0.75
 	if dir.length() > 1.0:
 		dir = dir.normalized()
+	if bumped != null and height <= 0.0 and dir != Vector2.ZERO and not info.get("fly", false):
+		var rise: float = float(bumped["top"]) - ground
+		if rise < 46.0:
+			# Tem uma peça no caminho: pula para cima dela.
+			vy = sqrt(2.0 * GRAVITY * (rise + 9.0))
+			height = 0.1
+			hop = Vector2(dir.x * maxf(speed, 60.0), dir.y * maxf(depth_speed, 44.0))
+			return
 	# O passo ganha e perde velocidade aos poucos, sem trancos.
 	walk_v = walk_v.move_toward(Vector2(dir.x * speed, dir.y * depth_speed), speed * 5.0 * delta)
 	world_x += walk_v.x * delta

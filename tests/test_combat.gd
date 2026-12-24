@@ -413,6 +413,12 @@ func _run() -> void:
 	check(game.hazards.is_empty(), "os avisos somem depois de cair")
 	check(isis.hp >= hp_iso - 4, "parada no meio da roda, a Isis leva no máximo a última engrenagem (%d)" % (hp_iso - isis.hp))
 
+	var climber: Enemy = game._add_enemy("gelado", isis.world_x + 60.0, 50.0)
+	climber.height = 40.0
+	climber.hop = Vector2(0.0, 90.0)
+	step(12)
+	check(climber.world_z <= Actor.Z_MAX, "quem cai de um degrau não sai da faixa do chão (%.0f)" % climber.world_z)
+
 	print("TESTES_OK" if failed == 0 else "TESTES_FALHARAM: %d" % failed)
 	game.queue_free()
 	await process_frame
