@@ -86,7 +86,8 @@ func _bot() -> Dictionary:
 			if b["hp"] > 0 and absf(b["x"] - p.world_x) < 60.0 and not game.locked:
 				var bx: float = b["x"] - 22.0 - p.world_x
 				out["dir"] = Vector2(signf(bx) if absf(bx) > 6.0 else 0.0, signf(b["z"] - p.world_z))
-				if absf(bx) <= 10.0:
+				# Encostada na borda esquerda da tela não dá para recuar: bate dali mesmo.
+				if absf(bx) <= 10.0 or p.world_x <= game.cam_x + 18.0:
 					out["dir"].x = 0.4
 					out["attack"] = frame % 12 == 0
 				return out
