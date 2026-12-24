@@ -97,10 +97,13 @@ func tick(delta: float) -> void:
 # --- zumbis disfarçados --------------------------------------------------
 
 func _tick_ornaments(delta: float) -> void:
-	if ornaments.is_empty():
-		return
 	if g.locked and g.wave == 5:
 		wait_t += delta
+		if hidden_left() == 0:
+			# Vale também quando todos os enfeites foram quebrados, até os de verdade.
+			g.scene_done["disfarce"] = true
+			if g.goal.get("set", "") == "disfarce":
+				g.goal = {}
 	var p: Player = g.player
 	var left := 0
 	for o in ornaments.duplicate():
@@ -120,10 +123,6 @@ func _tick_ornaments(delta: float) -> void:
 		if o["near"] > 1.1 or wait_t > 16.0:
 			_reveal(o, false)
 			wait_t = 13.0
-	if left == 0 and g.wave == 5 and g.locked:
-		g.scene_done["disfarce"] = true
-		if g.goal.get("set", "") == "disfarce":
-			g.goal = {}
 
 func hidden_left() -> int:
 	return ornaments.filter(func(o: Dictionary) -> bool: return o["kind"] != "").size()
@@ -279,7 +278,7 @@ func _release() -> void:
 # --- Madame Reflexo --------------------------------------------------------
 
 func on_phase(phase: int) -> void:
-	if phase == 1 and trapped:
+	if trapped:
 		var n: Sprite2D = g._picture("espelho", g.world)
 		n.hframes = 4
 		var x: float = g.cam_x + (220.0 if g.player.world_x < g.cam_x + 160.0 else 100.0)
@@ -322,6 +321,10 @@ func _tick_madame(delta: float) -> void:
 			else:
 				real = e
 	if real == null:
+		if trapped and g.wave > 7:
+			# Rede de segurança: sem a Madame, a Isis nunca fica presa no vidro.
+			home = Vector2(g.player.world_x, STAND_Z)
+			_release()
 		for c in copies:
 			c.take_hit(c.world_x, 1, 0.0, 0.0)
 		copying = false

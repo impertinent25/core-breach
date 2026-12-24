@@ -89,6 +89,7 @@ var trem: CenaTrem
 var pipes: Array[Sprite2D] = []
 var lumps: Array[Sprite2D] = []
 var pipe_glow: float = 0.0
+var pipe_lit: float = -1.0
 var scene_done: Dictionary = {}
 var goal: Dictionary = {}
 var tasks: Array[Dictionary] = []
@@ -478,8 +479,13 @@ func _tick_pipe(delta: float) -> void:
 		var l := lumps[i]
 		l.visible = pipes[1 if wall else 0].visible and (not wall or (x > CenaEspelho.X and x < CenaEspelho.HALL_END - 26.0))
 		l.position = Sheets.snap(Vector2(x, (4.0 if wall else 92.0) * Sheets.ART - 2.0))
+	if pipe_glow == pipe_lit:
+		return
+	pipe_lit = pipe_glow
 	var lit := Color.WHITE.lerp(Color(1.35, 1.2, 1.3), smoothstep(0.0, 1.0, pipe_glow))
-	for n: Sprite2D in pipes + lumps:
+	for n in pipes:
+		n.modulate = lit
+	for n in lumps:
 		n.modulate = lit
 
 # --- chefes ------------------------------------------------------------
