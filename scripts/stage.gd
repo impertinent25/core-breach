@@ -69,13 +69,13 @@ const WAVES := [
 		[["gelado", "D", 30.0], ["rodinha", "E", 14.0], ["algodao", "D", 24.0]]]},
 	# --- 2. bastidores do carrossel ---
 	{"cam": 1190.0, "talk": [
-		[0, "ISIS", "OLHA, MORCEGOMAS! ELES VOAM: SOBE NO ANDAIME E BATE LÁ DE CIMA!"],
-		[1, "MARIA FLOR", "AU! (A SOMBRA NO CHÃO MOSTRA ONDE ELES ESTÃO.)"]],
+		[0, "ISIS", "MORCEGOMAS! SOBE NO ANDAIME E BATE!"],
+		[1, "MARIA FLOR", "AU! (A SOMBRA MOSTRA ONDE ELES ESTÃO.)"]],
 		"groups": [
 		[["morcegoma", "T", 14.0], ["morcegoma", "T", 40.0], ["pirulito", "D", 28.0]]]},
 	{"cam": 1880.0, "talk": [
 		[1, "MARIA FLOR", "GRRR! (CHEIRO DE GRAXA: É A DONA MANIVELA!)"],
-		[0, "ISIS", "OLHA A ESTRELA NA MANIVELA DELA! É DO CHAVEIRO DA MAMÃE!"]],
+		[0, "ISIS", "A ESTRELA DELA! É DO CHAVEIRO DA MAMÃE!"]],
 		"groups": [
 		[["manivela", "D", 28.0]]]},
 	# --- 3. trilho desgovernado: ver CenaTrilho --- 4. torre da calda: ver CenaPoco
@@ -109,7 +109,7 @@ const WAVES := [
 		"groups": []},
 	# --- torre do parque: o elevador e o topo ficam no mesmo lugar (ver CenaTorre) ---
 	{"cam": TOWER, "after": "trem", "hold": "elevador", "talk": [
-		[1, "MARIA FLOR", "SNIF... AUUU! (O ÚLTIMO CHEIRO VEM LÁ DE CIMA!)"],
+		[1, "MARIA FLOR", "AUUU! (O ÚLTIMO CHEIRO VEM LÁ DE CIMA!)"],
 		[0, "ISIS", "ESTE ELEVADOR É UMA GANGORRA!"]],
 		"groups": []},
 	{"cam": TOWER, "after": "elevador", "talk": [
@@ -119,8 +119,8 @@ const WAVES := [
 		[["barao", "T", 28.0]]]},
 	# --- coração da máquina: ver CenaCoracao ---
 	{"cam": HEART, "after": "virada", "hold": "coracao", "talk": [
-		[0, "ISIS", "O PARQUE INTEIRO ERA A MÁQUINA! E ELA É ENORME!"],
-		[1, "MARIA FLOR", "AU! (ME DÁ AS FRUTAS. EU TAMBÉM VOU FICAR!)"]],
+		[0, "ISIS", "O PARQUE INTEIRO ERA A MÁQUINA!"],
+		[1, "MARIA FLOR", "AU! (ME DÁ AS FRUTAS. VOU CRESCER!)"]],
 		"groups": []},
 	# --- portão ao amanhecer: ver CenaManha ---
 	{"cam": DAWN_END, "after": "coracao", "hold": "amanhecer", "groups": []},
@@ -155,26 +155,26 @@ const LANTERN := [556.0, 48.0]
 
 ## Falas: [retrato, nome, texto]. Retratos: 0 Isis, 1 Maria Flor, 2 alto-falante.
 const INTRO := [
-	[2, "ALTO-FALANTE", "ATENÇÃO: A MÁQUINA DE SORVETE FUGIU E DEU UM SABOR MALUCO A QUATRO CAPANGAS!"],
-	[0, "ISIS", "A MAMÃE FOI CONSERTAR A MÁQUINA E AINDA NÃO VOLTOU. VAMOS ACHAR ELA!"],
+	[2, "ALTO-FALANTE", "ATENÇÃO: A MÁQUINA DE SORVETE FUGIU!"],
+	[0, "ISIS", "A MAMÃE FOI CONSERTAR E NÃO VOLTOU. VAMOS!"],
 	[1, "MARIA FLOR", "AU AU! (O CHEIRO DELA ENTRA PELO PORTÃO!)"],
 ]
 const ENDING := [
 	[0, "ISIS", "A MÁQUINA ENCOLHEU E FUGIU PARA A FÁBRICA!"],
-	[1, "MARIA FLOR", "SNIF... AUUU! (TODOS OS CANOS VÃO PARA LÁ. E O CHEIRO DELA TAMBÉM!)"],
-	[0, "ISIS", "ENTÃO É LÁ QUE A MAMÃE ESTÁ. ESPERA A GENTE, MAMÃE!"],
+	[1, "MARIA FLOR", "SNIF... (O CHEIRO DELA VAI PARA LÁ!)"],
+	[0, "ISIS", "A MAMÃE ESTÁ LÁ. ESPERA A GENTE, MAMÃE!"],
 ]
 const LANTERN_TALK := [
 	[1, "MARIA FLOR", "SNIF SNIF... AU! (ESSA LANTERNA É DA MAMÃE!)"],
-	[0, "ISIS", "ELA ACENDEU PARA A GENTE NÃO SE PERDER. VAMOS SEGUIR A LUZ!"],
+	[0, "ISIS", "ELA ACENDEU PARA NÓS. VAMOS SEGUIR A LUZ!"],
 ]
 const STAR_TALK := [
-	[0, "ISIS", "UMA ESTRELA DE LUZ! A MAMÃE SEMPRE DESENHA UMA DESSAS NO MEU CADERNO."],
-	[1, "MARIA FLOR", "AU! (SE A GENTE JUNTAR TODAS, ELAS MOSTRAM O CAMINHO.)"],
+	[0, "ISIS", "UMA ESTRELA DE LUZ! A MAMÃE DESENHA ASSIM."],
+	[1, "MARIA FLOR", "AU! (JUNTAS, ELAS MOSTRAM O CAMINHO.)"],
 ]
 const FLIGHT_TALK := [
-	[0, "ISIS", "OLHA O PARQUE TODO LÁ EMBAIXO! E AQUELA LUZ NA TORRE..."],
-	[1, "MARIA FLOR", "AU! (É A LANTERNA DA MAMÃE. ELA PASSOU POR LÁ!)"],
+	[0, "ISIS", "OLHA O PARQUE! E AQUELA LUZ NA TORRE..."],
+	[1, "MARIA FLOR", "AU! (É A LANTERNA DA MAMÃE!)"],
 ]
 const SONG_TALK := [
 	[0, "ISIS", "É A MÚSICA QUE A MAMÃE CANTA!"],

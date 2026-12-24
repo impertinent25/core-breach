@@ -89,6 +89,9 @@ signal dodged
 signal toy_fired(kind: String)
 signal special_burst
 signal pound_landed
+var _was_air: bool = false
+var _land_t: float = 0.0
+var _leap_t: float = 0.0
 signal toy_changed
 signal weapon_broke(kind: String)
 signal howled
@@ -319,6 +322,22 @@ func start_move(m: Dictionary) -> void:
 ## pad: {dir, run, jump, jump_held, attack, strong, toy, special}
 func tick(delta: float, pad: Dictionary) -> void:
 	var dir: Vector2 = pad["dir"]
+	# Pulo e pouso com um amassadinho de desenho animado: só no desenho, o movimento é o mesmo.
+	var air := height > 0.0
+	if _was_air and not air:
+		_land_t = 0.09
+	elif air and not _was_air and vy > 0.0:
+		_leap_t = 0.09
+	_was_air = air
+	_land_t = maxf(_land_t - delta, 0.0)
+	_leap_t = maxf(_leap_t - delta, 0.0)
+	var want := Vector2.ONE
+	if seat == 0.0:
+		if _land_t > 0.0:
+			want = Vector2(1.07, 0.92)
+		elif _leap_t > 0.0:
+			want = Vector2(0.95, 1.07)
+	stretch = stretch.lerp(want, minf(1.0, delta * 22.0))
 	for k in BUTTONS:
 		if pad.get(k, false):
 			buf = k

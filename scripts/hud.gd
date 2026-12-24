@@ -313,9 +313,15 @@ func _draw() -> void:
 	if get_tree().paused:
 		_draw_menu()
 	elif game.banner_t > 0.0 and game.mode != 1:
+		# O aviso desce e some com suavidade, em vez de aparecer e sumir de uma vez.
 		var w := PixelFont.width(game.banner) + 20.0
-		_box(Rect2((W - w) * 0.5, 60, w, 17), PINK, CREAM)
-		PixelFont.centered(self, 62, game.banner, CREAM)
+		var come := smoothstep(0.0, 0.16, game.banner_age)
+		var k := minf(come, smoothstep(0.0, 0.3, game.banner_t))
+		var r := Rect2((W - w) * 0.5, 60.0 - roundf(5.0 * (1.0 - come)), w, 17)
+		draw_rect(r.grow(2), Color(INK, k))
+		draw_rect(r.grow(1), Color(CREAM, k))
+		draw_rect(r, Color(PINK, k))
+		PixelFont.centered(self, r.position.y + 2.0, game.banner, Color(CREAM, k))
 
 func _draw_title() -> void:
 	if screen == "roupas":

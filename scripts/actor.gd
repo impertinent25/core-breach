@@ -51,6 +51,7 @@ var bound_l: float = -INF
 var bound_r: float = INF
 ## Tamanho do desenho: 1 é o normal. Usado em efeitos como inchar e encolher.
 var grow: float = 1.0
+var stretch: Vector2 = Vector2.ONE
 
 ## Golpe em andamento; ver Player.MOVES e Enemy.TYPES para os campos.
 var move: Dictionary = {}
@@ -129,8 +130,10 @@ func sync_view() -> void:
 	body.flip_h = flip
 	var k := Sheets.ART * grow
 	var ox := float(_info["ox"])
-	body.scale = Vector2(k, k)
-	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * k - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
+	# "stretch" amassa e estica o corpo a partir dos pés (preparo e soltura de golpe, pouso).
+	var kv := Vector2(k * stretch.x, k * stretch.y)
+	body.scale = kv
+	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * kv - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART

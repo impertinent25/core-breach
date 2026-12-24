@@ -60,6 +60,9 @@ var info: Dictionary = {}
 var has_token: bool = false
 var cooldown: float = 0.6
 var winding: bool = false
+var _wound: bool = false
+var _pop: float = 0.0
+var _squash: float = 0.0
 var slot: float = 0.0
 var wander: float = 0.0
 var walk_v: Vector2 = Vector2.ZERO
@@ -298,6 +301,27 @@ func vaccinate(from_x: float) -> void:
 
 # --- vez de agir -------------------------------------------------------
 
+## Antecipação: o corpo se encolhe enquanto prepara o golpe, estica ao soltar e amassa ao pousar.
+## É o aviso que a criança lê antes de levar o golpe; tudo suave, sem piscar.
+func _shape(delta: float) -> void:
+	var want := Vector2.ONE
+	var busy: bool = state == State.ATTACK
+	if busy and winding:
+		var e := sin(clampf(state_t / maxf(float(info["windup"]), 0.01), 0.0, 1.0) * PI * 0.5)
+		want = Vector2(1.0 + 0.07 * e, 1.0 - 0.09 * e)
+	elif busy and _wound:
+		_pop = 0.13
+	_wound = busy and winding
+	if _pop > 0.0:
+		_pop -= delta
+		want = Vector2(0.95, 1.08)
+	elif _squash > 0.0:
+		_squash -= delta
+		want = Vector2(1.08, 0.9)
+	if state == State.OUTRO:
+		want = Vector2.ONE
+	stretch = stretch.lerp(want, minf(1.0, delta * 20.0))
+
 func tick(delta: float, target: Player) -> void:
 	if info.get("still", false):
 		anim_t += delta
@@ -307,6 +331,7 @@ func tick(delta: float, target: Player) -> void:
 		jolt = maxf(jolt - delta, 0.0)
 		return
 	grounded = maxf(grounded - delta, 0.0)
+	_shape(delta)
 	match state:
 		State.OUTRO:
 			_tick_outro(delta, target)
@@ -403,6 +428,7 @@ func _drop(delta: float) -> void:
 		height = 0.0
 		vy = 0.0
 		hop = Vector2.ZERO
+		_squash = 0.1
 		landed.emit(self)
 
 func _tick_attack(delta: float) -> void:

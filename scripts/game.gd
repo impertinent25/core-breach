@@ -72,6 +72,8 @@ var respawn_t: float = 0.0
 var play_time: float = 0.0
 var banner: String = ""
 var banner_t: float = 0.0
+var banner_age: float = 0.0
+var _banner_was: float = 0.0
 var drip_t: float = 1.0
 var orbit_t: float = 0.0
 var talk: Array = []
@@ -715,7 +717,9 @@ func _input_state() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
+	banner_age = 0.0 if banner_t > _banner_was else banner_age + delta
 	banner_t = maxf(banner_t - delta, 0.0)
+	_banner_was = banner_t
 	if get_tree().paused:
 		hud.queue_redraw()
 		return
