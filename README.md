@@ -25,7 +25,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 
 - Combos: J J J J e K K K, e dá para emendar médio em forte no meio. Cada combo começa por um caminho sorteado, diferente do anterior, então a mesma sequência de botões mostra golpes diferentes (soco, chute, gancho, empurrão, rasteira) e sempre fecha num golpe final. Depois de jogar o zumbi para o alto dá para pular atrás dele.
 - No ar, J dá um chute e K mergulha no chão. Correndo, J vira carrinho.
-- Zumbi derrotado solta frutas. Dez frutas enchem a energia e liberam o especial.
+- Zumbi derrotado solta uma fruta, que voa sozinha até a Isis; os maiores valem mais. Dez pontos de fruta enchem a energia e liberam o especial.
 - Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
 - Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A espada de lápis (corte, contra-corte e estocada) e a pistola de água (dois esguichos e um jatão) emendam os próprios golpes apertando o botão do brinquedo.
 - Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.
@@ -41,7 +41,7 @@ Qualquer controle que o Windows reconheça funciona, ligado antes ou depois de a
 
 A pausa tem volumes separados de música, efeitos e vozes, salvos entre as partidas. Um limitador no canal final segura os picos.
 
-A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. A Isis, os zumbis, os visitantes curados e um locutor falam em português.
+A música é um funk de fliperama com baixo estalado, metais e órgão de parque; nas duas últimas ondas entra uma versão mais rápida. Os golpes têm três camadas (estalo, corpo e cauda) e variações sorteadas. Ninguém fala: cada zumbi tem um barulho próprio de ataque e de derrota, feito por código, e quem é curado dá uma risadinha de três notas.
 
 Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executável e ponha nela um arquivo com o mesmo nome, em `.wav`, `.ogg` ou `.mp3`. Um arquivo sem número (`soco.wav`) vale no lugar de todas as variações (`soco1`, `soco2`...); arquivos numerados (`soco1.wav`, `soco2.wav`...) viram as variações. Os que não tiverem arquivo continuam com o som original.
 
@@ -58,12 +58,8 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 | `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
 | `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
-| `v_zumbi_*`, `v_curado`, `v_loc_*` | vozes sintéticas; os grupos e as falas estão em `tools/gen_voz.py` |
+| `b_<zumbi>_ataque`, `b_<zumbi>_derrota`, `b_curado` | barulhos de cada zumbi (bocejo, rodinha, algodao, bolinha, gelado, pirulito, pipoca, chiclete) e de quem é curado |
 | `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vida_baixa`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
-
-### Créditos das vozes
-
-As vozes do locutor, dos zumbis e dos visitantes são sintéticas, feitas com o [Kokoro](https://github.com/hexgrad/kokoro) v1.0 (licença Apache 2.0), vozes pt-br `pm_alex` e `pm_santa`, pelo pacote [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Nenhuma imita uma pessoa de verdade.
 
 ## Organização
 
@@ -102,7 +98,6 @@ python3 gen_audio.py     # efeitos e música
 python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
 python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
 python3 logo.py          # logo do menu
-python3 gen_voz.py       # vozes; precisa do kokoro-onnx e do modelo (ver o começo do arquivo)
 ```
 
 Os outros arquivos de `tools/` são a base que esses usam e os estudos de estilo anteriores.

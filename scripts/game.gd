@@ -389,7 +389,6 @@ func show_wardrobe(on: bool) -> void:
 	flor.sync_view()
 
 func _begin_play() -> void:
-	audio.say("locutor", "v_loc_inicio")
 	audio.say("isis", "v_isis_inicio")
 	_set_mode(Mode.PLAY)
 	go_timer = 2.0
@@ -469,7 +468,6 @@ func _tick_respawn(delta: float) -> void:
 	if lives <= 0:
 		audio.play_music("")
 		audio.sfx("derrota", 0.0)
-		audio.say("locutor", "v_loc_over", 1.0, 0.0, true)
 		_set_mode(Mode.OVER)
 		return
 	_revive()
@@ -533,7 +531,6 @@ func _tick_waves() -> void:
 		else:
 			go_timer = 2.6
 			audio.sfx("vai", 0.0)
-			audio.say("locutor", "v_loc_onda", 1.0, 0.0, true)
 			if wave >= Stage.WAVES.size() - 2:
 				audio.play_music("musica_final")      # reta final: a música aperta
 
@@ -559,8 +556,7 @@ func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	e.bounced.connect(_on_bounced)
 	e.died.connect(_on_died)
 	e.growled.connect(func(z: Enemy) -> void:
-		if not z.info.get("small", false):
-			audio.say("outros", "v_zumbi_ataque", 0.3, 3.0))
+		audio.say("outros", "b_%s_ataque" % z.kind, 0.3, 3.0))
 	e.outro_fx.connect(_on_outro_fx)
 	world.add_child(e)
 	enemies.append(e)
@@ -594,7 +590,6 @@ func _separate(delta: float) -> void:
 func _finish_stage() -> void:
 	score += lives * 1000
 	audio.sfx("vitoria", 0.0)
-	audio.say("locutor", "v_loc_fim", 1.0, 0.0, true)
 	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
 	_set_mode(Mode.CLEAR)
 
@@ -619,13 +614,6 @@ func _resolve_hits() -> void:
 
 func _count_hit(e: Enemy) -> void:
 	hits += 1
-	# O locutor comemora as sequências grandes.
-	if hits == 6:
-		audio.say("locutor", "v_loc_bom", 1.0, 6.0)
-	elif hits == 12:
-		audio.say("locutor", "v_loc_otimo", 1.0, 6.0, true)
-	elif hits == 20:
-		audio.say("locutor", "v_loc_incrivel", 1.0, 6.0, true)
 	best_hits = maxi(best_hits, hits)
 	hits_timer = 1.8
 	last_enemy = e
@@ -641,7 +629,7 @@ func _player_hits(e: Enemy) -> void:
 	if m.get("vaccine", false):
 		e.vaccinate(player.world_x)
 		_impact(x, y, e.z_index, false, "vacina")
-		for i in 5:
+		for i in 2:
 			_add_fx("frutas", x, y, e.z_index + 2, {"frame": i % 4, "life": 0.6, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-140.0, -60.0), "g": 420.0})
 		return
 	var heavy: bool = m.get("heavy", false)
@@ -649,7 +637,7 @@ func _player_hits(e: Enemy) -> void:
 	_impact(x, y, e.z_index, heavy, m["sound"])
 	if player.anim == "special":
 		hitstop = 0.03
-	_drops(x, y, e.z_index, 5 if heavy else 2)
+	_drops(x, y, e.z_index, 3 if heavy else 1)
 
 func _hurt_player(from_x: float, m: Dictionary) -> void:
 	player.take_hit(from_x, m["dmg"], m["knock"], m["lift"])
@@ -665,23 +653,23 @@ func _hurt_player(from_x: float, m: Dictionary) -> void:
 
 func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
 	hitstop = 0.1 if heavy else 0.05
-	shake = maxf(shake, 3.0 if heavy else 1.2)
+	shake = maxf(shake, 1.6 if heavy else 0.0)
 	audio.sfx(sound)
 	_strip("fx_hit", x, y, z + 2, 22.0)
 	if heavy:
 		_strip("fx_slam", x, y + 18.0, z + 1, 18.0)
-	_stars(x, y, z, 5 if heavy else 2)
+	_stars(x, y, z, 3 if heavy else 1)
 
 func _on_died(e: Enemy) -> void:
 	score += e.score_value() + hits * 10
-	if not e.info.get("small", false):
-		audio.say("outros", "v_zumbi_derrota", 0.35, 1.5)
+	audio.say("outros", "b_%s_derrota" % e.kind, 0.4, 0.6)
 	var how: String = {"melt": "derrete", "balloon": "balao", "shrink": "encolhe", "dance": "danca"}.get(e.death, "")
 	if how != "":
 		audio.sfx(how)
 	if e.death != "fruit":
-		for i in int(e.info["fruit"]):
-			_add_item("fruta", e.world_x + randf_range(-8.0, 8.0), e.world_z + randf_range(-4.0, 4.0), e.height + e.body_height * 0.5)
+		# Uma fruta só por zumbi, valendo o que ele dava antes: menos coisa caindo na tela.
+		_add_item("fruta", e.world_x, e.world_z, e.height + e.body_height * 0.5)
+		items[-1]["value"] = int(e.info["fruit"])
 
 func _bury() -> void:
 	var kept: Array[Enemy] = []
@@ -726,7 +714,7 @@ func _tick_special_show(delta: float) -> void:
 		return
 	orbit_t -= delta
 	if orbit_t <= 0.0:
-		orbit_t = 0.07
+		orbit_t = 0.16
 		var a := clock * 9.0
 		_add_fx("frutas", player.world_x + cos(a) * 30.0, player.feet_y() - 26.0 + sin(a) * 9.0, player.z_index + (2 if sin(a) > 0.0 else -2),
 			{"frame": randi() % 4, "life": 0.5, "vy": -50.0})
@@ -734,11 +722,10 @@ func _tick_special_show(delta: float) -> void:
 func _on_special_burst() -> void:
 	audio.sfx("uivo", 0.0)
 	audio.sfx("explosao")
-	audio.say("locutor", "v_loc_especial", 1.0, 0.0, true)
-	shake = 3.0
+	shake = 2.0
 	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
 	# Chuva de frutas na tela toda.
-	for i in 26:
+	for i in 9:
 		_add_fx("frutas", cam_x + randf_range(0.0, VIEW_W), randf_range(-60.0, 0.0), 800, {"frame": i % 4, "life": 1.3, "vx": randf_range(-20.0, 20.0), "vy": randf_range(120.0, 220.0), "g": 200.0})
 	for e in enemies:
 		if e.can_be_hit() and absf(e.world_x - player.world_x) < VIEW_W:
@@ -1052,7 +1039,7 @@ func _farewell(e: Enemy) -> void:
 	happy.play("cured")
 	cured.append(happy)
 	rescued += 1
-	audio.say("outros", "v_curado", 0.5, 1.2)
+	audio.say("outros", "b_curado", 0.5, 1.2)
 	_puff(x, happy.feet_y() - 16.0, happy.z_index, 6)
 	_add_fx("fx_heart", x, happy.feet_y() - e.body_height - 14.0, 500, {"fps": 5.0, "life": 1.3, "vy": -14.0})
 	if e.bandage:
@@ -1060,7 +1047,7 @@ func _farewell(e: Enemy) -> void:
 
 func _fruit_burst(x: float, y: float, z: int) -> void:
 	_strip("fx_boom", x, y, z + 2, 14.0)
-	for i in 6:
+	for i in 2:
 		_add_fx("frutas", x, y, z + 3, {"frame": i % 4, "life": 0.8, "vx": randf_range(-90.0, 90.0), "vy": randf_range(-170.0, -60.0), "g": 420.0})
 
 func _tick_cured(delta: float) -> void:
@@ -1145,8 +1132,8 @@ func _tick_items(delta: float) -> void:
 		var d := Vector2(player.world_x - it["x"], player.world_z - it["z"])
 		var alive := not player.dead and not player.gone
 		# As frutas correm para a Isis quando ela chega perto.
-		if it["kind"] == "fruta" and alive and it["t"] > 0.45 and d.length() < 60.0:
-			var pull := d.normalized() * (120.0 + (60.0 - d.length()) * 4.0) * delta
+		if it["kind"] == "fruta" and alive and it["t"] > 0.45:
+			var pull := d.normalized() * minf(d.length(), (150.0 + it["t"] * 160.0) * delta)
 			it["x"] += pull.x
 			it["z"] += pull.y
 		var node: Sprite2D = it["node"]
@@ -1167,12 +1154,11 @@ func _pick(it: Dictionary) -> void:
 	var kind: String = it["kind"]
 	if kind == "fruta":
 		var before := player.meter
-		player.meter = mini(player.meter + 1, Player.METER_MAX)
+		player.meter = mini(player.meter + int(it.get("value", 1)), Player.METER_MAX)
 		score += 20
 		audio.sfx("fruta", 0.12)
 		if player.meter == Player.METER_MAX and before < Player.METER_MAX:
 			audio.sfx("energia", 0.0)
-			audio.say("locutor", "v_loc_energia", 1.0, 0.0, true)
 			_show_banner("ENERGIA DAS FRUTAS CHEIA!")
 		return
 	score += 200
@@ -1209,13 +1195,20 @@ func _add_fx(sheet: String, x: float, y: float, z: int, data: Dictionary) -> Dic
 func _strip(sheet: String, x: float, y: float, z: int, fps: float) -> void:
 	_add_fx(sheet, x, y, z, {"fps": fps, "life": float(Sheets.meta(sheet)["cols"]) / fps})
 
+## Enfeites (gotas e estrelas) têm teto: com a tela cheia de efeitos, os novos não nascem.
+const FX_BUDGET := 26
+
 func _drops(x: float, y: float, z: int, n: int) -> void:
 	for i in n:
+		if fx.size() >= FX_BUDGET:
+			return
 		_add_fx("fx_drop", x, y, z + 1, {"fps": 5.0, "life": randf_range(0.35, 0.6), "vx": randf_range(-80.0, 80.0), "vy": randf_range(-120.0, -20.0), "g": 420.0})
 
 func _stars(x: float, y: float, z: int, n: int) -> void:
-	for i in n:
-		_add_fx("fx_star", x, y, z + 1, {"fps": randf_range(8.0, 16.0), "life": randf_range(0.5, 1.0), "vx": randf_range(-90.0, 90.0), "vy": randf_range(-150.0, -40.0), "g": 260.0})
+	for i in (n + 1) / 2:
+		if fx.size() >= FX_BUDGET:
+			return
+		_add_fx("fx_star", x, y, z + 1, {"fps": randf_range(4.0, 6.0), "life": randf_range(0.4, 0.7), "vx": randf_range(-90.0, 90.0), "vy": randf_range(-150.0, -40.0), "g": 260.0})
 
 func _puff(x: float, y: float, z: int, stars: int) -> void:
 	audio.sfx("cura", 0.1)
@@ -1256,7 +1249,7 @@ func _update_camera(delta: float) -> void:
 			cam_x = minf(lerpf(cam_x, target, minf(1.0, delta * 5.0)) + 4.0 * delta, target)
 	shake = maxf(shake - delta * 14.0, 0.0)
 	# O tremor é curto e só mexe para baixo, para nunca mostrar a borda do cenário.
-	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake))) * Sheets.ART
+	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
 	var cam := Sheets.snap(Vector2(cam_x, 0.0)).x
 	world.position = Vector2(-cam, 0.0) + jolt
 	for l in layers:

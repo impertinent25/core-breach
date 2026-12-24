@@ -195,7 +195,7 @@ func _turn(step: int) -> void:
 	if menu_i == 2:
 		game.audio.sfx("soco", 0.0)
 	elif menu_i == 3:
-		game.audio.say("locutor", "v_loc_bom", 1.0, 0.0, true)
+		game.audio.say("outros", "b_curado", 1.0, 0.0, true)
 
 ## Cada botão apertado no controle vira o botão da ação pedida. Esc desiste.
 func _remap_input(event: InputEvent) -> void:
@@ -385,7 +385,7 @@ func _draw_status() -> void:
 		else:
 			draw_texture_rect_region(fruits, Rect2(at, Vector2(14, 14)), Rect2((i % 4) * 14, 0, 14, 14), Color(0.1, 0.07, 0.2, 0.75))
 	if full:
-		PixelFont.draw(self, Vector2(196, 32), game.label("special") + ": ESPECIAL!", GOLD if _blink() else CREAM)
+		PixelFont.draw(self, Vector2(196, 32), game.label("special") + ": ESPECIAL!", GOLD)
 	# Brinquedo na mão.
 	_box(Rect2(206, 4, 30, 26), Color("2b2036"), CREAM)
 	if p.toy != "":
@@ -412,10 +412,10 @@ func _draw_status() -> void:
 	_draw_progress()
 	if game.hits >= 3:
 		var n := str(game.hits)
-		var pop := 3 if game.hits_timer > 1.65 else 2
+		var pop := 2
 		PixelFont.draw(self, Vector2(10, 62), n, GOLD, pop)
 		PixelFont.draw(self, Vector2(16 + PixelFont.width(n, pop), 72), "ACERTOS", CREAM)
-	if game.go_timer > 0.0 and _blink(3.0):
+	if game.go_timer > 0.0 and _blink(1.5):
 		draw_texture_rect_region(arrow, Rect2(W - 96, 96, 84, 40), Rect2(0, 0, 84, 40))
 
 ## Caminho da fase no alto da tela: um ponto por área e a carinha da Maria Flor onde as duas estão.

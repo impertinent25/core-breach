@@ -139,6 +139,36 @@ def esguicho(i):
     return filt(jato + gota, 2600)
 
 
+def barulho(f0, f1, ln, kind="saw", vib=0.0, rate=7.0, band=(300, 1800), grit=0.0, trem=0.0, bend=0.0):
+    """Barulho de personagem sem palavra: um tom que desliza, com vibrato, passado por um filtro de boca."""
+    n, t = T(ln)
+    f = f0 * (f1 / f0) ** (t / ln) * (1 + vib * np.sin(2 * np.pi * rate * t)) * (1 + bend * np.sin(np.pi * t / ln))
+    x = filt(osc(f, n, kind), band, "band") + filt(noise(n), band, "band") * grit
+    x = x * (1 - trem * (.5 + .5 * np.sin(2 * np.pi * 19 * t)))
+    return np.tanh(x * 2.5) * adsr(n, .012, ln * .5, .5, .05)
+
+
+def barulhos():
+    """Cada zumbi tem o seu barulho de ataque e de derrota; quem é curado dá uma risadinha de três notas."""
+    V = {  # ataque (tom inicial, final, duração, ...), derrota
+        "bocejo": (dict(f0=190, f1=120, ln=.42, vib=.03, band=(250, 1300)), dict(f0=170, f1=70, ln=.5, vib=.05, band=(200, 1000))),
+        "rodinha": (dict(f0=260, f1=420, ln=.22, kind="pulse", band=(500, 2600)), dict(f0=440, f1=150, ln=.36, kind="pulse", vib=.08, rate=14, band=(400, 2400))),
+        "algodao": (dict(f0=95, f1=70, ln=.5, grit=.25, vib=.04, band=(120, 800)), dict(f0=110, f1=45, ln=.7, grit=.3, band=(100, 700))),
+        "bolinha": (dict(f0=520, f1=780, ln=.12, kind="sin", band=(400, 3000)), dict(f0=700, f1=260, ln=.2, kind="sin", band=(300, 3000))),
+        "gelado": (dict(f0=210, f1=180, ln=.34, trem=.8, band=(300, 1700)), dict(f0=230, f1=90, ln=.5, trem=.8, band=(250, 1500))),
+        "pirulito": (dict(f0=330, f1=620, ln=.2, kind="sin", bend=.2, band=(300, 3200)), dict(f0=640, f1=200, ln=.4, kind="sin", vib=.1, rate=11, band=(250, 3200))),
+        "pipoca": (dict(f0=900, f1=1300, ln=.07, kind="pulse", grit=.6, band=(700, 4200)), dict(f0=1100, f1=400, ln=.14, kind="pulse", grit=.6, band=(600, 4200))),
+        "chiclete": (dict(f0=80, f1=130, ln=.46, grit=.15, bend=.35, band=(110, 900)), dict(f0=120, f1=40, ln=.8, grit=.2, vib=.06, rate=5, band=(90, 800))),
+    }
+    for k, (a, d) in V.items():
+        save(f"b_{k}_ataque", lambda i, a=a: barulho(**dict(a, f0=a["f0"] * (1, 1.09)[i], f1=a["f1"] * (1, .93)[i])), .5, 2)
+        save(f"b_{k}_derrota", lambda i, d=d: barulho(**dict(d, f0=d["f0"] * (1, 1.07)[i])), .5, 2)
+    def riso(i):
+        notes = ((72, 76, 79), (74, 77, 81), (71, 74, 79))[i]
+        return np.concatenate([barulho(mhz(m), mhz(m) * 1.06, .09, "sin", band=(300, 3500)) for m in notes])
+    save("b_curado", riso, .42, 3)
+
+
 def whoosh(i, ln, f0, f1):
     n, t = T(ln * (1, .9, 1.1)[i % 3])
     x = noise(n)
@@ -442,6 +472,7 @@ if __name__ == "__main__":
     todo = sys.argv[1:] or ["sfx", "musica"]
     if "sfx" in todo:
         sfx()
+        barulhos()
         p = f"{OUT}/sons.json"
         tudo = json.load(open(p)) if os.path.exists(p) else {}
         tudo.update(COUNT)

@@ -126,7 +126,7 @@ func sync_view() -> void:
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART
-	mat.set_shader_parameter("flash", 0.5 if flash > 0.0 else 0.0)
+	mat.set_shader_parameter("flash", 0.22 if flash > 0.0 else 0.0)
 
 # --- espaço ------------------------------------------------------------
 
