@@ -32,7 +32,7 @@ func _init() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	seed(11)
+	seed(int(OS.get_environment("SEMENTE")) if OS.has_environment("SEMENTE") else 11)
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.bot = _bot

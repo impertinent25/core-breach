@@ -102,7 +102,7 @@ def strip(doll, poses, cw, ch, ox, oy, own_sq):
         m = nu == i + 1
         part[m] = TAG[k][1] if k in TAG else PART.get(doll, {}).get(k, 0)
         k = real(k)
-        if k in ("#4a1c10", "#642a16"):
+        if k in ("#4a1c10", "#642a16", "#2f1713", "#3f2019"):
             v[m] = (v * .86 + .02 + (st - .5) * .5)[m]; r[m] = .2
         elif k in ("#8d92a6", "#f3f1f5"):
             v[m] = (v + (g - .5) * .34 - .03 * ((xx + yy * 2) % 5 == 0))[m]; r[m] = .3

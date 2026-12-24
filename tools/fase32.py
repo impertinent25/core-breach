@@ -1,6 +1,6 @@
 """Cenário da fase nova em 32 bits: portão, feira, trilho ao ar livre, poço da calda, voo do balão e as peças de subir.
 As passagens entre um lugar e outro são montadas numa peça só, com as coisas trocando aos poucos ao longo do x.
-Uso: python3 fase32.py [noite paredes poco plataformas objetos]   (sem nomes, gera tudo)"""
+Uso: python3 fase32.py [noite paredes poco plataformas objetos final]   (sem nomes, gera tudo)"""
 import os, sys
 import px32
 from px32 import *
@@ -616,6 +616,74 @@ def hole():
     save(a, "falha")
 
 
+# --- fábrica do Sorvetão, na cena final --------------------------------------
+
+WIN = (376, 148, 42)                      # janela redonda: centro e raio, em px
+
+
+def factory(s):
+    """O prédio de noite: casquinha no telhado, canudos como chaminés e todos os canos correndo para a janela acesa."""
+    px = lambda x, y: (x / .75, (270 - y) / .75)
+    s.slab(px(262, 0)[0], 30, 30, 340, 40, 246, material(gp.PURPLE) if hasattr(gp, "PURPLE") else F("tinta"))
+    for i in range(8):                                             # listras da fachada
+        s.slab(354 + i * 42, 26, 30, 20, 6, 236, material(gp.PINK if i % 2 else gp.NAVY))
+    s.slab(340, 20, 268, 360, 14, 16, F("ouro"))
+    for q in range(346, 700, 22):
+        s.ell((q, 12, 268), 6, material(("#fff0f6", .5)))
+        s.cap((q, 12, 268), (q, 12, 256 - (q * 7 % 17)), 5, 4, material(("#ff9ec4", .5)))
+    x, z = px(440, 0)[0], 290
+    for r, h, c in ((40, -2, "#ff9ec4"), (28, 26, "#fff0d8")):
+        s.ell((x, 30, z + h), (r, r, r * .72), material((c, .6)))
+    s.ell((x, 24, z + 48), 7, material(("#e23b4e", .3)))
+    for q, h in ((356, 40), (384, 62)):                            # chaminés listradas
+        for k in range(h // 9):
+            s.cap((q, 34, 280 + k * 9), (q, 34, 288 + k * 9), 8, 8, material(gp.WHITE if k % 2 else gp.RED))
+    X, Z = px(WIN[0], WIN[1])
+    pipe(s, [(300, 6, 22), (300, 6, 70), (430, 6, 70), (430, 6, Z - 20), (X - 66, 6, Z - 20)], 7, "calda")
+    pipe(s, [(-20, 4, 34), (330, 4, 34), (330, 4, 110), (X - 50, 4, 110), (X - 50, 4, Z - 46)], 6, "calda")
+    pipe(s, [(660, 6, 30), (660, 6, Z), (X + 66, 6, Z)], 7, "calda")
+    R_ = WIN[2] / .75
+    P = [(X + cos(a) * (R_ + 5), 0, Z + sin(a) * (R_ + 5)) for a in np.linspace(0, 2 * pi, 49)]
+    s.chain(P, [7] * 49, F("ouro")); s.ell((X, 8, Z), (R_ + 3, 3, R_ + 3), material(("#1c1230", .9)))
+    for k in range(12):
+        a = k * pi / 6; s.ell((X + cos(a) * (R_ + 5), -8, Z + sin(a) * (R_ + 5)), 3.4, material(gp.BULB[k % 3]))
+    s.sign(376, -8, 226, "FÁBRICA DO SORVETÃO", 2.05, gp.BULB[1], gp.NAVY, 8)
+    hedge(s, -20, 300)
+
+
+def window(frames=12):
+    """Janela acesa com a mamãe acenando dentro de uma bolha de sorvete, calma. Uma fileira de quadros."""
+    import sheets32 as sh, gen_dolls as gd
+    r = WIN[2]; n = 2 * r + 2; yy, xx = np.mgrid[0:n, 0:n]; dd = np.hypot(xx - r - .5, yy - r - .5); B = bay(n, n)
+    poses = gd.mamae_anims()["aceno"][2]
+    m, _ = sh.strip("mamae", poses, 110, 150, 50, 140, False)
+    out = np.zeros((n, n * frames, 4), np.uint8)
+    warm = np.array([hexrgb(c) for c in ("#7a3a6a", "#a8527a", "#d87a86", "#f2aa8a", "#ffd49a")])
+    for i in range(frames):
+        t = np.clip(np.round(4.3 - dd / r * 3.4 + (B - .5) * .9), 0, 4).astype(int)
+        a = np.dstack([warm[t], np.full((n, n), 255)]).astype(np.uint8)
+        man = m[:, i * 110:(i + 1) * 110]
+        bob = int(round(1.5 * sin(i / frames * 2 * pi)))
+        y0, x0 = 44 + bob, 50 - r                                   # corta a folha para o rosto ficar no meio da janela
+        c = man[y0:y0 + n, x0:x0 + n]; k = c[..., 3] > 0; a[:c.shape[0], :c.shape[1]][k] = c[k]
+        ring = (dd > r - 5) & (dd < r - 3.4)                        # bolha: aro claro e dois brilhos
+        a[ring & ((xx + yy) % 2 == 0)] = (255, 226, 240, 255)
+        for bx, by, br in ((r - 27, r - 27, 5), (r - 34, r - 16, 2.5)):
+            a[np.hypot(xx - bx, yy - by) < br] = (255, 246, 250, 255)
+        a[dd > r] = 0
+        out[:, i * n:(i + 1) * n] = a
+    save(out, "fabrica_janela")
+
+
+def final():
+    ni = np.asarray(Image.open(f"{OUT}/noite.png").convert("RGBA"))[:, 200:680].copy(); ni[52:] = ni[:-52].copy()
+    ni[:52] = ni[52, 0]; r = np.random.default_rng(8)            # céu liso acima da linha antiga, com algumas estrelas
+    for y, x in zip(r.integers(2, 50, 16), r.integers(2, 478, 16)): ni[y, x, :3] = (150, 130, 200)
+    a = dm(layer32(480, H3, factory, 180, 31, rust=.8), (.86, .82, .95)); k = a[..., 3] > 0; ni[k] = a[k]
+    co = cobble(480); ni[270 - 40:, :, :3] = co[:40, :, :3]
+    save(ni, "fabrica"); window()
+
+
 def things():
     strip(8, 24, 24, coin, "moeda"); strip(6, 40, 36, star, "estrela"); strip(4, 48, 54, lever, "alavanca"); strip(4, 48, 54, valve, "valvula")
     strip(3, 40, 60, lantern, "lanterna")
@@ -624,7 +692,7 @@ def things():
 
 
 if __name__ == "__main__":
-    todo = [a for a in sys.argv[1:]] or ["noite", "paredes", "poco", "plataformas", "objetos"]
+    todo = [a for a in sys.argv[1:]] or ["noite", "paredes", "poco", "plataformas", "objetos", "final"]
     if "noite" in todo: night()
     if "paredes" in todo: walls()
     w_ = [a for a in todo if a.startswith("parede_")]
@@ -632,3 +700,4 @@ if __name__ == "__main__":
     if "poco" in todo: shaft()
     if "plataformas" in todo: platforms()
     if "objetos" in todo: things()
+    if "final" in todo: final()

@@ -14,8 +14,10 @@ func _run() -> void:
 	root.add_child(game)
 	game.bot = func() -> Dictionary: return {"dir": Vector2.ZERO}
 	game._begin_play()
-	for z in Stage.ZONES.size():
-		var x: float = float(Stage.ZONES[z][0]) + 420.0
+	# O topo da torre da calda (Capitão Canudo) tem cena própria e fica em foto_cenas.gd.
+	var arenas := {0: 1880.0, 2: 13350.0, 3: 14460.0}
+	for z: int in arenas:
+		var x: float = arenas[z]
 		game.wave = Stage.WAVES.size() - 1
 		game.locked = true
 		game.group = 99

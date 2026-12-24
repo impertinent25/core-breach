@@ -669,7 +669,9 @@ func _physics_process(delta: float) -> void:
 			_tick_play(delta, pad)
 		Mode.CLEAR:
 			_idle_all(delta)
-			if confirm and mode_t > 1.2:
+			if confirm and mode_t > 1.2 and mode_t < Hud.REVEAL:
+				mode_t = Hud.REVEAL                 # um toque pula a cena da janela, o outro joga de novo
+			elif confirm and mode_t > Hud.REVEAL + 1.2:
 				get_tree().reload_current_scene()
 		Mode.OVER:
 			if confirm and mode_t > 1.2:
@@ -979,6 +981,7 @@ func _finish_stage() -> void:
 	score += lives * 1000
 	audio.sfx("vitoria", 0.0)
 	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
+	audio.play_music("tema_menu")
 	_set_mode(Mode.CLEAR)
 
 # --- golpes ------------------------------------------------------------

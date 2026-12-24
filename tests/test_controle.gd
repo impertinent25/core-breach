@@ -62,6 +62,19 @@ func _run() -> void:
 	check(Input.get_axis("move_left", "move_right") < -0.5, "direcional anda")
 	press(0, JOY_BUTTON_DPAD_LEFT, false)
 
+	# LB: um toque esquiva, segurar corre.
+	press(0, JOY_BUTTON_LEFT_SHOULDER, true)
+	await process_frame
+	await process_frame
+	check(Input.is_action_pressed("dodge") and Input.is_action_pressed("run"), "LB esquiva e, segurado, corre")
+	press(0, JOY_BUTTON_LEFT_SHOULDER, false)
+	await process_frame
+	await process_frame
+	check(not Input.is_action_pressed("run"), "soltar o LB para de correr")
+	check(game.player.can_dodge(), "parada no chão dá para esquivar")
+	game.player.start_dodge(Vector2.RIGHT)
+	check(game.player.dodge_t > 0.0 and game.player.invuln > 0.0 and not game.player.can_dodge(), "a esquiva protege e tem descanso")
+
 	# Botões trocados pelo jogador.
 	Settings.pad = {"attack": 5}
 	game._setup_input()

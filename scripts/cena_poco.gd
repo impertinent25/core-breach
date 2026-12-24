@@ -209,8 +209,11 @@ func _tick_top(delta: float) -> void:
 	for e in g.enemies:
 		if not e.dead and e.ground + e.height < floor_h - 60.0:
 			e.world_x = X + 300.0
+			e.clamp_depth()
 			e.ground = floor_h
 			e.height = 60.0
+			e.vy = 0.0
+			e.hop = Vector2.ZERO
 
 ## Maré: chamada pelo especial do Capitão Canudo. Os tanques ficam acima dela.
 func tide() -> void:

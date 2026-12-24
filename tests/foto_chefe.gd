@@ -39,8 +39,10 @@ func _run() -> void:
 			await physics_frame
 	dummy.queue_free()
 	game.enemies.clear()
-	for z in Stage.ZONES.size():
-		var x: float = float(Stage.ZONES[z][0]) + 420.0
+	# O Capitão Canudo briga no topo da torre da calda: quem o fotografa é foto_cenas.gd.
+	var arenas := {"manivela": 1880.0, "reflexo": 13350.0, "barao": 14460.0}
+	for kind: String in arenas:
+		var x: float = arenas[kind]
 		game.wave = 2
 		game.locked = true
 		game.group = 99
@@ -48,7 +50,7 @@ func _run() -> void:
 		p.world_x = x + 120.0
 		p.world_z = 26.0
 		game.flor.world_x = x + 90.0
-		var e: Enemy = game._add_enemy(Stage.BOSSES[z], x + 250.0, 26.0)
+		var e: Enemy = game._add_enemy(kind, x + 250.0, 26.0)
 		e.hp = e.max_hp / 3 - 2
 		e.phase = 2
 		e.special_cd = 0.0
@@ -64,14 +66,14 @@ func _run() -> void:
 				cast_at = t
 			if cast_at > 0 and t == cast_at + 62:
 				break
-		await _shot("chefe%d" % (z + 1))
+		await _shot("chefe_" + kind)
 		game.wave = 3
 		game.group = 0
 		game.locked = false
 		for k in game.enemies.duplicate():
 			k.queue_free()
 		game.enemies.clear()
-	# Passagem entre as áreas 1 e 2.
+	# Passagem da feira para os bastidores.
 	game.locked = false
 	for dx: float in [-200.0, -90.0]:
 		var gx: float = float(Stage.ZONES[1][0]) + dx

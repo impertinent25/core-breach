@@ -358,6 +358,7 @@ func _drop(delta: float) -> void:
 	if not is_busy():
 		world_x += hop.x * delta
 		world_z += hop.y * delta
+		clamp_depth()
 	if height <= 0.0:
 		height = 0.0
 		vy = 0.0

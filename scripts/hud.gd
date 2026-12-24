@@ -19,6 +19,8 @@ var toys: Texture2D
 var logo: Texture2D
 var coin: Texture2D
 var star: Texture2D
+var factory: Texture2D
+var factory_window: Texture2D
 var clock: float = 0.0
 
 func _ready() -> void:
@@ -33,6 +35,8 @@ func _ready() -> void:
 	logo = Sheets.texture("logo")
 	coin = load("res://assets/stage/moeda.png")
 	star = load("res://assets/stage/estrela.png")
+	factory = load("res://assets/stage/fabrica.png")
+	factory_window = load("res://assets/stage/fabrica_janela.png")
 
 ## Vida e pontos com reação: um rastro claro mostra o dano que acabou de entrar e o placar dá um pulinho.
 var hp_trail: float = 1.0
@@ -571,17 +575,55 @@ func _wrap(text: String, limit: int) -> Array[String]:
 	rows.append(row)
 	return rows
 
+## Segundos da cena da janela antes de o placar final entrar.
+const REVEAL := 8.0
+
+## Fim da fase: a fábrica ao longe, uma janela que acende devagar e a mamãe acenando lá dentro.
 func _draw_clear() -> void:
-	_dim(0.5)
-	_box(Rect2(110, 34, 260, 180), Color("3a2f7a"), CREAM)
-	PixelFont.centered(self, 40, "MUITO BEM!", GOLD, 3)
-	PixelFont.centered(self, 82, "O PARQUE ESTÁ LIVRE DOS QUATRO CAPANGAS.", CREAM)
-	PixelFont.centered(self, 96, "A MAMÃE ESTÁ NA FÁBRICA DO SORVETÃO...", CREAM)
+	var t: float = game.mode_t
+	var show := clampf(t / 1.2, 0.0, 1.0)
+	_dim(show)
+	draw_texture(factory, Vector2.ZERO, Color(1, 1, 1, show))
+	var lit := smoothstep(1.6, 3.8, t)
+	var r := factory_window.get_height()
+	var i := int(game.clock * 7.0) % (factory_window.get_width() / r)
+	draw_texture_rect_region(factory_window, Rect2(376 - r / 2, 148 - r / 2, r, r), Rect2(i * r, 0, r, r), Color(1, 1, 1, lit))
+	draw_texture_rect_region(star, Rect2(406, 88, 40, 36), Rect2(int(game.clock * 6.0) % 6 * 40, 0, 40, 36), Color(1, 1, 1, smoothstep(3.0, 4.4, t)))
+	_pose("isis", "win" if t > 4.2 else "idle", Vector2(66, 258), show)
+	_pose("flor", "happy" if t > 4.2 else "idle", Vector2(118, 262), show)
+	if t < REVEAL:
+		if t > 4.2:
+			_caption("É A MAMÃE! ELA VIU A GENTE!")
+		elif t > 1.4:
+			_caption("OLHA! UMA JANELA ACENDEU...")
+		return
+	_box(Rect2(12, 12, 270, 172), Color("3a2f7a"), CREAM)
+	PixelFont.draw(self, Vector2(147 - PixelFont.width("MUITO BEM!") * 3 / 2, 16), "MUITO BEM!", GOLD, 3)
+	_mid(58, "O PARQUE ESTÁ LIVRE DOS CAPANGAS.", CREAM)
+	_mid(72, "A MAMÃE ESPERA NA FÁBRICA!", CREAM)
 	var rows := [["PONTOS", "%06d" % game.score], ["MAIOR SEQUÊNCIA", str(game.best_hits)], ["VISITANTES CURADOS", str(game.rescued)], ["MOEDAS E ESTRELAS", "%d E %d/%d" % [game.coin_count, game.star_count, Stage.STAR_TOTAL]],
 		["TEMPO", "%d:%02d" % [int(game.play_time) / 60, int(game.play_time) % 60]]]
-	for i in rows.size():
-		PixelFont.draw(self, Vector2(150, 114 + i * 13), rows[i][0], TEAL)
-		PixelFont.draw(self, Vector2(290, 114 + i * 13), rows[i][1], CREAM)
-	PixelFont.centered(self, 182, "CONTINUA...", GOLD)
-	if _blink() and game.mode_t > 1.2:
-		PixelFont.centered(self, 196, game.label("attack") + " PARA JOGAR DE NOVO", CREAM)
+	for k in rows.size():
+		PixelFont.draw(self, Vector2(40, 90 + k * 13), rows[k][0], TEAL)
+		PixelFont.draw(self, Vector2(190, 90 + k * 13), rows[k][1], CREAM)
+	_mid(156, "CONTINUA...", GOLD)
+	if _blink() and t > REVEAL + 1.2:
+		_mid(169, game.label("attack") + " PARA JOGAR DE NOVO", CREAM)
+
+## Texto centrado no quadro do placar final.
+func _mid(y: float, text: String, color: Color) -> void:
+	PixelFont.draw(self, Vector2(147 - PixelFont.width(text) / 2, y), text, color)
+
+func _caption(text: String) -> void:
+	var w := PixelFont.width(text) + 16
+	_box(Rect2(150 - w / 2, 24, w, 20), Color("2b2036"), CREAM)
+	PixelFont.draw(self, Vector2(158 - w / 2, 28), text, CREAM)
+
+## Desenha uma personagem direto na tela, com o pé em at.
+func _pose(sheet: String, anim: String, at: Vector2, a: float) -> void:
+	var m := Sheets.meta(sheet)
+	var an: Dictionary = m["anims"][anim]
+	var f := int(an["start"]) + int(game.clock * float(an["fps"])) % int(an["n"])
+	var cell := Vector2(m["w"], m["h"])
+	var from := Vector2(f % int(m["cols"]), f / int(m["cols"])) * cell
+	draw_texture_rect_region(Sheets.texture(sheet), Rect2(at - Vector2(m["ox"], m["oy"]), cell), Rect2(from, cell), Color(1, 1, 1, a))
