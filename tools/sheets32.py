@@ -10,8 +10,10 @@ SHEETS = {
     "isis": ("isis", an.isis, 144, 108, 54, 96, 12, False), "flor": ("flor", an.flor, 66, 60, 32, 50, 8, False),
     "bocejo": ("bocejo", lambda: an.zumbi(), 102, 90, 48, 78, 8, False), "rodinha": ("rodinha", lambda: an.zumbi(run=True), 96, 84, 45, 72, 8, False),
     "algodao": ("algodao", lambda: an.zumbi(big=True), 168, 140, 69, 120, 8, False), "bolinha": ("bolinha", an.bolinha, 60, 58, 29, 47, 8, True),
+    "gelado": ("gelado", lambda: an.zumbi(), 102, 90, 48, 78, 8, False), "pirulito": ("pirulito", lambda: an.zumbi(run=True), 96, 96, 45, 84, 8, False),
+    "chiclete": ("chiclete", lambda: an.zumbi(big=True), 168, 152, 69, 132, 8, False), "pipoca": ("pipoca", an.bolinha, 60, 58, 29, 47, 8, True),
 }
-NECK = {"bocejo": 26, "rodinha": 24, "algodao": 33}       # altura do pescoço, em pixels acima do pé
+NECK = {"bocejo": 26, "rodinha": 24, "algodao": 33, "gelado": 24, "pirulito": 26, "chiclete": 30}       # altura do pescoço, em pixels acima do pé
 
 # Cor marcada -> (cor de verdade, número da peça). Ver as constantes de peças em gen_dolls.py.
 # Isis: 1 laço, 2 vestido, 3 mangas, 4 meia-calça, 5 sapatos. Maria Flor: 1 lacinho e orelhas, 2 pelo, 3 patas, 4 coleira.

@@ -99,7 +99,7 @@ python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
 python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
-python3 recolor.py       # zumbis novos: folhas prontas em outra cor
+python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
 python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
 python3 logo.py          # logo do menu
 python3 gen_voz.py       # vozes; precisa do kokoro-onnx e do modelo (ver o começo do arquivo)

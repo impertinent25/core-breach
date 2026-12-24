@@ -1,16 +1,11 @@
-"""Zumbis novos a partir das folhas prontas: mesma animação, outra cor. Uso: python3 recolor.py"""
+"""Troca de cor de folhas prontas (matiz, saturação e brilho). stage_zones.py usa para as paredes das áreas novas."""
 import colorsys, json, os, shutil
 import numpy as np
 from PIL import Image
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "sprites")
-# novo: (origem, giro do matiz de 0 a 1, saturação, brilho)
-KINDS = {
-    "gelado": ("bocejo", .42, .9, 1.08),      # sorvete azul que joga bolas de sorvete
-    "pirulito": ("rodinha", .78, 1.15, 1.0),  # vermelho, dá carrinho comprido
-    "pipoca": ("bolinha", .13, 1.2, 1.1),     # amarelinha e apressada
-    "chiclete": ("algodao", .55, 1.1, .95),   # gigante roxo
-}
+# novo: (origem, giro do matiz de 0 a 1, saturação, brilho). Os zumbis das áreas novas já têm boneco próprio em gen_dolls.py.
+KINDS = {}
 
 
 def shift(im, dh, ks, kv):

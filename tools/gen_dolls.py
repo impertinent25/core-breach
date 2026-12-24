@@ -456,6 +456,81 @@ RODINHA = dict(leg=8.5, w=6.8, h=14, hr=14.5, lr=(3.6, 3.2, 3), arm=9, ar=3, pan
 ALGODAO = dict(leg=9, w=17, h=24, hr=17.5, lr=(6.6, 6, 5.4), arm=14, ar=5.4, pants=("#3f6f7a", .7), shoe=("#4a2c3c", .5), shirt=("#ff7fa8", .7), apron=("#fff3e8", .8), hat=cotton, hold=candy_club)
 
 
+# ----- zumbis das áreas novas: mesmo esqueleto, outra silhueta -----
+def cone_hat(d, hr, ok, g):
+    """Sorvete que caiu de ponta-cabeça na cabeça: bola derretendo e casquinha apontando para cima."""
+    c = mat("#bfeee0", .5, 0, .3)
+    d.ell((-1, 0, hr * .62), (hr * .98, hr * 1.04, hr * .62), c)
+    for i in range(8):
+        a = i / 8 * 2 * pi + .3
+        d.ell((-1 + cos(a) * hr * .9, sin(a) * hr * .95, hr * .34 - (i % 3) * 2.2), (3.6, 3.6, 4.6 + (i % 3) * 1.6), c)
+    d.obj(unit("cone"), T(-2, 0, hr * .9) @ R("Y", -16) @ S(8.6, 8.6, 21), mat("#d99a52", .7))
+    for k in (.2, .45, .7):
+        d.obj(unit("torus"), T(-2, 0, hr * .9) @ R("Y", -16) @ T(0, 0, 21 * k) @ S(8.8 * (1 - k), 8.8 * (1 - k), 3), mat("#a86a2e", .7))
+
+
+def lolly_hat(d, hr, ok, g):
+    """Pirulito espiral gigante espetado atrás da cabeça, de frente para a câmera."""
+    m = T(-3, 0, hr * .5) @ R("Y", -10)
+    d.obj(unit("cyl"), m @ T(0, 0, 0) @ S(1.3, 1.3, 14), M(WHITE))
+    c = m @ T(0, 0, 22) @ R("Z", 42) @ R("X", 90)
+    d.obj(unit("cyl"), c @ T(0, 0, -1.6) @ S(11.5, 11.5, 3.2), M(("#ff4a5e", .3, 0, .5)))
+    for i in range(26):
+        t = i / 26
+        a, r = t * 4.6 * pi, 1.5 + t * 9.2
+        d.obj(unit("sphere"), c @ T(cos(a) * r, sin(a) * r, 0) @ S(1.7, 1.7, 2.3), M(WHITE))
+
+
+def gum_hat(d, hr, ok, g):
+    """Chiclete grudado no cabelo e uma bola de chiclete soprada para cima."""
+    c = mat("#ff7ac8", .35, 0, .5)
+    for x, y, z, r in ((-2, 0, .86, .62), (-6, -7, .6, .46), (-5, 7, .62, .48), (3, -4, .8, .36), (2, 6, .78, .34)):
+        d.ell((x, y, hr * z), hr * r, c)
+    d.cap((-3, 0, hr * 1.2), (-6, 0, hr * 1.62), 2.6, 1.8, c)
+    d.ell((-8, 0, hr * 2.25), (hr * .7, hr * .7, hr * .68), mat("#ffa6dc", .2, 0, .6))
+    d.ell((-4, -4, hr * 2.5), (2.6, 2.6, 3.4), M(WHITE))
+
+
+def gumball(d, e, g):
+    """Marreta do Chicletão: uma bala gigante colorida num palito."""
+    a = g["prop"] + 42           # a bala fica à frente do corpo, sem tampar o rosto
+    m = T(*e) @ R("Y", -a)
+    d.obj(unit("cyl"), m @ T(0, 0, -30) @ S(2, 2, 38), M(WHITE))
+    d.obj(unit("sphere"), m @ T(0, 0, -40) @ S(13, 13, 13), mat("#5ad0c0", .3, 0, .5))
+    for i in range(6):
+        q = i / 6 * 2 * pi
+        d.obj(unit("sphere"), m @ T(cos(q) * 10.6, sin(q) * 10.6, -40 + (i % 2) * 5 - 2.5) @ S(4, 4, 4), M(("#ffd23f", .4) if i % 2 else ("#ff5a7a", .4)))
+
+
+GELADO = dict(leg=6, w=11.5, h=15, hr=15.5, lr=(4.6, 4.2, 3.8), arm=8, ar=4, skin=("#9fd4ee", .6), pants=("#2f6f8a", .7), shoe=("#f3efe4", .5), shirt=("#3aa6d8", .7), apron=("#eaf7ff", .8), hat=cone_hat)
+PIRULITO = dict(leg=10.5, w=5.6, h=13, hr=12, lr=(3, 2.7, 2.5), arm=10, ar=2.6, pants=("#f3efe4", .6), shoe=("#c21f3c", .35), shirt=("#ff4a5e", .6), stripe=("#ffffff", .6), wheels=1, hat=lolly_hat)
+CHICLETE = dict(leg=8.5, w=20, h=22, hr=17, lr=(7.4, 6.8, 6), arm=14, ar=6, pants=("#5a3d8a", .7), shoe=("#2c2140", .5), shirt=("#8a5ad0", .7), stripe=("#ffd23f", .7), hat=gum_hat, hold=gumball)
+
+
+def pipoca(d, p):
+    """Pipoca viva: flocos estourados saindo de um saquinho listrado, com perninhas."""
+    g = dict(sq=0.0, z=0.0, leg=0, face="on", rot=0, off=(0, 0), mouth=.5, lean=0)
+    g.update(p)
+    b = 15 + g["z"]
+    d.m = T(g["off"][0], 0, g["off"][1]) @ T(0, 0, b) @ R("Y", g["rot"] + g["lean"]) @ T(0, 0, -b)
+    for s, y in ((g["leg"], 4), (-g["leg"], -4)):
+        f = limb(d, (0, y, b - 9), s, s * .4, 3.4, 3.2, (2, 1.8, 1.8), WHITE); d.ell((f[0] + 1.4, y, f[2]), (3.8, 2.8, 2.2), M(RED))
+    k = g["sq"]
+    w, h = 1 + k * .5, 1 - k
+    d.obj(unit("cyl"), T(0, 0, b - 12 * h) @ S(9.4 * w, 9.4 * w, 12 * h), M(WHITE))
+    for i in range(8):
+        a = i / 8 * 2 * pi + .2
+        d.obj(unit("box"), T(cos(a) * 9 * w, sin(a) * 9 * w, b - 6 * h) @ R("Z", a * 180 / pi) @ S(1.2, 2.1, 5.6 * h), M(RED))
+    c0, c1 = mat("#fff4cf", .8), mat("#ffe08a", .8)
+    d.ell((0, 0, b + 3 * h), (11.5 * w, 11.5 * w, 9.5 * h), c0)
+    for i in range(12):
+        a = i * 2.39996
+        e = .1 + (i / 12) * 1.2
+        d.ell((cos(a) * cos(e) * 11 * w - 1, sin(a) * cos(e) * 11 * w, b + (3 + sin(e) * 11) * h), 4.2 + (i % 3) * .7, c1 if i % 4 == 0 else c0)
+    with at_head(d, (0, 0, b + 2 * h), 0):
+        mark(d, "bolinha", (11.5 * w, 11.5 * w, 9.5 * h), g["face"], g["mouth"])
+
+
 def zombie_anims(run=False, big=False):
     n, W = 6, []
     for i in range(n):
@@ -609,6 +684,10 @@ DOLLS = {
     "bocejo": (lambda d, p: zombie(d, p, BOCEJO), lambda: zombie_anims(), 132, 112, 62, 98, 22),
     "rodinha": (lambda d, p: zombie(d, p, RODINHA), lambda: zombie_anims(run=True), 124, 104, 58, 90, 22),
     "algodao": (lambda d, p: zombie(d, p, ALGODAO), lambda: zombie_anims(big=True), 224, 184, 92, 158, 22),
+    "gelado": (lambda d, p: zombie(d, p, GELADO), lambda: zombie_anims(), 132, 112, 62, 98, 22),
+    "pirulito": (lambda d, p: zombie(d, p, PIRULITO), lambda: zombie_anims(run=True), 124, 120, 58, 106, 22),
+    "chiclete": (lambda d, p: zombie(d, p, CHICLETE), lambda: zombie_anims(big=True), 224, 200, 92, 174, 22),
+    "pipoca": (pipoca, bolinha_anims, 80, 76, 38, 62, 22),
     "bolinha": (bolinha, bolinha_anims, 80, 76, 38, 62, 22), "sorvetao": (sorvetao, sorvetao_anims, 312, 276, 134, 240, 22),
 }
 
