@@ -30,6 +30,21 @@ func _run() -> void:
 			print("PERDIDA no portão: ", n.texture.resource_path)
 	var lids: Array = game.poco.lids
 	var p: Player = game.player
+	# Uma peça maciça entre as duas (o pudim do Capitão Canudo) não pode prender a Maria Flor atrás dela.
+	var pud: Dictionary = game.add_platform("pudim", CenaPoco.X + 200.0, 27.0, p.ground)
+	p.world_x = pud["x"] + 90.0
+	p.world_z = 38.0
+	game.flor.world_x = pud["x"] - 14.0
+	game.flor.world_z = 38.0
+	game.flor.ground = p.ground
+	game.flor.height = 0.0
+	for i in 240:
+		await physics_frame
+	if absf(game.flor.world_x - p.world_x) > 45.0:
+		fails += 1
+		print("PRESA: a Maria Flor ficou atrás do pudim (x=%.0f, pudim de %.0f a %.0f)" % [game.flor.world_x, pud["x"], pud["x"] + 60.0])
+	Terrain.plats.erase(pud)
+	(pud["node"] as Node).queue_free()
 	for k in lids.size() - 1:
 		for z: float in [23.0, 38.0, 51.0]:
 			for hold: int in [4, 14, 40]:

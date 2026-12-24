@@ -68,7 +68,7 @@ func start() -> void:
 		var x := X + float(l[0])
 		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, RISE * (i + 1) - 9.0)
 		if l[1] != "":
-			p["move"] = [l[1], 7.0 if l[1] == "x" else 5.0, 4.5]
+			g.set_mover(p, [l[1], 7.0 if l[1] == "x" else 5.0, 4.5])
 		lids.append(p)
 		if i % 2 == 1:
 			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
@@ -79,7 +79,7 @@ func start() -> void:
 	g.items[-1]["g"] = RISE * 7.0
 	g.add_star(X + 330.0, 38.0, RISE * 9.0 + 26.0)
 	_show(lids[-1], false)
-	# O piso do topo: arena do Capitão Canudo, com dois tanques para fugir da calda.
+	# O piso do topo: arena do Capitão Canudo, com dois pudins de menta para fugir da calda.
 	g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
 	gate = g.add_platform("piso2", X + 30.0, 2.0, Stage.SHAFT_TOP - 12.0)
 	_show(gate, false)
@@ -142,7 +142,7 @@ func _tick_climb(delta: float) -> void:
 		_show(gate, true)
 		gate["slide"] = 1.0
 		g.goal = {}
-		for spec: Array in [["tanque", 206.0], ["tanque", 366.0]]:
+		for spec: Array in [["pudim", 206.0], ["pudim", 366.0]]:
 			tanks.append(g.add_platform(spec[0], X + float(spec[1]), 27.0, Stage.SHAFT_TOP))
 		# Quem ficou para trás na subida não entra na briga do topo.
 		for e in g.enemies:
@@ -222,12 +222,12 @@ func _tick_top(delta: float) -> void:
 			e.vy = 0.0
 			e.hop = Vector2.ZERO
 
-## Maré: chamada pelo especial do Capitão Canudo. Os tanques ficam acima dela.
+## Maré: chamada pelo especial do Capitão Canudo. Os pudins ficam acima dela.
 func tide() -> void:
 	if tide_t < 0.0:
 		tide_t = 0.0
 		g.audio.sfx("derrete", 0.0)
-		g._show_banner("A CALDA VAI SUBIR: PULA NO TANQUE!")
+		g._show_banner("A CALDA VAI SUBIR: PULA NO PUDIM!")
 
 func _touch_tide() -> void:
 	var p: Player = g.player

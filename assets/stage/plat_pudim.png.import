@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://baw7nmljvp1ho"
-path="res://.godot/imported/plat_tanque.png-c3e62c53c276b302b1e3fa716498f223.ctex"
+uid="uid://cvlrk5iqra3ot"
+path="res://.godot/imported/plat_pudim.png-4136b1fa97dac34113382b13a4c9cd4e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/stage/plat_tanque.png"
-dest_files=["res://.godot/imported/plat_tanque.png-c3e62c53c276b302b1e3fa716498f223.ctex"]
+source_file="res://assets/stage/plat_pudim.png"
+dest_files=["res://.godot/imported/plat_pudim.png-4136b1fa97dac34113382b13a4c9cd4e.ctex"]
 
 [params]
 

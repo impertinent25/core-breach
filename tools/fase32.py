@@ -8,6 +8,7 @@ import stage32 as st
 import gen_park as gp
 import px_park as pk
 from recolor import shift
+from toon3d import grid_mesh
 
 OUT = st.OUT
 TILE, DU = st.TILE, st.DU                 # 825 px = 550 unidades do jogo = 1100 medidas do modelo
@@ -392,17 +393,70 @@ def oblique(s):
 # nome: (largura, profundidade, altura da frente, sobra em cima, cores) em unidades do jogo
 PLATS = {
     "caixote": (40, 16, 26, 2, None), "balcao": (84, 18, 34, 4, None), "tablado": (120, 26, 20, 4, None), "engrenagem": (62, 22, 9, 4, None),
-    "andaime": (110, 20, 36, 4, None), "tampa": (74, 30, 9, 4, "menta"), "tanque": (60, 22, 26, 4, "menta"), "piso": (262, 50, 12, 2, "menta"), "piso2": (72, 50, 12, 2, "menta"),
+    "andaime": (110, 20, 36, 4, None), "tampa": (74, 30, 9, 4, None), "pudim": (60, 22, 26, 4, None), "piso": (262, 50, 12, 2, "menta"), "piso2": (72, 50, 12, 2, "menta"),
 }
+# Folga embaixo do pé da peça, em px da arte (o jogo usa o mesmo número dividido por 1,5): cabe o que fica pendurado.
+BELOW = {"tampa": 54, "engrenagem": 36}
+# Folga de cada lado, também em px da arte: o pudim é mais largo no pé do que em cima.
+SIDE = {"pudim": 18}
+# Trilhos das peças que se mexem: (eixo, quanto vai para cada lado). O jogo procura guia_<eixo><medida>.
+RAILS = (("x", 7), ("x", 14), ("y", 5), ("y", 22))
+
+
+def outline(x, y, w, d, r, n=7):
+    """Contorno de retângulo de cantos redondos, no sentido anti-horário, visto de cima."""
+    pts = []
+    for cx, cy, a0 in ((x + w - r, y + r, -pi / 2), (x + w - r, y + d - r, 0), (x + r, y + d - r, pi / 2), (x + r, y + r, pi)):
+        for t in np.linspace(a0, a0 + pi / 2, n):
+            pts.append((cx + cos(t) * r, cy + sin(t) * r))
+    return pts
+
+
+def loft(s, rings, m, flute=0.0):
+    """Sólido que passa por contornos empilhados: [(contorno, z), ...] de baixo para cima. Dá tampa, funil e pudim."""
+    rows = []
+    for k, (o, z) in enumerate(rings):
+        cx, cy = np.mean([p[0] for p in o]), np.mean([p[1] for p in o])
+        if flute and 0 < k < len(rings) - 1:
+            o = [(cx + (px - cx) * (1 + flute * cos(i * 2 * pi / len(o) * 13)), cy + (py - cy) * (1 + flute * cos(i * 2 * pi / len(o) * 13))) for i, (px, py) in enumerate(o)]
+        if k == 0:
+            rows.append([(cx + (px - cx) * .01, cy + (py - cy) * .01, z) for px, py in o])
+        rows.append([(px, py, z) for px, py in o])
+        if k == len(rings) - 1:
+            rows.append([(cx + (px - cx) * .01, cy + (py - cy) * .01, z) for px, py in o])
+    return s.obj(grid_mesh("loft", rows), Matrix.Identity(4), F(m))
+
+
+def cog(s, x, z, r, teeth, spokes, a, y, th):
+    """Roda dentada de frente para a câmera (a mesma de px_backstage.gear, sem depender da cena de lá)."""
+    tr = r * .10 + 3
+    for i in range(48):
+        a0, a1 = 2 * pi * i / 48, 2 * pi * (i + 1) / 48; ro, ri = r - tr, r * .74
+        v = [(x + cos(q) * o, yy, z + sin(q) * o) for yy in (y - th / 2, y + th / 2) for o, q in ((ri, a0), (ro, a0), (ro, a1), (ri, a1))]
+        s.obj(mesh_from("g", v, [(0, 1, 2, 3), (7, 6, 5, 4), (1, 5, 6, 2), (0, 3, 7, 4)], False), Matrix.Identity(4), F("latao"))
+    for i in range(teeth):
+        q = a + 2 * pi * i / teeth; w = pi * r / teeth * .52
+        s.obj(unit("box"), T(x, y, z) @ R("Y", -np.degrees(q)) @ T(r - tr * .7, 0, 0) @ S(tr * 1.15, th / 2, w), F("latao"))
+    for i in range(spokes):
+        q = a + 2 * pi * i / spokes
+        s.obj(unit("box"), T(x, y, z) @ R("Y", -np.degrees(q)) @ T(r * .44, 1, 0) @ S(r * .36, th * .35, r * .085), F("latao"))
+    s.obj(unit("cyl"), T(x, y - th * .8, z) @ R("X", -90) @ S(r * .24, r * .24, th * 1.3), F("aco"))
+
+
+def prism(s, x, y, z, w, d, h, r, m):
+    """Chapa de cantos redondos, com um chanfro pequeno para a borda de cima pegar luz."""
+    e = min(1.2, h * .2)
+    return loft(s, [(outline(x + e, y + e, w - 2 * e, d - 2 * e, r), z), (outline(x, y, w, d, r), z + e), (outline(x, y, w, d, r), z + h - e), (outline(x + e, y + e, w - 2 * e, d - 2 * e, r), z + h)], m)
 
 
 def plat_build(kind, w, d, h):
     W, D, HH = w * UN, d * UN, h * UN
 
-    def hazard(s, y0=-2):
-        n = int(W // 14)
+    def hazard(s, y0=-2, x0=0.0, x1=None):
+        x1 = W if x1 is None else x1
+        n = int((x1 - x0) // 14)
         for i in range(n):
-            s.slab(i * W / n, y0, HH - 9, W / n, 3, 8, F("amarelo" if i % 2 else "preto"))
+            s.slab(x0 + i * (x1 - x0) / n, y0, HH - 9, (x1 - x0) / n, 3, 8, F("amarelo" if i % 2 else "preto"))
 
     def f(s):
         oblique(s)
@@ -428,9 +482,15 @@ def plat_build(kind, w, d, h):
             for x in np.arange(18, W, 26):
                 s.slab(x, 0, HH + 1, 2, D, 1, F("ferro"))
         elif kind == "engrenagem":
-            s.slab(0, 0, 0, W, D, HH, F("aco")); hazard(s)
-            for x in np.arange(6, W, 16):
-                s.slab(x, 0, HH, 9, D, 2, F("latao"))
+            # Mesa de aço de cantos redondos, com piso de chapa e rebites; embaixo, o pinhão que anda no trilho.
+            r = D * .36
+            prism(s, 0, 0, 0, W, D, HH, r, "aco"); prism(s, -2, -2, HH - 6, W + 4, D + 4, 6, r + 2, "latao")
+            prism(s, 5, 5, HH, W - 10, D - 10, 1.6, r - 4, "aco"); hazard(s, -3.5, r, W - r)
+            for x in np.arange(18, W - 12, 15):
+                for y in (D * .32, D * .68):
+                    s.ell((x, y, HH + 1.6), 1.9, F("latao"))
+            cog(s, W / 2, -30, 25, 10, 4, .31, D / 2, 10)
+            s.slab(W / 2 - 16, D / 2 + 6, -30, 32, 4, 30, F("ferro"))
         elif kind == "andaime":
             s.slab(-2, -2, HH - 10, W + 4, D + 2, 10, F("aco")); hazard(s, -4)
             for x in (4, W / 2 - 4, W - 12):
@@ -438,14 +498,29 @@ def plat_build(kind, w, d, h):
             for a, b in ((8, W / 2), (W / 2, W - 8)):
                 s.cap((a, 2, 4), (b, 2, HH - 12), 2.4, 2.4, F("latao")); s.cap((b, 2, 4), (a, 2, HH - 12), 2.4, 2.4, F("latao"))
         elif kind == "tampa":
-            s.slab(0, 0, 0, W, D, HH, F("cobre")); hazard(s)
-            for x in np.arange(10, W - 6, 22):
-                s.slab(x, 8, HH, 12, D - 16, 1.6, F("aco"))
-            for x in (16, W - 22):
-                s.cap((x, 0, 0), (x + 3, 14, -26), 3, 3, F("latao"))
-        elif kind == "tanque":
-            s.slab(0, 0, 0, W, D, HH, F("verde")); s.slab(-3, -3, HH - 7, W + 6, D + 4, 8, F("latao")); s.slab(-2, -2, 0, W + 4, 4, 8, F("latao"))
-            s.ell((W / 2, -2, HH * .46), (22, 5, 16), F("latao")); s.ell((W / 2, -6, HH * .46), (17, 4, 12), F("calda"))
+            # Boca de um funil de calda: tampa redonda de aro dourado em cima, corpo que afina embaixo e um bico que pinga.
+            r = D * .42
+            tip = outline(W * .39, 6, W * .22, 16, 7)
+            loft(s, [(tip, -52), (outline(W * .3, 4, W * .4, 24, 10), -44), (outline(6, 3, W - 12, D - 6, r - 3), -3), (outline(5, 2, W - 10, D - 4, r - 2), 0)], "aco")
+            loft(s, [(outline(W * .2, 2, W * .6, D * .72, 11), -27), (outline(W * .17, 1, W * .66, D * .78, 12), -22)], "latao")
+            s.ell((W / 2, 14, -64), (7, 7, 13), F("ferro"), kind="cyl"); s.ell((W / 2, 14, -67), (4.4, 4.4, 5), F("verde"))
+            prism(s, 0, 0, 0, W, D, HH, r, "verde"); prism(s, -3, -3, HH - 7, W + 6, D + 6, 7, r + 3, "latao")
+            prism(s, 6, 6, HH, W - 12, D - 12, 1.8, r - 5, "verde")
+            for y in (D * .34, D * .58):
+                s.slab(22, y, HH + 1.8, W - 44, 3.4, 1.2, F("aco"))
+            for px, py in outline(2, 2, W - 4, D - 4, r - 1, 3)[::1]:
+                s.ell((px, py, HH + .6), 1.7, F("ouro"))
+        elif kind == "pudim":
+            # Pudim de menta no prato: corpo canelado cor de creme, calda verde em cima escorrendo pela borda.
+            r = D * .44
+            prism(s, -20, -8, 0, W + 40, D + 14, 4, r + 7, "latao")
+            loft(s, [(outline(-15, -5, W + 30, D + 9, r + 4, 16), 3), (outline(-15, -5, W + 30, D + 9, r + 4, 16), 8), (outline(-9, -3, W + 18, D + 5, r + 2, 16), HH * .5), (outline(0, 0, W, D, r, 16), HH - 5)], "creme", flute=.045)
+            prism(s, 0, 0, HH - 6, W, D, 6, r, "verde")
+            rim = outline(0, 0, W, D, r)
+            for i, k in enumerate((1, 4, 8, 11, 15, 18, 22, 25, 27, 0)):
+                px, py = rim[k % len(rim)]
+                ln = (15, 26, 11, 20, 30, 13, 22, 16, 12, 19)[i]
+                s.cap((px, py, HH - 3), (px, py, HH - 3 - ln), 3.6, 3.0, F("verde")); s.ell((px, py, HH - 3 - ln), 3.8, F("verde"))
         else:
             s.slab(0, 0, 0, W, D, HH, F("aco")); hazard(s)
             for i, x in enumerate(np.arange(0, W, 58)):
@@ -455,21 +530,81 @@ def plat_build(kind, w, d, h):
     return f
 
 
-def platforms():
+def platforms(only=()):
     """Cada peça sai com 6 px de folga dos lados; o jogo ancora pelo canto de baixo da frente."""
     for name, (w, d, h, over, tone) in PLATS.items():
-        pw, ph = int(w * 1.5) + 12, int(round((d * .95 + h + over) * 1.5)) + 24
+        if only and name not in only:
+            continue
+        low = BELOW.get(name, 18)                                   # px embaixo, para o que fica pendurado
+        side = SIDE.get(name, 6)
+        pw, ph = int(w * 1.5) + 2 * side, int(round((d * .95 + h + over) * 1.5)) + 6 + low
         b = plat_build(name, w, d, h)
 
-        def moved(s, b=b):
-            s.m = s.m @ T(6 * Q, 0, 0); b(s)
-        cz = ph * Q / 2 - 18 * Q                                    # 18 px embaixo, para os suportes
-        a = layer32(pw, ph, moved, cz, 5 + len(name), rust=.74, jump=.3)
+        def moved(s, b=b, side=side):
+            s.m = s.m @ T(side * Q, 0, 0); b(s)
+        cz = ph * Q / 2 - low * Q
+        a = layer32(pw, ph, moved, cz, 5 + len(name), rust=.74 if name not in ("tampa", "pudim") else .9, jump=.3)
         a = dm(a, (.94, .92, 1.0))
         if tone == "menta":
             m = np.asarray(shift(Image.fromarray(a), .36, .9, 1.04)).copy(); m[..., 3] = a[..., 3]; a = m
+        if name == "tampa":
+            a = wall_shadow(a, 8)
+        if name == "pudim":
+            a = floor_shadow(a, ph - low + 3, 7)
         save(a, "plat_" + name)
-    basket()
+    if not only:
+        basket()
+    if not only or "guias" in only:
+        rails()
+
+
+def wall_shadow(a, drop):
+    """Sombra da peça na parede logo atrás: a mesma silhueta, mais embaixo, escura e meio transparente."""
+    a = a.copy(); k = a[..., 3] > 0; sh = np.zeros_like(k); sh[drop:] = k[:-drop]; sh &= ~k
+    a[sh] = (26, 10, 34, 112)
+    return a
+
+
+def floor_shadow(a, y, ry):
+    """Sombra de contato no chão, em volta do pé da peça."""
+    a = a.copy(); h, w = a.shape[:2]; yy, xx = np.mgrid[0:h, 0:w]
+    sh = (((xx - w / 2) / (w / 2 - 1)) ** 2 + ((yy - y) / ry) ** 2 < 1) & (a[..., 3] == 0)
+    a[sh] = (26, 10, 34, 104)
+    return a
+
+
+def rails():
+    """Trilho de dentes em que anda o pinhão das mesas que se mexem, com uma flange de parafusos em cada ponta."""
+    for axis, amp in RAILS:
+        ln = (2 * amp + 44) * UN
+
+        def b(s, axis=axis, ln=ln):
+            oblique(s)
+            if axis == "x":
+                s.slab(0, 0, 0, ln, 6, 8, F("ferro"))
+                for x in np.arange(3, ln - 6, 9.4):
+                    s.slab(x, 0, 8, 5, 6, 4.4, F("latao"))
+                for x in (0, ln - 14):
+                    s.slab(x - 2, -2, -5, 18, 4, 18, F("aco")); s.ell((x + 7, -4, 4), 2.6, F("ouro"))
+            else:
+                s.slab(0, 0, 0, 8, 6, ln, F("ferro"))
+                for z in np.arange(3, ln - 6, 9.4):
+                    s.slab(-4.4, 0, z, 4.4, 6, 5, F("latao"))
+                for z in (0, ln - 14):
+                    s.slab(-7, -2, z - 2, 20, 4, 18, F("aco")); s.ell((4, -4, z + 7), 2.6, F("ouro"))
+        if axis == "x":
+            pw, ph = int(ln / UN * 1.5) + 12, 36
+
+            def moved(s, b=b):
+                s.m = s.m @ T(6 * Q, 0, 0); b(s)
+            a = layer32(pw, ph, moved, ph * Q / 2 - 12 * Q, 11 + amp, rust=.8, jump=.3)
+        else:
+            pw, ph = 42, int(ln / UN * 1.5) + 12
+
+            def moved(s, b=b):
+                s.m = s.m @ T(18 * Q, 0, 0); b(s)
+            a = layer32(pw, ph, moved, ph * Q / 2 - 6 * Q, 11 + amp, rust=.8, jump=.3)
+        save(wall_shadow(dm(a, (.94, .92, 1.0)), 5), f"guia_{axis}{amp}")
 
 
 def basket():
@@ -703,5 +838,7 @@ if __name__ == "__main__":
     if w_: walls(w_)
     if "poco" in todo: shaft()
     if "plataformas" in todo: platforms()
+    p_ = [a[5:] for a in todo if a.startswith("plat_")]
+    if p_: platforms(p_)
     if "objetos" in todo: things()
     if "final" in todo: final()

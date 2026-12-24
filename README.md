@@ -9,7 +9,7 @@ Esta versão tem a fase 1 com nove lugares e 11 ondas, e o que se faz muda de um
 | Portão e feira | luta no chão, para pegar o jeito dos golpes | |
 | Bastidores do carrossel | morcegomas, andaimes para subir | Dona Manivela: investe com a chave de boca; com ela a esteira anda e os cavalos passam em disparada |
 | Trilho desgovernado | a Isis monta num cavalo do carrossel: pular vãos, desviar de caixas e derrubar zumbis de patins, com o carrossel solto correndo atrás | |
-| Poço da calda | subida por tampas e engrenagens enquanto a calda sobe; três válvulas fecham a calda | Capitão Canudo, no topo: solta esguichos em leque; quando a maré de calda sobe, a saída é subir nos tanques |
+| Poço da calda | subida por tampas e engrenagens enquanto a calda sobe; três válvulas fecham a calda | Capitão Canudo, no topo: solta esguichos em leque; quando a maré de calda sobe, a saída é subir nos pudins de menta |
 | Voo de cesto | fuga de balão, com vento, morcegomas e fogos ao longe | |
 | Túnel dos espelhos | o reflexo mostra quais enfeites são zumbis disfarçados; um espelho se mexe ao contrário e, quebrado, puxa a Isis para dentro: um trecho se joga com a Maria Flor (mordida, bote e uivo) | Madame Reflexo: copia golpe repetido (mudar de golpe quebra a cópia) e se divide em três; só a verdadeira não tem reflexo |
 | Achados e Perdidos | juntar três peças da caixinha de música e defendê-la; bater no pião, no tambor e no urso faz os brinquedos ajudarem | |
@@ -135,6 +135,7 @@ python3 gen_audio.py     # efeitos e música
 python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
 python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
 python3 fase32.py        # portão, feira, trilho, poço, balão e peças de subir
+python3 fase32.py plat_tampa plat_pudim plat_engrenagem plat_guias   # só algumas peças de subir e os trilhos das que se mexem
 python3 fase32b.py       # espelhos, achados e perdidos e trem
 python3 passagens.py     # chão que troca aos poucos entre os lugares (depois dos dois de cima)
 python3 sons_lote2.py    # caixinha, canos, vidro e apito

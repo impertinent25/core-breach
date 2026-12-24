@@ -10,7 +10,7 @@ const GRIP := 9.0
 ## Medidas de cada peça, iguais às de tools/fase32.py: [largura, profundidade, altura da frente].
 const KINDS := {
 	"caixote": [40.0, 16.0, 26.0], "balcao": [84.0, 18.0, 34.0], "tablado": [120.0, 26.0, 20.0], "engrenagem": [62.0, 22.0, 9.0],
-	"andaime": [110.0, 20.0, 36.0], "tampa": [74.0, 30.0, 9.0], "tanque": [60.0, 22.0, 26.0], "piso": [262.0, 50.0, 12.0], "piso2": [72.0, 50.0, 12.0],
+	"andaime": [110.0, 20.0, 36.0], "tampa": [74.0, 30.0, 9.0], "pudim": [60.0, 22.0, 26.0], "piso": [262.0, 50.0, 12.0], "piso2": [72.0, 50.0, 12.0],
 	"cesto": [210.0, 44.0, 9.0], "chao": [570.0, 50.0, 12.0], "vagao": [400.0, 50.0, 12.0], "cabine": [170.0, 50.0, 12.0],
 	"prato": [158.0, 50.0, 12.0], "nuvem": [80.0, 24.0, 14.0]}
 ## Peças finas: dá para passar por baixo e subir por elas pulando.

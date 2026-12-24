@@ -1916,7 +1916,7 @@ func _build_course() -> void:
 	for p: Array in Stage.PLATS:
 		var d := add_platform(p[0], p[1], p[2], p[3])
 		if p.size() > 4:
-			d["move"] = p[4]
+			set_mover(d, p[4])
 	for t: Array in Stage.TASKS:
 		add_task(t[0], t[1], t[2], t[3], t[4])
 		if t.size() > 5:
@@ -1945,10 +1945,35 @@ func add_platform(kind: String, x: float, z: float, foot: float) -> Dictionary:
 		place_platform(p)
 	return p
 
+## Folga do desenho abaixo do pé e de cada lado da peça, em px do jogo (as mesmas de tools/fase32.py, divididas por 1,5).
+const PLAT_DROP := {"tampa": 36.0, "engrenagem": 24.0}
+const PLAT_SIDE := {"pudim": 12.0}
+
 func place_platform(p: Dictionary) -> void:
 	var n: Sprite2D = p["node"]
-	n.position = Sheets.snap(Vector2(float(p["x"]) - 4.0, _ground_y(p["z"], p["foot"]) + 12.0 - n.texture.get_height() * Sheets.ART))
+	var kind: String = p["kind"]
+	n.position = Sheets.snap(Vector2(float(p["x"]) - float(PLAT_SIDE.get(kind, 4.0)), _ground_y(p["z"], p["foot"]) + float(PLAT_DROP.get(kind, 12.0)) - n.texture.get_height() * Sheets.ART))
 	n.z_index = _order(float(p["z"]) + float(p["d"])) - 1
+
+## Peça que vai e volta: [eixo, quanto anda para cada lado, segundos da volta]. O pinhão dela anda num trilho de
+## dentes parado, preso na parede, para ninguém achar que ela flutua no nada.
+func set_mover(p: Dictionary, move: Array) -> void:
+	p["move"] = move
+	var file := "guia_%s%d" % [move[0], int(move[1])]
+	if p["kind"] != "engrenagem" or not ResourceLoader.exists("res://assets/stage/%s.png" % file):
+		return
+	var rail := _picture(file, world)
+	var mid := float(p["x"]) + float(p["w"]) * 0.5
+	var deep := float(p["z"]) + float(p["d"]) * 0.5
+	var size := Vector2(rail.texture.get_size()) * Sheets.ART
+	if move[0] == "x":
+		# Os dentes ficam logo abaixo do pinhão, que tem o centro 15 abaixo do pé da peça e raio 12,5.
+		rail.position = Sheets.snap(Vector2(mid - size.x * 0.5, _ground_y(deep, float(p["foot"]) - 27.5) - 10.0))
+	else:
+		# De pé, ao lado do pinhão: vai do ponto mais baixo ao mais alto do passeio.
+		rail.position = Sheets.snap(Vector2(mid + 2.0, _ground_y(deep, float(p["foot"]) - 15.0) - size.y * 0.5))
+	rail.z_index = _order(float(p["z"]) + float(p["d"])) - 2
+	p["rail"] = rail
 
 func _tick_platforms(_delta: float) -> void:
 	for p in Terrain.plats:
@@ -1988,6 +2013,12 @@ func _tick_flor(delta: float) -> void:
 		flor.height = maxf(flor.height, 9.0)
 		return
 	Terrain.settle(flor, from.x, from.y)
+	if flor.height <= 0.0 and flor.bumped != null and float(flor.bumped["top"]) - flor.ground < 60.0:
+		# Uma peça maciça no caminho (o pudim do Capitão Canudo, um caixote): ela pula por cima em vez de ficar presa atrás.
+		flor.vy = sqrt(2.0 * Actor.GRAVITY * (float(flor.bumped["top"]) - flor.ground + 12.0))
+		flor.height = 0.1
+		flor.play("walk")
+		return
 	if player.gone or player.height > 0.0 or flor.height > 0.0:
 		return
 	var rise := player.ground - flor.ground

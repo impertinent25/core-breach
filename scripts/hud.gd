@@ -518,7 +518,7 @@ func _draw_boss(e: Enemy) -> void:
 	if e.phase_t > 0.0:
 		note = "FICOU MAIS BRAVO!" if e.phase == 1 else "ÚLTIMA FASE!"
 	elif e.casting > 0.0:
-		note = "SOBE NO TANQUE!" if e.kind == "canudo" else "CUIDADO COM O CHÃO!"
+		note = "SOBE NO PUDIM!" if e.kind == "canudo" else "CUIDADO COM O CHÃO!"
 	elif e.copy != "":
 		note = "COPIOU! MUDE DE GOLPE"
 		note_c = CORAL

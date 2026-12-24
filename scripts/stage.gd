@@ -81,7 +81,7 @@ const WAVES := [
 	# --- 3. trilho desgovernado: ver CenaTrilho --- 4. torre da calda: ver CenaPoco
 	{"cam": 11115.0, "after": "poco", "talk": [
 		[1, "MARIA FLOR", "AU AU! (O CAPITÃO CANUDO MANDA NA CALDA!)"],
-		[0, "ISIS", "QUANDO A CALDA SUBIR, SOBE NOS TANQUES!"]],
+		[0, "ISIS", "QUANDO A CALDA SUBIR, SOBE NOS PUDINS!"]],
 		"groups": [
 		[["canudo", "T", 28.0]]]},
 	# --- túnel dos espelhos: "hold" segura a onda até a cena terminar a parte dela ---
