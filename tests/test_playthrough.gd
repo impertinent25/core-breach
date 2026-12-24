@@ -13,6 +13,8 @@ var slow: bool = false
 var demo: bool = false
 var play_f: int = 0
 var last_wave: int = -1
+var last_mark: Array = []
+var still: int = 0
 var was_locked: bool = false
 var seen: Dictionary = {}
 var moves: Dictionary = {}
@@ -48,6 +50,15 @@ func _run() -> void:
 			print("  q=%d isis x=%.0f z=%.0f %s/%s toy=%s sel=%d cam=%.0f locked=%s grupo=%d" % [frame, p.world_x, p.world_z, p.state, p.anim, p.toy, p.sel, game.cam_x, game.locked, game.group])
 			for e in game.enemies:
 				print("     %s x=%.0f z=%.0f h=%.0f st=%s hp=%d dead=%s" % [e.kind, e.world_x, e.world_z, e.height, e.state, e.hp, e.dead])
+		# Parado no mesmo lugar por um minuto: travou.
+		var mark := [game.wave, game.group, int(game.cam_x / 40.0), game.poco.best, game.boss().hp if game.boss() != null else 0]
+		if mark != last_mark:
+			last_mark = mark
+			still = 0
+		still += 1
+		if still > 3600:
+			print("TRAVOU em ", mark, " isis x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d %s" % [game.player.world_x, game.player.world_z, game.player.ground, game.player.height, game.player.state, game.player.anim])
+			break
 		for e in game.enemies:
 			if e.death != "":
 				seen[e.death] = true
@@ -68,16 +79,26 @@ func _run() -> void:
 	quit(0 if won or limit < 700.0 else 1)
 
 func _bot() -> Dictionary:
-	var out := {"dir": Vector2.ZERO, "run": false, "jump": false, "jump_held": false, "attack": false, "strong": false, "toy": false, "special": false}
+	var out := {"dir": Vector2.ZERO, "run": false, "jump": false, "jump_held": false, "attack": false, "strong": false, "toy": false, "special": false, "dodge": false}
 	if game.mode != 2:
 		out["attack"] = frame % (90 if slow else 20) == 0
 		return out
 	if slow and frame % 150 < 55:
 		return out
 	var p: Player = game.player
+	out["jump_held"] = p.height > 0.0 or p.squat_t > 0.0
 	play_f += 1
 	if demo and play_f < 400:
 		return _demo(out, play_f)
+	if game.trilho.active:
+		return _ride(out, p)
+	var task := _task(p)
+	if game.poco.climbing:
+		return _climb(out, p, task)
+	if not task.is_empty() and not game.locked and game.enemies.is_empty():
+		return _pull(out, p, task)
+	if p.bumped != null and p.height <= 0.0 and frame % 20 == 0:
+		out["jump"] = true
 	var best: Enemy = null
 	for e in game.enemies:
 		if e.dead or e.state in [Actor.State.DOWN, Actor.State.OUTRO, Actor.State.BUBBLE]:
@@ -87,6 +108,15 @@ func _bot() -> Dictionary:
 	if best == null:
 		# Sem zumbi por perto: pega o que estiver no chão, quebra a caixa do caminho e segue.
 		out["dir"] = Vector2(1, 0)
+		if game.wave == 4 and not game.trilho.over:
+			out["dir"] = Vector2(clampf((Stage.RIDE_X - p.world_x) / 8.0, -1, 1), clampf((26.0 - p.world_z) / 6.0, -1, 1))
+			return out
+		if game.poco.flying:
+			out["dir"] = Vector2(clampf((game.poco.basket["x"] + 100.0 - p.world_x) / 12.0, -1, 1), 0)
+			return out
+		if game.wave == 5 and not game.poco.landed:
+			out["dir"].y = clampf((26.0 - p.world_z) / 6.0, -1, 1)
+			return out
 		for it in game.items:
 			if absf(it["x"] - p.world_x) < 150.0:
 				out["dir"] = Vector2(signf(it["x"] - p.world_x), signf(it["z"] - p.world_z))
@@ -104,6 +134,20 @@ func _bot() -> Dictionary:
 		return out
 	var dx := best.world_x - p.world_x
 	var dz := best.world_z - p.world_z
+	# No meio da marca do chefe ou da faixa dos cavalos: rola para fora.
+	for r in game.runners:
+		if absf(r["z"] - p.world_z) < 9.0 and frame % 30 == 0:
+			out["dodge"] = true
+			out["dir"] = Vector2(0, 1 if p.world_z < 27.0 else -1)
+			return out
+	if game.poco.tide_t >= 0.0 and game.poco.tide_t < 4.2:
+		var tank: Dictionary = game.poco.tanks[0]
+		if absf(game.poco.tanks[1]["x"] - p.world_x) < absf(tank["x"] - p.world_x):
+			tank = game.poco.tanks[1]
+		out["dir"] = Vector2(clampf((tank["x"] + 30.0 - p.world_x) / 10.0, -1, 1), clampf((38.0 - p.world_z) / 5.0, -1, 1))
+		out["jump_held"] = true
+		out["jump"] = p.bumped != null and p.height <= 0.0
+		return out
 	out["special"] = p.meter >= Player.METER_MAX and absf(dx) < 60.0
 	if absf(dz) > 5.0:
 		out["dir"].y = signf(dz)
@@ -126,6 +170,80 @@ func _bot() -> Dictionary:
 			out["jump"] = true
 	out["jump_held"] = p.height > 0.0
 	return out
+
+## No trilho: pula a falha, troca de faixa para fugir do caixote, bate em quem encosta e fica longe do carrossel.
+func _ride(out: Dictionary, p: Player) -> Dictionary:
+	out["jump_held"] = true
+	var x: float = p.world_x - game.cam_x
+	out["dir"].x = clampf((190.0 - x) / 20.0, -1.0, 1.0)
+	for b in game.trilho.blocks:
+		var ahead: float = b["x"] - p.world_x
+		if b["kind"] == "falha" and ahead > 0.0 and ahead < 48.0:
+			out["jump"] = true
+		elif b["kind"] == "caixote" and ahead > -20.0 and ahead < 170.0 and absf(b["z"] - p.world_z) < 13.0:
+			# Vai para a faixa livre mais perto.
+			var goal := p.world_z
+			for z: float in [5.0, 13.0, 21.0, 29.0, 37.0, 46.0]:
+				var free := true
+				for c in game.trilho.blocks:
+					free = free and not (c["kind"] == "caixote" and absf(c["x"] - b["x"]) < 40.0 and absf(c["z"] - z) < 13.0)
+				if free and (goal == p.world_z or absf(z - p.world_z) < absf(goal - p.world_z)):
+					goal = z
+			out["dir"].y = signf(goal - p.world_z)
+	for e in game.enemies:
+		if not e.dead and absf(e.world_x - p.world_x) < 46.0 and absf(e.world_z - p.world_z) < 14.0:
+			out["attack"] = frame % 10 == 0
+	return out
+
+## Tarefa que falta e que a câmera já alcança.
+func _task(p: Player) -> Dictionary:
+	for t in game.tasks:
+		if not t["done"] and absf(t["x"] - p.world_x) < 260.0 and t["x"] < game.cam_x + 330.0:
+			return t
+	return {}
+
+func _pull(out: Dictionary, p: Player, t: Dictionary) -> Dictionary:
+	var dx: float = t["x"] - p.world_x
+	var up: float = t["h"] - p.ground
+	out["jump_held"] = true
+	out["dir"] = Vector2(signf(dx) if absf(dx) > 18.0 else 0.0, signf(t["z"] - p.world_z) if absf(t["z"] - p.world_z) > 5.0 else 0.0)
+	if p.bumped != null and p.height <= 0.0 and up > 5.0:
+		out["jump"] = frame % 6 == 0
+	elif absf(dx) <= 24.0 and absf(t["z"] - p.world_z) <= 12.0:
+		if signf(dx) != float(p.facing) and absf(dx) > 3.0:
+			out["dir"].x = signf(dx)
+		if absf(up) < 14.0:
+			out["attack"] = frame % 12 == 0
+		else:
+			out["jump"] = frame % 70 == 0
+	return out
+
+## Na torre: fecha a válvula da tampa em que está e pula para a próxima.
+func _climb(out: Dictionary, p: Player, task: Dictionary) -> Dictionary:
+	var lids: Array = game.poco.lids
+	var at := lids.find(p.plat) if p.plat != null else -1
+	if not task.is_empty() and absf(float(task["h"]) - p.ground) < 6.0 and p.height <= 0.0:
+		return _pull(out, p, task)
+	if climb_at != at and p.height <= 0.0:
+		climb_at = at
+	var up: Dictionary = lids[climb_at + 1] if climb_at + 1 < lids.size() else {}
+	var goal_x: float = up["x"] + up["w"] * 0.5 if not up.is_empty() else CenaPoco.X + 230.0
+	var dx := goal_x - p.world_x
+	out["jump_held"] = true
+	out["dir"].x = signf(dx) if absf(dx) > 8.0 else 0.0
+	out["dir"].y = signf(36.0 - p.world_z) if absf(36.0 - p.world_z) > 4.0 else 0.0
+	var edge: float = 999.0
+	if p.plat != null:
+		edge = (p.plat["x"] + p.plat["w"] - p.world_x) if dx > 0.0 else (p.world_x - p.plat["x"])
+	if p.height <= 0.0 and absf(36.0 - p.world_z) < 10.0 and (edge < 8.0 or absf(dx) < 30.0):
+		out["jump"] = frame % 5 == 0
+	if frame % 14 == 0 and p.height <= 0.0:
+		for e in game.enemies:
+			if not e.dead and absf(e.world_x - p.world_x) < 34.0 and e.height < 40.0 and absf(e.ground + e.height - p.ground) < 40.0:
+				out["attack"] = true
+	return out
+
+var climb_at: int = -1
 
 ## Passeio de demonstração: [até o quadro, direção x, direção y].
 const WALKS := [[45, 1, 0], [75, -1, 0], [100, 1, 0], [135, 0.7, 0.7], [170, -0.7, -0.7], [185, 0, 0], [189, 1, 0], [193, 0, 0], [240, 1, 0], [262, 0, 0], [300, -1, 0], [330, 0, 0], [400, 1, 0]]

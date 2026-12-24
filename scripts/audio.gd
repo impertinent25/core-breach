@@ -7,11 +7,20 @@ extends Node
 
 const DIR := "res://assets/audio/"
 const VOICES := 6
+const BOSS_LAYERS := ["chefe_base", "chefe_camada2", "chefe_camada3"]
 const TYPES := ["wav", "ogg", "mp3"]
 ## O mesmo som não recomeça antes deste tempo: evita picos quando vários golpes acertam juntos.
 const SAME_GAP := 0.07
 
+## Volume da música e quanto dura a troca suave de um tema para outro.
+const MUSIC_DB := -15.0
+const SILENT := -50.0
+const FADE := 1.6
+
 var music: AudioStreamPlayer
+## O tema que está saindo.
+var old: AudioStreamPlayer
+var fade: Tween
 var voices: Array[AudioStreamPlayer] = []
 var next_voice: int = 0
 var current: String = ""
@@ -33,8 +42,12 @@ func _ready() -> void:
 	folders = [OS.get_executable_path().get_base_dir().path_join("sons"), "user://sons"]
 	music = AudioStreamPlayer.new()
 	music.bus = "Musica"
-	music.volume_db = -15.0
+	music.volume_db = MUSIC_DB
 	add_child(music)
+	old = AudioStreamPlayer.new()
+	old.bus = "Musica"
+	old.volume_db = SILENT
+	add_child(old)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Efeitos"
@@ -72,6 +85,7 @@ func apply_volume() -> void:
 
 func _exit_tree() -> void:
 	music.stop()
+	old.stop()
 	for p in voices:
 		p.stop()
 
@@ -161,18 +175,48 @@ func play_music(track: String) -> void:
 	if track == current:
 		return
 	current = track
-	if track == "":
-		music.stop()
-		return
+	_swap(_looped(track) if track != "" else null)
+
+func _looped(track: String) -> AudioStream:
 	var s := stream(track)
-	if s == null:
-		return
-	if s is AudioStreamOggVorbis:
-		s.loop = true
-	elif s is AudioStreamMP3:
+	if s is AudioStreamOggVorbis or s is AudioStreamMP3:
 		s.loop = true
 	elif s is AudioStreamWAV:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_end = int(s.get_length() * s.mix_rate)
+	return s
+
+## O tema novo entra enquanto o antigo sai, sem corte.
+func _swap(s: AudioStream) -> void:
+	var gone := music
+	music = old
+	old = gone
+	if fade != null:
+		fade.kill()
+	fade = create_tween().set_parallel()
+	fade.tween_property(old, "volume_db", SILENT, FADE)
+	fade.chain().tween_callback(old.stop)
+	if s == null:
+		return
 	music.stream = s
+	music.volume_db = -30.0
 	music.play()
+	create_tween().tween_property(music, "volume_db", MUSIC_DB, FADE * 0.6)
+
+## Chefe: três camadas do mesmo tema tocam juntas, e cada fase de vida abre mais uma.
+func play_boss() -> void:
+	if current == "chefe":
+		return
+	current = "chefe"
+	var sync := AudioStreamSynchronized.new()
+	sync.stream_count = BOSS_LAYERS.size()
+	for i in BOSS_LAYERS.size():
+		sync.set_sync_stream(i, _looped(BOSS_LAYERS[i]))
+		sync.set_sync_stream_volume(i, 0.0 if i == 0 else SILENT)
+	_swap(sync)
+
+func boss_phase(phase: int) -> void:
+	var sync := music.stream as AudioStreamSynchronized
+	if current != "chefe" or sync == null or phase >= BOSS_LAYERS.size():
+		return
+	create_tween().tween_method(func(db: float) -> void: sync.set_sync_stream_volume(phase, db), -30.0, 0.0, 2.0)

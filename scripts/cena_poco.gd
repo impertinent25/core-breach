@@ -1,0 +1,370 @@
+class_name CenaPoco
+extends RefCounted
+## Cena 4, a torre da calda: a sala enche e a Isis sobe de tampa em tampa, fecha três válvulas, enfrenta o
+## Capitão Canudo no topo e vai embora de balão por cima do parque.
+
+const X := 11000.0
+const RISE := 34.0
+## Tampas da subida: [x, tipo, vaivém]. A última só abre com as três válvulas fechadas.
+const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [226.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [222.0, "x"], [114.0, ""]]
+const VALVES := [2, 4, 8]
+const GUESTS := {3: ["morcegoma"], 6: ["morcegoma", "morcegoma"], 7: ["bolinha"], 9: ["morcegoma"]}
+## Voo: quanto tempo leva e o que aparece em cada momento.
+const FLIGHT := 38.0
+const SKY := [[3.0, "moedas"], [5.0, "bando", 2], [11.0, "vento"], [12.0, "moedas"], [17.0, "bando", 3], [22.0, "moedas"], [24.0, "vento"], [26.0, "estrela"], [28.0, "bando", 2]]
+
+var g: Node2D
+var lids: Array[Dictionary] = []
+var level: float = -40.0
+var climbing: bool = false
+var at_top: bool = false
+var calm: float = 0.0
+var best: int = -1
+var called: Dictionary = {}
+## A calda em três pedaços: a superfície (atrás de quem está de pé), a espuma da beirada e a massa da frente.
+var goo: Polygon2D
+var foam: Polygon2D
+var pool: Polygon2D
+var gate: Dictionary = {}
+var tanks: Array[Dictionary] = []
+var tide_t: float = -1.0
+var basket: Dictionary = {}
+var basket_back: Sprite2D
+var basket_front: Sprite2D
+var flying: bool = false
+var landed: bool = false
+var air_t: float = 0.0
+var sky_i: int = 0
+var gust: float = 0.0
+var gust_dir: float = 1.0
+var from_x: float = 0.0
+var bub_t: float = 0.0
+
+func _init(game: Node2D) -> void:
+	g = game
+	goo = Polygon2D.new()
+	goo.color = Color(0.36, 0.78, 0.4, 0.86)
+	goo.z_index = 300
+	g.world.add_child(goo)
+	foam = Polygon2D.new()
+	foam.color = Color(0.78, 1.0, 0.62, 0.95)
+	foam.z_index = 101
+	g.world.add_child(foam)
+	pool = Polygon2D.new()
+	pool.color = Color(0.5, 0.88, 0.5)
+	pool.z_index = 100
+	g.world.add_child(pool)
+	pool.visible = false
+	goo.visible = false
+	foam.visible = false
+
+func start() -> void:
+	climbing = true
+	for i in LIDS.size():
+		var l: Array = LIDS[i]
+		var x := X + float(l[0])
+		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, RISE * (i + 1) - 9.0)
+		if l[1] != "":
+			p["move"] = [l[1], 16.0 if l[1] == "x" else 8.0, 4.5]
+		lids.append(p)
+		if i % 2 == 1:
+			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
+	for i in VALVES:
+		var p: Dictionary = lids[i]
+		g.add_task("poco", "valvula", p["x"] + 37.0, 44.0, p["top"])
+	g.add_star(X + 330.0, 38.0, RISE * 9.0 + 26.0)
+	_show(lids[-1], false)
+	# O piso do topo: arena do Capitão Canudo, com dois tanques para fugir da calda.
+	g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
+	gate = g.add_platform("piso2", X + 30.0, 2.0, Stage.SHAFT_TOP - 12.0)
+	_show(gate, false)
+	g.goal = {"set": "poco"}
+	g.player.plat = null
+	g._show_banner("A CALDA ESTÁ SUBINDO: SOBE!")
+	g.audio.play_music("area2_calda")
+
+func _show(p: Dictionary, on: bool) -> void:
+	p["on"] = on
+	(p["node"] as Node2D).visible = on
+
+func tick(delta: float) -> void:
+	if climbing:
+		_tick_climb(delta)
+	elif at_top:
+		_tick_top(delta)
+	if flying:
+		_tick_flight(delta)
+	elif not basket.is_empty() and not landed:
+		_dock(delta)
+	elif landed:
+		_leave(delta)
+	_draw_goo(delta)
+
+# --- subida ------------------------------------------------------------
+
+func _tick_climb(delta: float) -> void:
+	var p: Player = g.player
+	for i in lids.size():
+		if p.plat == lids[i] and i > best:
+			best = i
+			for k in GUESTS:
+				if best >= int(k) - 1 and not called.has(k):
+					called[k] = true
+					_guests(int(k))
+	var closed: int = g.tasks_done("poco")
+	if closed >= VALVES.size() and not lids[-1]["on"]:
+		_show(lids[-1], true)
+		g._strip("fx_boom", lids[-1]["x"] + 37.0, 160.0 - 40.0 * Actor.DEPTH - lids[-1]["top"] + 8.0, 90, 14.0)
+	# A calda sobe devagar, dá um respiro a cada válvula fechada e nunca cobre a válvula que ainda falta.
+	calm = maxf(calm - delta, 0.0)
+	if best >= 0 or g.player.state_t > 6.0:
+		var cap := p.ground - 16.0
+		for t in g.tasks:
+			if t["set"] == "poco" and not t["done"]:
+				cap = minf(cap, float(t["h"]) - 14.0)
+		var pace := 7.0 if p.ground - level < 90.0 else 20.0
+		if calm <= 0.0 and level < cap + 22.0:
+			level += pace * delta
+		level = minf(level, maxf(cap + 22.0, level - 30.0 * delta))
+	_touch(delta)
+	if p.plat != null and p.plat["kind"] == "piso" and p.height <= 0.0:
+		climbing = false
+		at_top = true
+		_show(gate, true)
+		gate["slide"] = 1.0
+		g.goal = {}
+		for spec: Array in [["tanque", 206.0], ["tanque", 366.0]]:
+			tanks.append(g.add_platform(spec[0], X + float(spec[1]), 27.0, Stage.SHAFT_TOP))
+		g.scene_done["poco"] = true
+
+func calm_down() -> void:
+	calm = 5.0
+	level -= 26.0
+
+func _guests(i: int) -> void:
+	var lid: Dictionary = lids[mini(i, lids.size() - 1)]
+	var k := 0
+	for kind: String in GUESTS[i]:
+		var fly: bool = Enemy.TYPES[kind].get("fly", false)
+		var e: Enemy = g._add_enemy(kind, g.cam_x + (Stage.VIEW_W + 14.0 if k % 2 == 0 else -14.0) if fly else lid["x"] + 40.0, 30.0 + k * 8.0)
+		e.ground = lid["top"]
+		if not fly:
+			e.height = 60.0
+		k += 1
+
+## Quem encosta na calda pula de susto: a Isis perde um pouco de vida, os zumbis derretem.
+func _touch(_delta: float) -> void:
+	var p: Player = g.player
+	if not p.dead and not p.gone and p.ground + p.height < level - 3.0 and p.vy <= 0.0:
+		if p.can_be_hit():
+			g._hurt_player(p.world_x + 1.0, {"dmg": 2, "knock": 0.0, "lift": 0.0, "sound": "gruda"})
+		if not p.dead:
+			p.height = maxf(level - p.ground, 0.1)
+			p.vy = 350.0
+			p.jump_cut = true
+			p.air_used = false
+			p.invuln = maxf(p.invuln, 1.0)
+			p.set_state(Actor.State.JUMP, "jump")
+			g._pop_bubbles(p.world_x, p.feet_y() - p.height, 302, 5)
+	for e in g.enemies:
+		if not e.dead and not e.info.get("fly", false) and not e.info.get("boss", false) and e.ground + e.height < level - 8.0:
+			e.take_hit(e.world_x, 99, 0.0, 0.0, "melt")
+
+# --- topo e chefe ------------------------------------------------------
+
+func _tick_top(delta: float) -> void:
+	if gate.get("slide", 0.0) > 0.0:
+		# A passagem fecha: a tampa desliza até encostar no piso.
+		gate["slide"] = maxf(gate["slide"] - delta * 0.9, 0.0)
+		gate["x"] = lerpf(X + 112.0, X + 30.0, smoothstep(0.0, 1.0, gate["slide"]))
+		g.place_platform(gate)
+	var floor_h := Stage.SHAFT_TOP
+	if tide_t >= 0.0:
+		tide_t += delta
+		var want := floor_h - 24.0
+		if tide_t > 1.3 and tide_t < 4.0:
+			want = floor_h + 15.0
+		level = move_toward(level, want, (30.0 if tide_t < 4.0 else 40.0) * delta)
+		if tide_t > 6.0:
+			tide_t = -1.0
+		if tide_t > 1.8:
+			_touch_tide()
+	else:
+		level = move_toward(level, floor_h - 40.0, 16.0 * delta)
+
+	# Quem escapa pela beirada volta para o piso.
+	var p: Player = g.player
+	if not p.gone and p.ground + p.height < floor_h - 40.0 and p.vy <= 0.0:
+		p.world_x = clampf(p.world_x, X + 200.0, X + 420.0)
+		p.ground = floor_h
+		p.height = 60.0
+		p.vy = 0.0
+		p.set_state(Actor.State.JUMP, "jump")
+	for e in g.enemies:
+		if not e.dead and e.ground + e.height < floor_h - 60.0:
+			e.world_x = X + 300.0
+			e.ground = floor_h
+			e.height = 60.0
+
+## Maré: chamada pelo especial do Capitão Canudo. Os tanques ficam acima dela.
+func tide() -> void:
+	if tide_t < 0.0:
+		tide_t = 0.0
+		g.audio.sfx("derrete", 0.0)
+		g._show_banner("A CALDA VAI SUBIR: PULA NO TANQUE!")
+
+func _touch_tide() -> void:
+	var p: Player = g.player
+	if p.can_be_hit() and not p.dead and p.ground + p.height < level - 8.0:
+		g._hurt_player(p.world_x - p.facing, {"dmg": 2, "knock": 60.0, "lift": 210.0, "sound": "gruda"})
+
+# --- balão -------------------------------------------------------------
+
+func call_basket() -> void:
+	basket = g.add_platform("cesto", X + 470.0, 5.0, Stage.SHAFT_TOP - 9.0 + 120.0)
+	(basket["node"] as Node2D).queue_free()
+	basket_back = g._picture("cesto", g.world)
+	basket_front = g._picture("cesto_frente", g.world)
+	basket["node"] = basket_back
+	_place_basket()
+	g._show_banner("UM BALÃO! PULA NO CESTO!")
+
+func _place_basket() -> void:
+	var y: float = Actor.FRONT_Y - float(basket["z"]) * Actor.DEPTH - float(basket["top"])
+	basket_back.position = Sheets.snap(Vector2(float(basket["x"]) - 13.0, y - 380.0 * Sheets.ART))
+	basket_back.z_index = int(Actor.FRONT_Y - (float(basket["z"]) + float(basket["d"])) * Actor.DEPTH) - 2
+	basket_front.position = Sheets.snap(Vector2(float(basket["x"]) - 13.0, y - 60.0 * Sheets.ART))
+	basket_front.z_index = 172
+
+func _dock(delta: float) -> void:
+	var old: float = basket["top"]
+	basket["top"] = move_toward(old, Stage.SHAFT_TOP, 60.0 * delta)
+	basket["x"] = move_toward(basket["x"], X + 448.0, 40.0 * delta)
+	_place_basket()
+	var p: Player = g.player
+	if basket["top"] > Stage.SHAFT_TOP + 1.0:
+		p.world_x = minf(p.world_x, X + 438.0)
+	if p.plat == basket and p.height <= 0.0 and p.world_x > basket["x"] + 46.0:
+		flying = true
+		at_top = false
+		air_t = 0.0
+		from_x = basket["x"]
+		Terrain.base = basket["top"]
+		g.goal = {}
+		g._show_banner("LÁ VAMOS NÓS!")
+		g.audio.play_music("tema_menu")
+		g.start_talk_once("voo", Stage.FLIGHT_TALK)
+
+func _tick_flight(delta: float) -> void:
+	air_t += delta
+	var k := clampf(air_t / FLIGHT, 0.0, 1.0)
+	var old_x: float = basket["x"]
+	basket["x"] = lerpf(from_x, Stage.FLIGHT_END, smoothstep(0.0, 1.0, k))
+	# Sobe um pouco, plana por cima das tendas e desce na frente da casa dos espelhos.
+	var h := Stage.SHAFT_TOP + sin(minf(k * 3.0, 1.0) * PI * 0.5) * 46.0
+	if k > 0.5:
+		h = lerpf(h, 9.0, smoothstep(0.0, 1.0, (k - 0.5) / 0.5))
+	h += sin(air_t * 1.1) * 4.0 * (1.0 - k)
+	basket["top"] = h
+	basket["dx"] = basket["x"] - old_x
+	Terrain.base = h
+	_place_basket()
+	var p: Player = g.player
+	g.cam_x = maxf(g.cam_x, float(basket["x"]) + 105.0 - Stage.VIEW_W * 0.5) if k > 0.02 else lerpf(g.cam_x, float(basket["x"]) - 55.0, minf(1.0, delta * 2.0))
+	if gust > 0.0:
+		gust -= delta
+		if p.height > 0.0 or p.dodge_t <= 0.0:
+			p.world_x += gust_dir * 34.0 * minf(gust, 1.0) * delta
+		if g.fx.size() < 20:
+			g._add_fx("fx_bolhinha", g.cam_x + (0.0 if gust_dir > 0.0 else Stage.VIEW_W), randf_range(10.0, 150.0) - g.cam_y, 700, {"life": 1.3, "vx": gust_dir * 260.0, "vy": randf_range(-10.0, 10.0)})
+	for a: Actor in [p, g.flor]:
+		a.world_x = clampf(a.world_x, basket["x"] + 8.0, basket["x"] + basket["w"] - 8.0)
+		a.world_z = clampf(a.world_z, 7.0, 47.0)
+	while sky_i < SKY.size() and air_t >= float(SKY[sky_i][0]):
+		_sky(SKY[sky_i])
+		sky_i += 1
+	if k >= 1.0 and g.enemies.is_empty():
+		flying = false
+		landed = true
+		Terrain.base = 0.0
+		basket["dx"] = 0.0
+		g.audio.sfx("pouso")
+		g.shake = 2.0
+		g.go_timer = 2.6
+		g.audio.play_music("area3_espelhos")
+
+func _sky(s: Array) -> void:
+	match s[1]:
+		"moedas":
+			g.add_coins(basket["x"] + 50.0 + float(sky_i % 3) * 20.0, 26.0, basket["top"], 6, 20.0, 34.0, basket)
+		"estrela":
+			g.add_star(basket["x"] + 120.0, 26.0, 40.0, basket)
+		"bando":
+			for i in int(s[2]):
+				var e: Enemy = g._add_enemy("morcegoma", g.cam_x + (Stage.VIEW_W + 14.0 + i * 12.0 if i % 2 == 0 else -14.0), 14.0 + i * 13.0)
+				e.ground = Terrain.base
+		"vento":
+			gust = 3.6
+			gust_dir = -gust_dir
+			g.audio.sfx("vento_forte", 0.0)
+			g._show_banner("VENTANIA: ANDA CONTRA O VENTO!")
+
+func _leave(delta: float) -> void:
+	if basket_back == null:
+		return
+	# Só vai embora quando ela já desceu.
+	if g.player.plat != basket and g.player.world_x > basket["x"] + basket["w"] + 6.0:
+		basket["on"] = false
+	if not basket["on"]:
+		basket["top"] += 46.0 * delta
+		_place_basket()
+		if basket["top"] > 420.0:
+			basket_back.queue_free()
+			basket_front.queue_free()
+			basket_back = null
+
+# --- a calda na tela ----------------------------------------------------
+
+func _draw_goo(delta: float) -> void:
+	var on: bool = (climbing or at_top) and not flying and not landed and level > -30.0 and g.cam_x < Stage.SHAFT_CAM + 200.0
+	for n: Polygon2D in [goo, foam, pool]:
+		n.visible = on
+	if not on:
+		return
+	var back := Actor.FRONT_Y - Actor.Z_MAX * Actor.DEPTH - level
+	var edge := Actor.FRONT_Y - Actor.Z_MIN * Actor.DEPTH - level
+	_sheet(pool, back, edge + 6.0, 1.6, 0.8)
+	_sheet(foam, back, back + 3.0, 1.6, 0.8)
+	_sheet(goo, edge, edge + 260.0, 2.4, 0.55)
+	bub_t -= delta
+	if bub_t <= 0.0 and g.fx.size() < 18:
+		bub_t = 0.35
+		g._add_fx("fx_bolhinha", g.cam_x + randf_range(20.0, 300.0), randf_range(back + 6.0, edge), 102, {"fps": 5.0, "life": 0.6, "vy": -14.0})
+
+## Faixa horizontal com a borda de cima ondulada.
+func _sheet(n: Polygon2D, top: float, bottom: float, amp: float, wave: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 31:
+		var w := (sin(i * wave + g.clock * 2.0) + sin(i * wave * 0.46 - g.clock * 1.3)) * amp * 0.5
+		pts.append(Sheets.snap(Vector2(X + 70.0 + i * 14.0, top + w)))
+	pts.append(Vector2(X + 490.0, bottom))
+	pts.append(Vector2(X + 70.0, bottom))
+	n.polygon = pts
+
+func revive() -> bool:
+	var p: Player = g.player
+	if climbing:
+		level -= 40.0
+		calm = 4.0
+		var lid: Dictionary = lids[maxi(best, 0)]
+		p.world_x = lid["x"] + lid["w"] * 0.5
+		p.world_z = 36.0
+		p.ground = lid["top"]
+		return false
+	if flying:
+		p.world_x = basket["x"] + 100.0
+		p.ground = basket["top"]
+	elif at_top and g.cam_x < Stage.SHAFT_CAM + 100.0:
+		p.world_x = X + 270.0
+		p.ground = Stage.SHAFT_TOP
+	return false

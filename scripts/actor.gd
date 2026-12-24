@@ -22,6 +22,12 @@ var facing: int = 1
 var world_x: float = 40.0
 var world_z: float = 22.0
 var height: float = 0.0
+## Altura do chão que sustenta o ator, a peça em que ele está e a lateral em que esbarrou (ver Terrain).
+var ground: float = 0.0
+var plat: Variant = null
+var bumped: Variant = null
+## Levanta só o desenho: usado por quem está montado.
+var seat: float = 0.0
 var vx: float = 0.0
 var vy: float = 0.0
 var hp: int = 12
@@ -114,7 +120,7 @@ func sync_view() -> void:
 	shadow.position = Sheets.snap(Vector2(0, height))
 	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
-	z_index = int(feet_y())
+	z_index = int(depth_y())
 	var a: Dictionary = _info["anims"][anim]
 	body.frame = int(a["start"]) + frame_index()
 	var flip := flipped()
@@ -122,7 +128,7 @@ func sync_view() -> void:
 	var k := Sheets.ART * grow
 	var ox := float(_info["ox"])
 	body.scale = Vector2(k, k)
-	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * k
+	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * k - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART
@@ -130,19 +136,25 @@ func sync_view() -> void:
 
 # --- espaço ------------------------------------------------------------
 
+## Onde os pés ficam na tela quando o ator está no chão dele.
 func feet_y() -> float:
+	return FRONT_Y - world_z * DEPTH - ground
+
+## Só a profundidade, sem a altura do terreno: decide quem é desenhado na frente.
+func depth_y() -> float:
 	return FRONT_Y - world_z * DEPTH
 
 func hurt_box() -> Rect2:
-	return Rect2(world_x - half_width, -height - body_height, half_width * 2.0, body_height)
+	return Rect2(world_x - half_width, -ground - height - body_height, half_width * 2.0, body_height)
 
 ## Caixa do golpe no plano x/altura; a profundidade é testada à parte.
 func attack_box() -> Rect2:
 	var reach := float(move.get("reach", 0.0))
 	var x := world_x if facing > 0 else world_x - reach
+	var up := ground + height
 	if move.get("around", false):
-		return Rect2(world_x - reach, -height - 52.0, reach * 2.0, 60.0)
-	return Rect2(x, -height - float(move.get("top", 40.0)), reach, float(move.get("tall", 34.0)))
+		return Rect2(world_x - reach, -up - 52.0, reach * 2.0, 60.0)
+	return Rect2(x, -up - float(move.get("top", 40.0)), reach, float(move.get("tall", 34.0)))
 
 func attack_active() -> bool:
 	if state != State.ATTACK or move.is_empty() or anim != move["anim"]:

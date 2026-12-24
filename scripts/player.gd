@@ -10,6 +10,12 @@ const JUMP_V := 236.0
 const METER_MAX := 10
 ## Tempo em que um botão apertado cedo demais ainda vale.
 const BUFFER := 0.2
+## Esquiva: uma cambalhota curta em qualquer direção, sem levar dano em quase toda ela.
+const DODGE_T := 0.34
+const DODGE_V := 215.0
+const DODGE_SAFE := 0.27
+const DODGE_REST := 0.3
+const BUTTONS := ["attack", "strong", "jump", "toy", "special", "dodge"]
 
 ## Campos: quadros ativos (from..to), cancel (quadro em que já dá para emendar), next (m: médio, s: forte),
 ## step (avanço), lift (joga para o alto), kill (jeito de o zumbi sumir se for o golpe final).
@@ -63,6 +69,7 @@ const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 const BAG_MAX := 7
 
 signal jumped
+signal dodged
 signal toy_fired(kind: String)
 signal special_burst
 signal pound_landed
@@ -101,6 +108,11 @@ var last_s: int = -1
 var force_route: int = -1
 ## No giro de meia-volta, o primeiro quadro ainda olha para o lado antigo.
 var turn_from: int = 0
+var dodge_t: float = 0.0
+var dodge_rest: float = 0.0
+var dodge_dir: Vector2 = Vector2.ZERO
+## Montada no cavalinho (ver CenaTrilho).
+var riding: bool = false
 
 func setup(x: float, z: float) -> void:
 	max_hp = 16
@@ -210,6 +222,16 @@ func flipped() -> bool:
 	return facing < 0
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	dodge_t = 0.0
+	if riding and hp > damage:
+		# Em cima do cavalinho ela balança, mas não cai.
+		hp -= damage
+		flash = 0.09
+		jolt = 0.3
+		invuln = 1.2
+		vel.x = -70.0
+		return
+	riding = false
 	hurt_chain += 1
 	squat_t = 0.0
 	vel = Vector2.ZERO
@@ -234,7 +256,7 @@ func start_move(m: Dictionary) -> void:
 ## pad: {dir, run, jump, jump_held, attack, strong, toy, special}
 func tick(delta: float, pad: Dictionary) -> void:
 	var dir: Vector2 = pad["dir"]
-	for k in ["attack", "strong", "jump", "toy", "special"]:
+	for k in BUTTONS:
 		if pad.get(k, false):
 			buf = k
 			buf_t = BUFFER
@@ -248,9 +270,26 @@ func tick(delta: float, pad: Dictionary) -> void:
 	_track_run(delta, dir, pad.get("run", false))
 	if state_t > 1.0:
 		hurt_chain = 0
-	if tick_common(delta):
+	dodge_rest = maxf(dodge_rest - delta, 0.0)
+	if riding:
+		_tick_ride(delta, dir)
 		clamp_depth()
 		return
+	if tick_common(delta):
+		dodge_t = 0.0
+		clamp_depth()
+		return
+	if dodge_t > 0.0:
+		_tick_dodge(delta)
+		clamp_depth()
+		return
+	if buf == "dodge" and can_dodge():
+		buf = ""
+		start_dodge(dir)
+		clamp_depth()
+		return
+	if height > 0.0 and state != State.JUMP and not move_in_air():
+		_slip(delta)
 	match state:
 		State.ATTACK:
 			_tick_attack(delta, dir)
@@ -259,6 +298,99 @@ func tick(delta: float, pad: Dictionary) -> void:
 		_:
 			_tick_ground(delta, dir)
 	clamp_depth()
+
+func can_dodge() -> bool:
+	return dodge_rest <= 0.0 and height <= 0.0 and state in [State.IDLE, State.WALK, State.ATTACK] and anim != "special" and anim != "pound"
+
+## Rola na direção do comando; parada, rola para onde está virada. Corta qualquer golpe comum.
+func start_dodge(dir: Vector2) -> void:
+	dodge_dir = dir.normalized() if dir.length() > 0.2 else Vector2(facing, 0.0)
+	_face(dir)
+	dodge_t = DODGE_T
+	dodge_rest = DODGE_T + DODGE_REST
+	invuln = maxf(invuln, DODGE_SAFE)
+	squat_t = 0.0
+	move = {}
+	set_state(State.WALK, "roll")
+	dodged.emit()
+
+func _tick_dodge(delta: float) -> void:
+	dodge_t -= delta
+	# Sai rápida e perde força no fim, já emendando no passo.
+	var v := lerpf(RUN, DODGE_V, clampf(dodge_t / DODGE_T * 1.6, 0.0, 1.0))
+	vel = Vector2(dodge_dir.x * v, dodge_dir.y * v * DEPTH_RATE)
+	world_x += vel.x * delta
+	world_z += vel.y * delta
+	if height > 0.0:
+		_slip(delta)
+	if dodge_t <= 0.0 and state == State.WALK:
+		vel *= 0.6
+		play("idle")
+
+func move_in_air() -> bool:
+	return state == State.ATTACK and (move.get("air", false) or anim == "pound")
+
+## O chão acabou no meio de um passo ou golpe: cai. Parada ou andando, vira queda com controle no ar.
+func _slip(delta: float) -> void:
+	if state in [State.IDLE, State.WALK] and dodge_t <= 0.0:
+		squat_t = 0.0
+		vy = minf(vy, 0.0)
+		jump_cut = true
+		air_used = false
+		set_state(State.JUMP, "jump")
+		return
+	vy -= GRAVITY * delta
+	height = maxf(height + vy * delta, 0.0)
+	if height <= 0.0:
+		vy = 0.0
+
+# --- montada -----------------------------------------------------------
+
+const RIDE_HIT := {"anim": "ride_hit", "from": 1, "to": 5, "reach": 50.0, "around": true, "dmg": 4, "knock": 220.0, "lift": 200.0, "z_tol": 16.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "splat", "next": {}}
+
+## O cenário anda sozinho; aqui ela só escolhe onde ficar na tela, pula, bate para os lados e dá arrancada.
+func _tick_ride(delta: float, dir: Vector2) -> void:
+	anim_t += delta
+	state_t += delta
+	invuln = maxf(invuln - delta, 0.0)
+	flash = maxf(flash - delta, 0.0)
+	jolt = maxf(jolt - delta, 0.0)
+	dodge_t = maxf(dodge_t - delta, 0.0)
+	facing = 1
+	if buf == "dodge" and dodge_rest <= 0.0:
+		buf = ""
+		dodge_dir = dir.normalized() if dir.length() > 0.2 else Vector2(1, 0)
+		dodge_t = DODGE_T
+		dodge_rest = DODGE_T + 0.5
+		invuln = maxf(invuln, 0.4)
+		dodged.emit()
+	var top := 215.0 if dodge_t > 0.0 else 105.0
+	var want := dodge_dir if dodge_t > 0.0 else dir
+	vel = vel.move_toward(Vector2(want.x * top, want.y * top * 0.6), (1400.0 if dodge_t > 0.0 else 560.0) * delta)
+	world_x += vel.x * delta
+	world_z += vel.y * delta
+	if height <= 0.0 and buf == "jump":
+		buf = ""
+		vy = JUMP_V
+		height = 0.1
+		jumped.emit()
+	if height > 0.0:
+		vy -= GRAVITY * delta
+		height += vy * delta
+		if height <= 0.0:
+			height = 0.0
+			vy = 0.0
+			landed.emit(self)
+	if anim == "ride_hit" and state == State.ATTACK:
+		if anim_done():
+			set_state(State.IDLE, "ride")
+	elif buf in ["attack", "strong", "toy"]:
+		buf = ""
+		start_move(RIDE_HIT)
+	elif height > 0.0:
+		play("ride_jump")
+	else:
+		play("ride")
 
 func _take(k: String) -> bool:
 	if buf == k:

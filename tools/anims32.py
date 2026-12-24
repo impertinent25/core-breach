@@ -266,6 +266,23 @@ def isis():
         (dict(la=(30, 70), ra=(150, 176), face="happy", tool="none", hip=(0, 9), ll=(34, -34), rl=(-10, -56), hair=-.4, sq=-.08), 2, "out"),
         (dict(la=(24, 64), ra=(140, 172), face="happy", tool="none", hip=(0, 6), ll=(24, -16), rl=(-10, -36), hair=.5), 2, "in"),
         (dict(la=(20, 60), ra=(120, 168), face="happy", tool="none", hip=(0, -3), ll=(26, -22), rl=(6, -34), sq=.08), 1)])[:-1])
+    # --- esquiva: cambalhota para a frente ------------------------------
+    A["roll"] = (26, False, tw(ISIS, [
+        (dict(lean=26, head=14, hip=(3, -7), ll=(58, -30), rl=(30, -60), la=(70, 60), ra=(60, 50), face="happy", hair=.6, sq=.06), 1)])
+        + [dict(ISIS, rot=40 + k * 50, lean=34, head=34, hip=(4, -4), off=(0, 9 - 15 * cos((40 + k * 50) / 180 * pi)), ll=(112, -34), rl=(104, -46), la=(84, 40), ra=(76, 30), face="happy", hair=.9, sway=3, tool="none") for k in range(6)]
+        + tw(ISIS, [(dict(lean=16, hip=(3, -5), ll=(44, -30), rl=(20, -48), la=(50, 70), ra=(20, 60), hair=1.0, sway=4), 1, "out"), (dict(GUARD, hair=.3), 1)]))
+    # --- montada no cavalinho: galope e marretada para os dois lados -----
+    sit = dict(ll=(66, -8), rl=(72, -2), la=(58, 86), ra=(46, 88), lean=6)
+    A["ride"] = (14, True, [dict(ISIS, **sit, br=.6 * sin(i / 6 * 2 * pi), head=2 * sin(i / 6 * 2 * pi), hair=.9 + .2 * sin(i / 6 * 2 * pi - 1), sway=-2 + sin(i / 6 * 2 * pi), face="happy", phase=i / 6 * 2 * pi) for i in range(6)])
+    r2 = dict(tool="two", ll=(66, -8), rl=(72, -2), hair=.9)
+    A["ride_hit"] = (24, False, tw(ISIS, [
+        (dict(r2, tool_ang=236, reach=15, lean=-10, turn=-20, face="mad"), 1, "in"),
+        (dict(r2, tool_ang=200, reach=19, lean=-8, turn=-10, face="yell"), 1, "snap"),
+        (dict(r2, tool_ang=84, reach=24, lean=20, turn=16, face="yell", hair=1.4), 2, "out"),
+        (dict(r2, tool_ang=58, reach=22, lean=24, turn=24, face="yell", hair=1.0), 2, "io"),
+        (dict(r2, tool_ang=110, reach=16, lean=8, face="mad"), 2, "io"),
+        (dict(sit, hair=.9), 1)]))
+    A["ride_jump"] = (10, False, [dict(ISIS, ll=(58, -20), rl=(64, -14), la=(150, 168), ra=(48, 88), lean=2, face="yell", hair=-.5, sway=-3)])
     return A
 
 

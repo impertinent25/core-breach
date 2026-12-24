@@ -76,6 +76,7 @@ var bubble_node: Sprite2D
 var shot_done: bool = false
 var fly_t: float = 0.0
 var target_x: float = 0.0
+var hop: Vector2 = Vector2.ZERO
 var was_low: bool = false
 ## Chefes: fase de vida (0, 1, 2), resistência a cair, golpes que ainda faltam no combo e especial.
 var phase: int = 0
@@ -353,9 +354,14 @@ func _drop(delta: float) -> void:
 	anim_t += delta
 	vy -= GRAVITY * delta
 	height += vy * delta
+	# Caindo de um degrau ou pulando para subir nele, segue andando no mesmo rumo.
+	if not is_busy():
+		world_x += hop.x * delta
+		world_z += hop.y * delta
 	if height <= 0.0:
 		height = 0.0
 		vy = 0.0
+		hop = Vector2.ZERO
 		landed.emit(self)
 
 func _tick_attack(delta: float) -> void:
@@ -431,6 +437,14 @@ func _think(delta: float, target: Player) -> void:
 			dir = to.normalized() * 0.75
 	if dir.length() > 1.0:
 		dir = dir.normalized()
+	if bumped != null and height <= 0.0 and dir != Vector2.ZERO and not info.get("fly", false):
+		var rise: float = float(bumped["top"]) - ground
+		if rise < 46.0:
+			# Tem uma peça no caminho: pula para cima dela.
+			vy = sqrt(2.0 * GRAVITY * (rise + 9.0))
+			height = 0.1
+			hop = Vector2(dir.x * maxf(speed, 60.0), dir.y * maxf(depth_speed, 44.0))
+			return
 	# O passo ganha e perde velocidade aos poucos, sem trancos.
 	walk_v = walk_v.move_toward(Vector2(dir.x * speed, dir.y * depth_speed), speed * 5.0 * delta)
 	world_x += walk_v.x * delta

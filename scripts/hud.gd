@@ -17,6 +17,8 @@ var arrow: Texture2D
 var fruits: Texture2D
 var toys: Texture2D
 var logo: Texture2D
+var coin: Texture2D
+var star: Texture2D
 var clock: float = 0.0
 
 func _ready() -> void:
@@ -29,6 +31,8 @@ func _ready() -> void:
 	fruits = Sheets.texture("frutas")
 	toys = Sheets.texture("brinquedos")
 	logo = Sheets.texture("logo")
+	coin = load("res://assets/stage/moeda.png")
+	star = load("res://assets/stage/estrela.png")
 
 ## Vida e pontos com reação: um rastro claro mostra o dano que acabou de entrar e o placar dá um pulinho.
 var hp_trail: float = 1.0
@@ -60,7 +64,7 @@ func _process(delta: float) -> void:
 
 const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO", "SAIR DO JOGO"]
 ## Ordem em que a configuração pede os botões, com o nome mostrado na tela.
-const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", "PULAR"], ["toy", "BRINQUEDO"], ["special", "ESPECIAL"], ["run", "CORRER"], ["pause", "PAUSA"]]
+const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", "PULAR"], ["toy", "BRINQUEDO"], ["special", "ESPECIAL"], ["run", "ESQUIVAR E CORRER"], ["pause", "PAUSA"]]
 
 var menu_i: int = 0
 var remap_i: int = -1
@@ -336,14 +340,15 @@ func _draw_help() -> void:
 	var pad: bool = game.using_pad
 	var rows := [
 		["DIRECIONAL OU ANALÓGICO" if pad else "WASD OU SETAS", "ANDAR (2 TOQUES OU %s: CORRER)" % game.label("run")],
-		[game.label("jump"), "PULAR"],
+		[game.label("jump"), "PULAR (SOBE NAS PEÇAS)"],
+		[game.label("dodge"), "ESQUIVAR ROLANDO"],
 		[game.label("attack"), "GOLPE MÉDIO"],
 		[game.label("strong"), "GOLPE FORTE"],
 		[game.label("toy"), "USAR O BRINQUEDO"],
 		[game.label("toy_prev") + " " + game.label("toy_next"), "TROCAR DE BRINQUEDO"],
 		[game.label("special"), "ESPECIAL (10 FRUTAS)"]]
 	for i in rows.size():
-		var y := 62 + i * 16
+		var y := 56 + i * 15
 		PixelFont.draw(self, Vector2(212 - PixelFont.width(rows[i][0]), y), rows[i][0], GOLD)
 		PixelFont.draw(self, Vector2(222, y), rows[i][1], CREAM)
 	PixelFont.centered(self, 182, "MISTURE %s E %s: CADA COMBO SAI DIFERENTE!" % [game.label("attack"), game.label("strong")], TEAL)
@@ -458,10 +463,34 @@ func _draw_status() -> void:
 	if game.hits >= 3:
 		var n := str(game.hits)
 		var pop := 2
-		PixelFont.draw(self, Vector2(10, 62), n, GOLD, pop)
-		PixelFont.draw(self, Vector2(16 + PixelFont.width(n, pop), 72), "ACERTOS", CREAM)
+		PixelFont.draw(self, Vector2(10, 82), n, GOLD, pop)
+		PixelFont.draw(self, Vector2(16 + PixelFont.width(n, pop), 92), "ACERTOS", CREAM)
 	if game.go_timer > 0.0 and _blink(1.5):
 		draw_texture_rect_region(arrow, Rect2(W - 96, 96, 84, 40), Rect2(0, 0, 84, 40))
+	_draw_goal()
+
+## Moedas, estrelas de luz e a tarefa do lugar, sempre no mesmo canto.
+func _draw_goal() -> void:
+	draw_rect(Rect2(5, 58, 74, 18), Color(INK, 0.6))
+	var lift := 2.0 if game.coin_pop > 0.12 else 0.0
+	draw_texture_rect_region(coin, Rect2(6, 55 - lift, 24, 24), Rect2((int(clock * 8.0) % 8) * 24, 0, 24, 24))
+	PixelFont.draw(self, Vector2(30, 61), "%d/%d" % [game.coin_count % Stage.COINS_FOR_LIFE, Stage.COINS_FOR_LIFE], GOLD if game.coin_pop > 0.0 else CREAM)
+	if game.star_count > 0:
+		for i in Stage.STAR_TOTAL:
+			draw_texture_rect_region(star, Rect2(84 + i * 18, 57, 20, 18), Rect2(0, 0, 40, 36), Color.WHITE if i < game.star_count else Color(0.12, 0.08, 0.22, 0.8))
+	if game.goal.is_empty():
+		return
+	var set_name: String = game.goal["set"]
+	var total: int = game.tasks_total(set_name)
+	var done: int = game.tasks_done(set_name)
+	var text: String = Stage.GOALS[set_name][0]
+	var w := PixelFont.width(text) + 16.0 + total * 14.0
+	_box(Rect2((W - w) * 0.5, 82, w, 16), Color("2b2036"), GOLD)
+	PixelFont.draw(self, Vector2((W - w) * 0.5 + 6, 84), text, CREAM)
+	for i in total:
+		var at := Vector2((W + w) * 0.5 - 8.0 - (total - i) * 14.0 + 4.0, 86)
+		draw_rect(Rect2(at, Vector2(9, 9)), INK)
+		draw_rect(Rect2(at + Vector2(1, 1), Vector2(7, 7)), TEAL if i < done else Color("43324c"))
 
 ## Barra grande do chefe embaixo da tela, em três pedaços: um para cada fase de vida.
 func _draw_boss(e: Enemy) -> void:
@@ -546,13 +575,13 @@ func _draw_clear() -> void:
 	_dim(0.5)
 	_box(Rect2(110, 34, 260, 180), Color("3a2f7a"), CREAM)
 	PixelFont.centered(self, 40, "MUITO BEM!", GOLD, 3)
-	PixelFont.centered(self, 82, "OS BASTIDORES ESTÃO LIMPOS.", CREAM)
-	PixelFont.centered(self, 96, "A MÁQUINA FUGIU PARA O TÚNEL DOS ESPELHOS...", CREAM)
-	var rows := [["PONTOS", "%06d" % game.score], ["MAIOR SEQUÊNCIA", str(game.best_hits)], ["VISITANTES CURADOS", str(game.rescued)],
+	PixelFont.centered(self, 82, "O PARQUE ESTÁ LIVRE DOS QUATRO CAPANGAS.", CREAM)
+	PixelFont.centered(self, 96, "A MAMÃE ESTÁ NA FÁBRICA DO SORVETÃO...", CREAM)
+	var rows := [["PONTOS", "%06d" % game.score], ["MAIOR SEQUÊNCIA", str(game.best_hits)], ["VISITANTES CURADOS", str(game.rescued)], ["MOEDAS E ESTRELAS", "%d E %d/%d" % [game.coin_count, game.star_count, Stage.STAR_TOTAL]],
 		["TEMPO", "%d:%02d" % [int(game.play_time) / 60, int(game.play_time) % 60]]]
 	for i in rows.size():
-		PixelFont.draw(self, Vector2(150, 120 + i * 14), rows[i][0], TEAL)
-		PixelFont.draw(self, Vector2(290, 120 + i * 14), rows[i][1], CREAM)
+		PixelFont.draw(self, Vector2(150, 114 + i * 13), rows[i][0], TEAL)
+		PixelFont.draw(self, Vector2(290, 114 + i * 13), rows[i][1], CREAM)
 	PixelFont.centered(self, 182, "CONTINUA...", GOLD)
 	if _blink() and game.mode_t > 1.2:
 		PixelFont.centered(self, 196, game.label("attack") + " PARA JOGAR DE NOVO", CREAM)
