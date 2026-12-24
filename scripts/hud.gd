@@ -426,7 +426,7 @@ func _draw_status() -> void:
 		else:
 			draw_texture_rect_region(fruits, Rect2(at, Vector2(14, 14)), Rect2((i % 4) * 14, 0, 14, 14), Color(0.1, 0.07, 0.2, 0.75))
 	if full:
-		PixelFont.draw(self, Vector2(196, 32), game.label("special") + ": ESPECIAL!", GOLD)
+		PixelFont.draw(self, Vector2(62, 43), game.label("special") + ": ESPECIAL!", GOLD)
 	# Brinquedo na mão.
 	_box(Rect2(206, 4, 30, 26), Color("2b2036"), CREAM)
 	if p.toy == "" and not p.bag.is_empty():
@@ -488,7 +488,7 @@ func _draw_goal() -> void:
 	var total: int = game.tasks_total(set_name)
 	var done: int = game.tasks_done(set_name)
 	var text: String = Stage.GOALS[set_name][0]
-	var w := PixelFont.width(text) + 16.0 + total * 14.0
+	var w := roundf((PixelFont.width(text) + 16.0 + total * 14.0) * 0.5) * 2.0         # largura par: letra em meio pixel sai quebrada
 	_box(Rect2((W - w) * 0.5, 82, w, 16), Color("2b2036"), GOLD)
 	PixelFont.draw(self, Vector2((W - w) * 0.5 + 6, 84), text, CREAM)
 	for i in total:

@@ -9,14 +9,14 @@ Esta versão tem a fase 1 com sete lugares e 9 ondas, e o que se faz muda de um 
 | Portão e feira | luta no chão e em cima dos balcões; as caixas e os toldos servem de degrau | |
 | Bastidores do carrossel | morcegomas, andaimes para subir | Dona Manivela: investe com a chave de boca; com ela a esteira anda e os cavalos passam em disparada |
 | Trilho desgovernado | a Isis monta num cavalo do carrossel: pular vãos, desviar de caixas e derrubar zumbis de patins, com o carrossel solto correndo atrás | |
-| Poço da calda | subida por tampas e engrenagens enquanto a calda sobe; três registros abrem o caminho | Capitão Canudo, no topo: solta esguichos em leque; quando a maré de calda sobe, a saída é subir nos tanques |
+| Poço da calda | subida por tampas e engrenagens enquanto a calda sobe; três válvulas fecham a calda | Capitão Canudo, no topo: solta esguichos em leque; quando a maré de calda sobe, a saída é subir nos tanques |
 | Voo de cesto | fuga de balão, com vento, morcegomas e fogos ao longe | |
 | Entrada do túnel dos espelhos | zumbis em dobro | Madame Reflexo: bate com o espelho, some e reaparece do outro lado |
 | Torre do parque | a última subida | Barão Algodão: voa numa nuvem e desce para bater |
 
 Um lugar vira o outro aos poucos: a parede se desfaz em pontinhos, a cor muda devagar e as peças do lugar seguinte começam a aparecer antes.
 
-Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (25 valem uma vida), achar as estrelas e abrir os registros da torre. No caminho há pistas de quem as duas procuram.
+Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (25 valem uma vida), achar as estrelas e completar a tarefa do lugar (puxar as alavancas do carrossel, fechar as válvulas da torre). No caminho há pistas de quem as duas procuram.
 
 A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela).
 
