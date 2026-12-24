@@ -15,7 +15,7 @@ func _run() -> void:
 	game._begin_play()
 	game.wave = 4
 	game.trilho.over = true
-	game.talked = ["lanterna", "estrela", "voo"]
+	game.talked = ["lanterna", "estrela", "voo", 4]
 	game.cam_x = CenaPoco.X
 	game.start_shaft()
 	for t in game.tasks:
@@ -23,6 +23,11 @@ func _run() -> void:
 	for i in 3:
 		await physics_frame
 	var fails := 0
+	# Peça de outra cena sem lugar marcado aparece no canto do portão, no começo da fase.
+	for n in game.world.get_children():
+		if n is Sprite2D and n.visible and n.position == Vector2.ZERO and not "parede" in n.texture.resource_path:
+			fails += 1
+			print("PERDIDA no portão: ", n.texture.resource_path)
 	var lids: Array = game.poco.lids
 	var p: Player = game.player
 	for k in lids.size() - 1:
@@ -67,6 +72,9 @@ func _land(p: Player) -> bool:
 		await physics_frame
 		if game.poco.landed:
 			return game.enemies.is_empty()
+	print("  k=%.2f espera=%.1f voando=%s no ar=%s modo=%d vidas=%d onda=%d conversas=%s" % [game.poco.air_t / CenaPoco.FLIGHT, game.poco.wait_t, game.poco.flying, p.gone, game.mode, game.lives, game.wave, game.talked])
+	for q in game.enemies:
+		print("  %s x=%.0f vida=%d morto=%s" % [q.kind, q.world_x, q.hp, q.dead])
 	return false
 
 func _jump(p: Player, a: Dictionary, b: Dictionary, z: float, hold: int) -> bool:

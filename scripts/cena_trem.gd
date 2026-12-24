@@ -67,6 +67,7 @@ func _init(game: Node2D) -> void:
 	cabin = _wagon("cabine", CABIN)
 	cage = g._picture("cabine", g.world)
 	cage.z_index = 124
+	_place_cage()          # já no lugar: solta em (0, 0) ela aparecia no portão, no começo da fase
 	crew = CREW.pick_random()
 	g.add_task("engate", "alavanca", HOOK.x, HOOK.y, 0.0)
 	g.add_coins(X + 90.0, 14.0, 0.0, 5, 20.0, 0.0)

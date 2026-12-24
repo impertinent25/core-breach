@@ -40,6 +40,7 @@ func _init(game: Node2D) -> void:
 		var n: Sprite2D = g._picture("peca", g.world)
 		n.hframes = 3
 		n.frame = i
+		_stand(n, PARTS[i][0], PARTS[i][1], 30.0, 34.0, float(PARTS[i][2]))
 		parts.append({"node": n, "x": PARTS[i][0], "z": PARTS[i][1], "h": PARTS[i][2], "fly": -1.0})
 	for s: Array in TOYS:
 		var n: Sprite2D = g._picture(s[0], g.world)
