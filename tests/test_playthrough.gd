@@ -39,6 +39,11 @@ func _run() -> void:
 		if game.wave != last_wave:
 			last_wave = game.wave
 			print("t=%.1fs onda=%d vida=%d vidas=%d frutas=%d" % [frame / 60.0, game.wave, game.player.hp, game.lives, game.player.meter])
+		if OS.has_environment("DEPURA") and frame % 600 == 0:
+			var p: Player = game.player
+			print("  q=%d isis x=%.0f z=%.0f %s/%s toy=%s sel=%d cam=%.0f locked=%s grupo=%d" % [frame, p.world_x, p.world_z, p.state, p.anim, p.toy, p.sel, game.cam_x, game.locked, game.group])
+			for e in game.enemies:
+				print("     %s x=%.0f z=%.0f h=%.0f st=%s hp=%d dead=%s" % [e.kind, e.world_x, e.world_z, e.height, e.state, e.hp, e.dead])
 		for e in game.enemies:
 			if e.death != "":
 				seen[e.death] = true

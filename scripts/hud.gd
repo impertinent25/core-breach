@@ -388,10 +388,18 @@ func _draw_status() -> void:
 		PixelFont.draw(self, Vector2(196, 32), game.label("special") + ": ESPECIAL!", GOLD)
 	# Brinquedo na mão.
 	_box(Rect2(206, 4, 30, 26), Color("2b2036"), CREAM)
+	if p.toy == "" and not p.bag.is_empty():
+		PixelFont.draw(self, Vector2(242, 2), "MÃOS LIVRES", CREAM)
+		PixelFont.draw(self, Vector2(242, 14), "%s %s" % [game.label("toy_prev"), game.label("toy_next")], Color("b9a8c9"))
 	if p.toy != "":
 		draw_texture_rect_region(toys, Rect2(206, 2, 30, 30), Rect2(int(Player.TOYS[p.toy]["icon"]) * 30, 0, 30, 30))
 		PixelFont.draw(self, Vector2(242, 2), str(Player.TOYS[p.toy]["name"]), CREAM)
-		PixelFont.draw(self, Vector2(242, 14), "%s   X%d" % [game.label("toy"), p.toy_uses], GOLD)
+		if p.armed():
+			# Arma: barrinha de durabilidade, que muda de cor perto do fim.
+			var d: float = p.durability()
+			_bar(Vector2(242, 16), 60, 5, d, TEAL if d > 0.25 else CORAL)
+		else:
+			PixelFont.draw(self, Vector2(242, 14), "%s   X%d" % [game.label("toy"), p.toy_uses], GOLD)
 		# Mochila: os outros brinquedos guardados, em miniatura, com o escolhido marcado.
 		if p.bag.size() > 1:
 			PixelFont.draw(self, Vector2(206, 34), "%s %s" % [game.label("toy_prev"), game.label("toy_next")], Color("b9a8c9"))

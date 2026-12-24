@@ -106,6 +106,9 @@ func _ready() -> void:
 	player.attack_started.connect(_on_isis_attack)
 	player.jumped.connect(func() -> void: audio.sfx("pulo"))
 	player.toy_fired.connect(_on_toy)
+	player.weapon_broke.connect(func(kind: String) -> void:
+		audio.sfx("quebra")
+		_show_banner(str(Player.TOYS[kind]["name"]) + " ACABOU"))
 	player.special_burst.connect(_on_special_burst)
 	player.pound_landed.connect(_on_pound)
 	player.toy_changed.connect(func() -> void: audio.sfx("menu", 0.0))
@@ -737,6 +740,8 @@ func _player_hits(e: Enemy) -> void:
 			_add_fx("frutas", x, y, e.z_index + 2, {"frame": i % 4, "life": 0.6, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-140.0, -60.0), "g": 420.0})
 		return
 	var heavy: bool = m.get("heavy", false)
+	if str(m["anim"]) in ["p1", "p2", "p3"]:
+		player.wear("lapis")
 	e.take_hit(player.world_x, m["dmg"], m["knock"], m["lift"], m.get("kill", ""))
 	_impact(x, y, e.z_index, heavy, m["sound"])
 	if player.anim == "special":
@@ -859,11 +864,24 @@ func _on_toy(kind: String) -> void:
 		"agua":
 			# Esguicho curto nos dois primeiros tiros; o terceiro é um jatão que atravessa a fila.
 			var big := player.anim == "w2"
-			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 30.0, z, 24.0, {"vx": f * (300.0 if big else 240.0), "life": 0.9 if big else 0.6, "hit": {}})
+			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 10.0, z, 24.0, {"vx": f * (300.0 if big else 240.0), "life": 0.9 if big else 0.6, "hit": {}})
+			if player.move.get("up", false):
+				# Tiro para cima: sobe em diagonal, feito para os voadores.
+				s["vx"] = f * 170.0
+				s["vh"] = 150.0
 			s["node"].modulate = Color(0.55, 0.85, 1.0)
 			if big:
 				s["node"].scale *= 2.4
 				shake = maxf(shake, 1.5)
+		"onda_lapis", "onda_agua":
+			# Especial da arma: uma onda larga que atravessa a tela e carrega quem estiver no caminho, no chão ou voando.
+			var water := kind == "onda_agua"
+			audio.sfx("explosao")
+			var s := _add_shot("onda", "fx_drop" if water else "fx_rabisco", player.world_x + f * 30.0, z, 20.0, {"vx": f * 230.0, "life": 1.6, "hit": {}, "water": water})
+			s["node"].scale *= 4.2 if water else 2.4
+			if water:
+				s["node"].modulate = Color(0.55, 0.85, 1.0)
+			shake = maxf(shake, 1.5)
 		"ioio":
 			audio.sfx("ioio")
 			_add_shot("ioio", "fx_ioio", player.world_x, z, 20.0, {"life": 0.62, "dir": f, "hit": {}})
@@ -955,17 +973,35 @@ func _tick_shots(delta: float) -> void:
 						break
 				if done:
 					_pop_bubbles(s["x"], _ground_y(s["z"]) - s["h"], node.z_index, 3)
+			"onda":
+				s["x"] += s["vx"] * delta
+				node.frame = int(s["t"] * 8.0) % node.hframes
+				node.flip_h = s["vx"] < 0.0
+				var swept: Dictionary = s["hit"]
+				for e in enemies:
+					if e.can_be_hit() and not swept.has(e) and absf(e.world_x - float(s["x"])) < 26.0 + e.half_width:
+						swept[e] = true
+						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 5, 220.0, 170.0, "melt" if s["water"] else "apart")
 			"agua", "jato":
 				s["x"] += s["vx"] * delta
+				s["h"] += float(s.get("vh", 0.0)) * delta
 				node.frame = int(s["t"] * 12.0) % 3
 				node.flip_h = s["vx"] < 0.0
 				var big: bool = s["kind"] == "jato"
 				if int(s["t"] * 30.0) % 2 == 0:
 					_add_fx("fx_drop", s["x"] - signf(s["vx"]) * 8.0, _ground_y(s["z"]) - s["h"] + randf_range(-3.0, 3.0), node.z_index, {"life": 0.25, "vy": 30.0, "frame": 2})
 				var wet: Dictionary = s["hit"]
+				# A água também abre caixa de brinde.
+				for p in props:
+					if p["hp"] > 0 and not wet.has(p) and s["h"] < 40.0 and absf(float(p["x"]) - float(s["x"])) < 14.0 and absf(float(p["z"]) - float(s["z"])) < 14.0:
+						wet[p] = true
+						_crack_prop(p, 2 if big else 1)
+						done = not big
 				for e in enemies:
-					if e.can_be_hit() and e.height < 40.0 and not wet.has(e) and _near(s, e, 8.0 if not big else 14.0, 10.0 if not big else 14.0):
+					var high: bool = absf(e.height + e.body_height * 0.5 - float(s["h"])) > e.body_height * 0.5 + 12.0
+					if e.can_be_hit() and not high and not wet.has(e) and _near(s, e, 8.0 if not big else 14.0, 10.0 if not big else 14.0):
 						wet[e] = true
+						player.wear("agua")
 						if big:
 							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 3, 230.0, 110.0, "melt")
 						else:
@@ -1043,7 +1079,7 @@ func _tick_shots(delta: float) -> void:
 			shots.erase(s)
 
 func _shot_sheet(kind: String) -> String:
-	return {"bolha": "fx_bolhinha", "rabisco": "fx_rabisco", "pato": "fx_pato", "ioio": "fx_ioio", "agua": "fx_drop", "jato": "fx_drop"}[kind]
+	return {"bolha": "fx_bolhinha", "rabisco": "fx_rabisco", "pato": "fx_pato", "ioio": "fx_ioio", "agua": "fx_drop", "jato": "fx_drop", "onda": "fx_drop"}[kind]
 
 func _ground_y(z: float) -> float:
 	return Actor.FRONT_Y - z * Actor.DEPTH
@@ -1204,16 +1240,19 @@ func _hit_props() -> void:
 			continue
 		player.already_hit.append(p)
 		player.hit_confirm = true
-		p["hp"] -= 2 if player.move.get("heavy", false) else 1
-		var node: Sprite2D = p["node"]
-		node.frame = 1 if p["hp"] > 0 else 2
-		_impact(p["x"], node.position.y - 6.0, node.z_index, false, "quebra")
-		if p["hp"] <= 0:
-			score += 50
-			var kind: String = p["item"]
-			if kind == "sorte":
-				kind = TOY_KINDS.pick_random()
-			_add_item(kind, float(p["x"]) + 14.0, maxf(float(p["z"]) - 12.0, 2.0), 20.0)
+		_crack_prop(p, 2 if player.move.get("heavy", false) else 1)
+
+func _crack_prop(p: Dictionary, dmg: int) -> void:
+	p["hp"] -= dmg
+	var node: Sprite2D = p["node"]
+	node.frame = 1 if p["hp"] > 0 else 2
+	_impact(p["x"], node.position.y - 6.0, node.z_index, false, "quebra")
+	if p["hp"] <= 0:
+		score += 50
+		var kind: String = p["item"]
+		if kind == "sorte":
+			kind = TOY_KINDS.pick_random()
+		_add_item(kind, float(p["x"]) + 14.0, maxf(float(p["z"]) - 12.0, 2.0), 20.0)
 
 func _add_item(kind: String, x: float, z: float, h: float) -> void:
 	var s: Sprite2D

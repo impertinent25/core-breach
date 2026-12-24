@@ -36,7 +36,11 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 - No ar, J dá um chute e K mergulha no chão. Correndo, J vira carrinho.
 - Zumbi derrotado solta uma fruta, que voa sozinha até a Isis; os maiores valem mais. Dez pontos de fruta enchem a energia e liberam o especial.
 - Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
-- Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A espada de lápis (corte, contra-corte e estocada) e a pistola de água (dois esguichos e um jatão) emendam os próprios golpes apertando o botão do brinquedo.
+- Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A troca por L2 e R2 passa também pelas mãos livres.
+- A espada de lápis e a pistola de água são armas: têm durabilidade em vez de usos, mostrada numa barrinha, e ela só gasta quando o golpe acerta. Pegar outra igual deixa a arma nova. Com a arma na mão, os botões de golpe usam a arma:
+  - Espada: médio emenda corte, corte para o alto e estocada; forte começa pelo corte para o alto. Especial: Rabisco Gigante, um desenho que atravessa a tela.
+  - Pistola: médio emenda dois esguichos e um jatão; forte atira para cima, bom contra quem voa. Especial: Tsunami de Bolso, uma onda que carrega o grupo.
+  - O especial da arma usa a energia das frutas no botão de especial. De mãos livres sai o especial de sempre.
 - Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.
 - O morcegoma voa fora do alcance dos golpes do chão. A sombra mostra onde ele está; dá para acertar com pulo, com golpe que joga para cima ou com brinquedo, e de tempos em tempos ele desce para morder.
 - Maria Flor morde mais vezes quando a Isis está cercada e, com a tela cheia, solta sozinha o Uivo da Lua: cresce, uiva, atordoa o grupo e atravessa correndo. Ela ajuda, mas o golpe final é da Isis.

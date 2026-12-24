@@ -30,6 +30,10 @@ const MOVES := {
 	"w1": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "next": {"t": "w1b"}},
 	"w1b": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "next": {"t": "w2"}},
 	"w2": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
+	# Armas: tiro para cima da pistola e os especiais de cada uma (gastam a energia das frutas).
+	"w3": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "esguicho", "up": true, "next": {"t": "w1b"}},
+	"sp_lapis": {"anim": "p2", "from": 99, "to": 2, "cancel": 4, "fire": 1, "step": 0.0, "swing": "giz", "next": {}},
+	"sp_agua": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
 	"dash": {"anim": "dash", "from": 1, "to": 4, "cancel": 6, "reach": 34.0, "top": 22.0, "tall": 22.0, "dmg": 2, "knock": 110.0, "lift": 150.0, "step": 150.0, "sound": "chute", "swing": "vento_forte", "next": {"s": "s2", "m": "m2"}},
 	"airkick": {"anim": "airkick", "air": true, "from": 1, "to": 3, "cancel": 9, "reach": 36.0, "top": 34.0, "tall": 44.0, "dmg": 2, "knock": 140.0, "lift": 130.0, "step": 0.0, "sound": "chute", "swing": "vento", "next": {}},
 	"pound": {"anim": "pound", "air": true, "from": 2, "to": 3, "cancel": 9, "reach": 30.0, "top": 26.0, "tall": 56.0, "dmg": 3, "knock": 60.0, "lift": 150.0, "step": 0.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {}},
@@ -46,8 +50,9 @@ const TOYS := {
 	"pato": {"name": "PATINHO", "uses": 2, "move": "toss", "icon": 2},
 	"ioio": {"name": "IOIÔ", "uses": 4, "move": "toss", "icon": 3},
 	"vacina": {"name": "VACINA MALUCA", "uses": 3, "move": "inject", "icon": 4},
-	"lapis": {"name": "ESPADA DE LÁPIS", "uses": 12, "move": "p1", "icon": 5},
-	"agua": {"name": "PISTOLA DE ÁGUA", "uses": 14, "move": "w1", "icon": 6},
+	# Armas: em vez de usos, têm durabilidade, que só gasta quando o golpe acerta.
+	"lapis": {"name": "ESPADA DE LÁPIS", "uses": 36, "move": "p1", "strong": "p2", "icon": 5, "weapon": true},
+	"agua": {"name": "PISTOLA DE ÁGUA", "uses": 48, "move": "w1", "strong": "w3", "icon": 6, "weapon": true},
 }
 ## Cada combo começa por um caminho sorteado, diferente do anterior. Apertar o golpe médio
 ## segue o caminho médio; apertar o forte segue o caminho forte. Todos fecham num golpe final.
@@ -61,6 +66,7 @@ signal toy_fired(kind: String)
 signal special_burst
 signal pound_landed
 signal toy_changed
+signal weapon_broke(kind: String)
 
 var meter: int = 0
 var vel: Vector2 = Vector2.ZERO
@@ -107,24 +113,54 @@ func give_toy(kind: String) -> void:
 	var full := int(TOYS[kind]["uses"])
 	for i in bag.size():
 		if bag[i]["kind"] == kind:
-			bag[i]["uses"] = mini(int(bag[i]["uses"]) + full, full * 2)
+			# Arma repetida volta a ficar nova; brinquedo repetido soma os usos.
+			bag[i]["uses"] = full if is_weapon(kind) else mini(int(bag[i]["uses"]) + full, full * 2)
 			sel = i
 			_sync_toy()
 			return
 	if bag.size() >= BAG_MAX:
-		bag.remove_at(sel)
+		bag.remove_at(maxi(sel, 0))
 	bag.append({"kind": kind, "uses": full})
 	sel = bag.size() - 1
 	_sync_toy()
 
 func cycle_toy(step: int) -> bool:
-	if bag.size() < 2:
+	if bag.is_empty():
 		return false
-	sel = posmod(sel + step, bag.size())
+	# A volta passa também pelas mãos livres (sel = -1).
+	sel = posmod(sel + 1 + step, bag.size() + 1) - 1
 	_sync_toy()
 	return true
 
+static func is_weapon(kind: String) -> bool:
+	return kind != "" and TOYS[kind].get("weapon", false)
+
+func armed() -> bool:
+	return is_weapon(toy)
+
+## Quanto da arma ainda resta, de 0 a 1.
+func durability() -> float:
+	return float(toy_uses) / float(TOYS[toy]["uses"]) if armed() else 0.0
+
+## Chamado pelo jogo quando um golpe da arma acerta. kind é a arma que acertou, que pode não estar mais na mão.
+func wear(kind: String, n: int = 1) -> void:
+	for i in bag.size():
+		if bag[i]["kind"] == kind:
+			bag[i]["uses"] = int(bag[i]["uses"]) - n
+			if int(bag[i]["uses"]) <= 0:
+				bag.remove_at(i)
+				if sel >= i:
+					sel -= 1
+				weapon_broke.emit(kind)
+			_sync_toy()
+			return
+
 func _sync_toy() -> void:
+	if bag.is_empty() or sel < 0:
+		sel = -1 if not bag.is_empty() else 0
+		toy = ""
+		toy_uses = 0
+		return
 	if bag.is_empty():
 		sel = 0
 		toy = ""
@@ -261,12 +297,26 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		buf = ""
 	if _take("special"):
 		meter = 0
-		invuln = 2.0
 		vel = Vector2.ZERO
-		start_move(MOVES["special"])
+		if armed():
+			# Com a arma na mão, a energia das frutas vira o especial dela.
+			invuln = 1.2
+			_face(dir)
+			toy_in_use = "onda_" + toy
+			start_move(MOVES["sp_" + toy])
+		else:
+			invuln = 2.0
+			start_move(MOVES["special"])
 		return
 	if _take("toy"):
 		_use_toy(dir)
+		return
+	if armed() and (buf == "attack" or buf == "strong") and not (buf == "attack" and running and absf(vel.x) > 95.0):
+		# Arma na mão: os botões de golpe usam a arma.
+		var strong := _take("strong")
+		if not strong:
+			_take("attack")
+		_use_toy(dir, strong)
 		return
 	if _take("attack"):
 		_face(dir)
@@ -328,11 +378,12 @@ func _launch() -> void:
 	set_state(State.JUMP, "jump")
 	jumped.emit()
 
-func _use_toy(dir: Vector2) -> void:
+func _use_toy(dir: Vector2, strong: bool = false) -> void:
 	_face(dir)
 	toy_in_use = toy
-	var m: Dictionary = MOVES[TOYS[toy]["move"]]
-	_spend_toy()
+	var m: Dictionary = MOVES[TOYS[toy]["strong" if strong and armed() else "move"]]
+	if not armed():
+		_spend_toy()
 	vel = Vector2.ZERO
 	start_move(m)
 
@@ -404,11 +455,9 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 	var can := f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))
 	if can and buf != "":
 		var nx := ""
-		if buf == "toy":
-			# Espada e pistola emendam os próprios golpes enquanto o brinquedo durar.
+		if buf == "toy" or (armed() and toy == toy_in_use and buf in ["attack", "strong"]):
+			# Espada e pistola emendam os próprios golpes com qualquer botão de golpe.
 			nx = move["next"].get("t", "") if toy == toy_in_use else ""
-			if nx != "":
-				_spend_toy()
 		elif buf in ["attack", "strong"] and move["next"].has("m" if buf == "attack" else "s"):
 			if buf == "strong" and at_s == 0 and move["anim"] != "s1" and move["anim"] != "s2":
 				# Do médio para o forte, cada golpe leva ao forte que combina com ele.

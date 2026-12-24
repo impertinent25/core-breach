@@ -209,15 +209,19 @@ func _run() -> void:
 	check(isis.toy == "lapis", "o gatilho esquerdo volta para o brinquedo anterior")
 	step(1, {}, {"toy_next": true})
 	step(1, {}, {"toy_next": true})
+	check(isis.toy == "", "a volta da mochila passa pelas mãos livres")
+	step(1, {}, {"toy_next": true})
 	check(isis.toy == "bolhas", "o gatilho direito dá a volta na mochila")
 	isis.give_toy("bolhas")
 	check(isis.bag.size() == 3 and isis.toy_uses == 6, "brinquedo repetido soma os usos")
 
 	# Espada de lápis: três golpes emendados no botão do brinquedo.
 	reset()
-	step(1, {}, {"toy_prev": true})
-	check(isis.toy == "agua", "volta para a pistola")
-	step(1, {}, {"toy_prev": true})
+	isis.sel = 1
+	isis._sync_toy()
+	check(isis.toy == "lapis" and isis.armed() and isis.toy_uses == 36, "lápis na mão, inteiro")
+	step(30, {}, {"attack": true})
+	check(isis.toy_uses == 36, "golpe no vazio não gasta a espada")
 	var wood: Enemy = game._add_enemy("algodao", 122.0, 20.0)
 	wood.cooldown = 99.0
 	var cuts: Array[String] = []
@@ -228,7 +232,21 @@ func _run() -> void:
 		if isis.state == Actor.State.ATTACK and (cuts.is_empty() or cuts[-1] != isis.anim):
 			cuts.append(isis.anim)
 	check(cuts.slice(0, 3) == ["p1", "p2", "p3"], "espada de lápis: " + " ".join(cuts))
-	check(wood.hp < wood.max_hp, "a espada machuca")
+	check(wood.hp < wood.max_hp and isis.toy_uses < 36, "a espada machuca e só gasta quando acerta (%d)" % isis.toy_uses)
+	step(40)
+	step(1, {}, {"attack": true})
+	check(isis.anim == "p1", "com a espada na mão, o golpe médio é o corte")
+	step(60)
+	step(1, {}, {"strong": true})
+	check(isis.anim == "p2", "e o golpe forte é o corte para o alto")
+	step(60)
+	isis.meter = Player.METER_MAX
+	var waves0: int = game.shots.size()
+	step(1, {}, {"special": true})
+	step(30)
+	check(isis.meter == 0 and game.shots.size() > waves0, "especial da espada solta o Rabisco Gigante")
+	isis.wear("lapis", 99)
+	check(isis.toy != "lapis" and isis.bag.size() == 2, "espada gasta sai da mochila")
 
 	# Pistola de água: o tiro molha quem está na frente.
 	reset()
@@ -238,7 +256,18 @@ func _run() -> void:
 	dry.cooldown = 99.0
 	step(1, {}, {"toy": true})
 	step(40)
-	check(dry.hp < dry.max_hp and isis.toy_uses == 13, "o esguicho acerta de longe e gasta uma carga")
+	check(dry.hp < dry.max_hp and isis.toy_uses == 47, "o esguicho acerta de longe e gasta um pouco do tanque")
+	var bat2: Enemy = game._add_enemy("morcegoma", isis.world_x + 60.0, isis.world_z)
+	bat2.fly_t = 0.0
+	bat2.cooldown = 99.0
+	step(30)
+	var bat_hp := bat2.hp
+	step(1, {}, {"strong": true})
+	for i in 40:
+		step(1)
+		bat2.world_x = isis.world_x + 70.0
+		bat2.world_z = isis.world_z
+	check(bat2.hp < bat_hp, "o tiro para cima acerta o voador")
 
 	# Combos sorteados: dois começos seguidos nunca usam o mesmo caminho.
 	reset()
