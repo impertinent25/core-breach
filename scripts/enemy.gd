@@ -18,6 +18,18 @@ const TYPES := {
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 120.0, "sound": "mordida"}},
 	"chiclete": {"name": "CHICLETÃO", "hp": 26, "speed": 32.0, "range": 46.0, "windup": 0.65, "cool": 1.4, "half": 14.0, "tall": 58.0, "score": 600, "fruit": 4, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 58.0, "top": 44.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 180.0, "step": 26.0, "sound": "marreta", "heavy": true}},
+	# Voa fora do alcance dos golpes do chão e desce de tempos em tempos para morder: pulo, gancho ou brinquedo resolvem.
+	"morcegoma": {"name": "MORCEGOMA", "small": true, "fly": true, "hover": 50.0, "hp": 4, "speed": 64.0, "range": 26.0, "windup": 0.4, "cool": 1.6, "half": 9.0, "tall": 20.0, "score": 220, "fruit": 2, "cures": false,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 110.0, "sound": "mordida"}},
+	# Os quatro capangas do Sorvetão, um por área.
+	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 60, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 46.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
+	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 64, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
+		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
+	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 66, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
+	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 76, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 60.0, "lift": 0.0, "step": 90.0, "sound": "mordida"}},
 }
@@ -52,6 +64,8 @@ var dance_t: float = 0.0
 var flee_x: float = 0.0
 var bubble_node: Sprite2D
 var shot_done: bool = false
+var fly_t: float = 0.0
+var target_x: float = 0.0
 
 ## level: número da área. Cada área deixa os zumbis um pouco mais resistentes e rápidos.
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
@@ -66,6 +80,9 @@ func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	slot = randf_range(-1.0, 1.0)
 	wander = randf() * TAU
 	cooldown = randf_range(0.3, 1.0)
+	fly_t = randf_range(0.0, 3.0)
+	grow = float(info.get("size", 1.0))
+	height = float(info.get("hover", 0.0))
 	bubble_node = Sheets.sprite("fx_bolha")
 	bubble_node.visible = false
 	build(kind, x, z)
@@ -225,7 +242,8 @@ func tick(delta: float, target: Player) -> void:
 			if dance_t <= 0.0:
 				set_state(State.IDLE, "idle")
 			return
-	if height > 0.0 and state != State.FLY:
+	var flier: bool = info.get("fly", false)
+	if height > 0.0 and state != State.FLY and not flier:
 		_drop(delta)
 		return
 	if tick_common(delta):
@@ -233,11 +251,28 @@ func tick(delta: float, target: Player) -> void:
 			clamp_depth()
 		return
 	cooldown = maxf(cooldown - delta, 0.0)
-	if state == State.ATTACK:
+	target_x = target.world_x
+	if flier:
+		_tick_flier(delta, target)
+	elif state == State.ATTACK:
 		_tick_attack(delta)
 	else:
 		_think(delta, target)
 	clamp_depth()
+
+## Quem voa fica no alto e desce de tempos em tempos; só ataca quando está embaixo.
+func _tick_flier(delta: float, target: Player) -> void:
+	fly_t += delta
+	var low := fmod(fly_t, 5.6) > 3.2
+	if state == State.ATTACK:
+		_tick_attack(delta)
+	else:
+		if not (low and height < 14.0):
+			has_token = false
+		_think(delta, target)
+	var goal := 5.0 if (low or state == State.ATTACK) else float(info["hover"]) + sin(fly_t * 3.0) * 3.0
+	height = move_toward(height, goal, 62.0 * delta)
+	vy = 0.0
 
 func _drop(delta: float) -> void:
 	anim_t += delta
@@ -262,6 +297,12 @@ func _tick_attack(delta: float) -> void:
 	if anim_done():
 		cooldown = float(info["cool"]) * randf_range(0.8, 1.3)
 		set_state(State.IDLE, "idle")
+		if info.get("blink", false):
+			# Some numa nuvem e reaparece do outro lado de quem ela estava atacando.
+			outro_fx.emit(self, "blink")
+			var side := -1.0 if world_x > target_x else 1.0
+			world_x = clampf(target_x + side * 78.0, bound_l + 10.0, bound_r - 10.0)
+			outro_fx.emit(self, "blink")
 
 func begin_windup() -> void:
 	growled.emit(self)

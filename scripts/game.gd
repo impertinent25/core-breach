@@ -9,9 +9,9 @@ const ATTACKERS_EARLY := 2
 const ATTACKERS_LATE := 3
 const TOY_KINDS := ["bolhas", "giz", "pato", "ioio", "vacina", "lapis", "agua"]
 ## Canos estourados na parede do fundo, em unidades.
-const FALLS := [350.0, 1280.0, 2650.0, 3760.0]
+const FALLS := [350.0, 1280.0, 2650.0, 3760.0, 4930.0]
 ## Peças de parede da fase, da esquerda para a direita: bastidores, menta e túnel dos espelhos.
-const WALLS := ["parede0", "parede1", "parede2", "parede3", "parede_b0", "parede_b1", "parede_c0", "parede_c1"]
+const WALLS := ["parede0", "parede1", "parede2", "parede3", "parede_b0", "parede_b1", "parede_c0", "parede_c1", "parede_d0", "parede_d1"]
 
 var mode: Mode = Mode.TITLE
 var player: Player
@@ -42,6 +42,18 @@ var cured: Array[Actor] = []
 var far: Node2D
 var gear_layer: Node2D
 var zone: int = 0
+## Objetos que passam no trilho, um jogo por área, e o que cada sprite mostra agora.
+const PASSERS := ["cavalos", "passa1", "passa2", "passa3"]
+var passer_tex: Array[Texture2D] = []
+var passer_x: Array[float] = []
+var mid_layer: Node2D
+var gear_home: Array[Vector2] = []
+## Evento de cenário de cada área: onda em que acontece (-1 = nesta partida não) e quanto já avançou (0 a 1).
+var event_wave: Array[int] = [-1, -1, -1, -1]
+var event_k: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var event_on: Array[bool] = [false, false, false, false]
+var flood: Polygon2D
+var clouds: Polygon2D
 var enemy_shots: Array = []
 var hits_timer: float = 0.0
 var last_enemy: Actor = null
@@ -228,12 +240,29 @@ func _build_scenery() -> void:
 		i += 1
 	# Cavalos do carrossel passando pendurados num trilho.
 	gear_layer = back
+	for g in gears:
+		gear_home.append(g.position)
+		g.set_meta("to", Vector2(randf_range(-46.0, 46.0), randf_range(-34.0, 30.0)))
+		g.set_meta("size", randf_range(0.6, 1.5))
+	# Calda que sobe e nuvens de algodão-doce: ficam presas à tela, entre o fundo e as engrenagens.
+	flood = Polygon2D.new()
+	flood.z_index = -35
+	flood.color = Color(0.45, 0.95, 0.72, 0.8)
+	add_child(flood)
+	clouds = Polygon2D.new()
+	clouds.z_index = -35
+	clouds.color = Color(1.0, 0.72, 0.88, 0.85)
+	add_child(clouds)
 	var mid := _layer(0.75, -20)
+	mid_layer = mid
+	for name in PASSERS:
+		passer_tex.append(load("res://assets/stage/%s.png" % name))
 	for k in 18:
 		var s := _picture("cavalos", mid)
 		s.hframes = 4
 		s.frame = k % 4
 		horses.append(s)
+		passer_x.append(0.0)
 	world = Node2D.new()
 	add_child(world)
 	for t in WALLS.size():
@@ -257,6 +286,10 @@ func _tick_scenery(delta: float) -> void:
 		# A fila dá a volta em torno da câmera, para ter cavalo em qualquer ponto da fase.
 		var base := cam_x * 0.75 * Sheets.PX
 		var px := fposmod(k * 150.0 - clock * 22.0 - base, 18.0 * 150.0) + base - 90.0
+		# Quando dá a volta, fora da tela, troca para o objeto da área atual.
+		if absf(px - passer_x[k]) > 600.0:
+			horses[k].texture = passer_tex[zone]
+		passer_x[k] = px
 		horses[k].position = Vector2(roundf(px), roundf(78.0 + sin(clock * 1.6 + k * 1.9) * 7.0)) * Sheets.ART
 	# O fundo distante muda de cor aos poucos conforme a área; ao entrar numa área, aparece o nome.
 	var tint := Color(1, 1, 1)
@@ -273,6 +306,7 @@ func _tick_scenery(delta: float) -> void:
 		zone = here
 		if mode == Mode.PLAY:
 			_show_banner("ÁREA %d: %s" % [zone + 1, Stage.ZONES[zone][1]])
+	_tick_events(delta)
 	for s in falls:
 		s.region_rect = Rect2((int(clock * 9.0) % 4) * 40, 0, 40, 88)
 	# Pingos de calda caindo do teto, de vez em quando.
@@ -280,6 +314,74 @@ func _tick_scenery(delta: float) -> void:
 	if drip_t <= 0.0 and mode != Mode.TITLE:
 		drip_t = randf_range(0.5, 1.4)
 		_add_fx("fx_calda", cam_x + randf_range(10.0, VIEW_W - 10.0), 22.0, -8, {"fps": 6.0, "life": 0.9, "vy": 40.0, "g": 260.0})
+
+# --- eventos de cenário ------------------------------------------------
+
+## Sorteia, a cada partida, em quais áreas o fundo se transforma e em que onda isso acontece.
+func _roll_events() -> void:
+	for z in Stage.ZONES.size():
+		var first := -1
+		var last := -1
+		for w in Stage.WAVES.size():
+			var cam: float = Stage.WAVES[w]["cam"]
+			if cam + VIEW_W * 0.5 >= float(Stage.ZONES[z][0]) and (z + 1 >= Stage.ZONES.size() or cam + VIEW_W * 0.5 < float(Stage.ZONES[z + 1][0])):
+				if first < 0:
+					first = w
+				last = w
+		event_wave[z] = randi_range(first + 1, last) if randf() < 0.7 and last > first else -1
+		event_on[z] = false
+		event_k[z] = 0.0
+
+## Chamado quando uma onda começa: se for a sorteada, o capanga da área mexe no cenário.
+func _check_event() -> void:
+	for z in event_wave.size():
+		if event_wave[z] == wave and not event_on[z]:
+			event_on[z] = true
+			audio.sfx(["desmonta", "derrete", "vento_forte", "vento_forte"][z], 0.0)
+
+func _tick_events(delta: float) -> void:
+	# Tudo acontece devagar, em uns quatro segundos, sem clarão.
+	for z in event_k.size():
+		var want := 1.0 if event_on[z] and (z == 0 or z == zone) else 0.0
+		event_k[z] = move_toward(event_k[z], want, delta / 4.0)
+	# 1) Dona Manivela: as engrenagens mudam de lugar e de tamanho, e passam a girar mais rápido.
+	var k := smoothstep(0.0, 1.0, event_k[0])
+	for i in gears.size():
+		var g := gears[i]
+		g.position = gear_home[i] + (g.get_meta("to") as Vector2) * k * Sheets.ART
+		var sc := lerpf(1.0, float(g.get_meta("size")), k) * Sheets.ART
+		g.scale = Vector2(sc, sc)
+		g.frame = posmod(int(clock * float(g.get_meta("fps")) * (1.0 + k)), 8)
+	# 2) Capitão Canudo: a calda de menta sobe no fundo, com ondas.
+	_wavy(flood, 270.0 - 150.0 * smoothstep(0.0, 1.0, event_k[1]), 270.0, 5.0, 1.6, false)
+	# 3) Madame Reflexo: o fundo vira de cabeça para baixo, como num espelho.
+	var flip := 1.0 - 2.0 * smoothstep(0.0, 1.0, event_k[2])
+	for n: Node2D in [far, gear_layer, mid_layer]:
+		n.scale.y = flip
+		n.position.y = (1.0 - flip) * 0.5 * 150.0 * Sheets.ART
+	# 4) Barão Algodão: nuvens de algodão-doce crescem no alto do fundo.
+	_wavy(clouds, 0.0, 96.0 * smoothstep(0.0, 1.0, event_k[3]), 16.0, 0.5, true)
+
+## Faixa com a borda ondulada, em pixels de arte. bumpy troca a onda por gomos de nuvem.
+func _wavy(poly: Polygon2D, top: float, bottom: float, amp: float, rate: float, bumpy: bool) -> void:
+	poly.visible = absf(bottom - top) > 1.0
+	if not poly.visible:
+		return
+	var pts := PackedVector2Array()
+	for i in 25:
+		var x := i * 20.0
+		var w := sin(x * 0.05 + clock * rate)
+		if bumpy:
+			pts.append(Vector2(x, bottom - amp + absf(sin(x * 0.045 + clock * rate * 0.4)) * amp) * Sheets.ART)
+		else:
+			pts.append(Vector2(x, top + w * amp) * Sheets.ART)
+	if bumpy:
+		pts.append(Vector2(480.0, top) * Sheets.ART)
+		pts.append(Vector2(0.0, top) * Sheets.ART)
+	else:
+		pts.append(Vector2(480.0, bottom) * Sheets.ART)
+		pts.append(Vector2(0.0, bottom) * Sheets.ART)
+	poly.polygon = pts
 
 # --- laço principal ----------------------------------------------------
 
@@ -369,6 +471,7 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 
 func start_game() -> void:
 	if mode == Mode.TITLE:
+		_roll_events()
 		_start_talk(Stage.INTRO, _begin_play)
 
 ## Veste as duas com a roupa escolhida no menu.
@@ -512,6 +615,7 @@ func _tick_waves() -> void:
 				return
 			locked = true
 			group = 0
+			_check_event()
 			_spawn_group()
 		return
 	var groups: Array = Stage.WAVES[wave]["groups"]
@@ -766,11 +870,15 @@ func _on_toy(kind: String) -> void:
 
 ## Bola de sorvete de quem ataca de longe: voa reta e dá para desviar andando para o fundo ou pulando.
 func _on_enemy_shot(e: Enemy) -> void:
-	var s := Sheets.sprite("fx_drop")
-	s.scale *= 1.8
-	world.add_child(s)
 	audio.sfx("bolha")
-	enemy_shots.append({"node": s, "x": e.world_x + e.facing * 14.0, "z": e.world_z, "h": 26.0, "vx": e.facing * 135.0, "t": 0.0})
+	var n := int(e.info.get("fan", 1))
+	for i in n:
+		var s := Sheets.sprite("fx_drop")
+		s.scale *= 1.8
+		world.add_child(s)
+		# O leque do Capitão Canudo cobre três faixas do chão: dá para passar entre elas ou pular.
+		var z := clampf(e.world_z + (i - (n - 1) * 0.5) * 16.0, Actor.Z_MIN, Actor.Z_MAX)
+		enemy_shots.append({"node": s, "x": e.world_x + e.facing * 14.0, "z": z, "h": 26.0, "vx": e.facing * (135.0 - absf(i - (n - 1) * 0.5) * 18.0), "t": 0.0})
 
 func _tick_enemy_shots(delta: float) -> void:
 	for s in enemy_shots.duplicate():
@@ -947,6 +1055,8 @@ func _on_outro_fx(e: Enemy, what: String) -> void:
 	var mid := e.feet_y() - e.height - e.body_height * 0.5
 	var z := e.z_index
 	match what:
+		"blink":
+			_strip("fx_boom", x, mid, z + 2, 14.0)
 		"puddle":
 			_strip("fx_poca", x, e.feet_y() - 3.0, z - 1, 5.0)
 			_drops(x, e.feet_y() - 8.0, z, 4)

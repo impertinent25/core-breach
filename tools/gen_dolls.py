@@ -374,6 +374,10 @@ def zombie(d, p, st):
         if "wheels" in st:
             for q in (-2, 6):
                 d.ell((f[0] + q, y, f[2] - 4), (2, 2.4, 2), M(GOLD))
+    if "cloud" in st:
+        for i in range(9):
+            q = i * 2.39996
+            d.ell((cos(q) * (6 + i % 3 * 5), sin(q) * (5 + i % 3 * 4), 3.5 + (i % 2) * 2.4), 7.5 - (i % 3), mat("#ffc6e6" if i % 3 else "#ff9fd0", .95))
     d.cap(hip, chest, tw, tw * .92, M(st["shirt"]))
     if "stripe" in st:
         for k in (.15, .5, .85):
@@ -529,6 +533,120 @@ def pipoca(d, p):
         d.ell((cos(a) * cos(e) * 11 * w - 1, sin(a) * cos(e) * 11 * w, b + (3 + sin(e) * 11) * h), 4.2 + (i % 3) * .7, c1 if i % 4 == 0 else c0)
     with at_head(d, (0, 0, b + 2 * h), 0):
         mark(d, "bolinha", (11.5 * w, 11.5 * w, 9.5 * h), g["face"], g["mouth"])
+
+
+# ----- os quatro capangas do Sorvetão: mesmo esqueleto dos grandes, cada um com chapéu e ferramenta -----
+def gear_hat(d, hr, ok, g):
+    """Dona Manivela: coque com uma engrenagem dourada e uma chave de corda nas costas."""
+    d.ell((-hr * .3, 0, hr * .3), (hr * .9, hr * 1.02, hr * .8), M(("#c8c2d8", .7)))
+    d.ell((-3, 0, hr * 1.05), hr * .42, M(("#c8c2d8", .7)))
+    c = T(-3, 0, hr * 1.05) @ R("Z", 42) @ R("X", 90)
+    d.obj(unit("cyl"), c @ T(0, 0, -1.5) @ S(hr * .62, hr * .62, 3), M(GOLD))
+    for i in range(8):
+        a = i / 8 * 2 * pi
+        d.obj(unit("box"), c @ T(cos(a) * hr * .66, sin(a) * hr * .66, 0) @ R("Z", a * 180 / pi) @ S(2.6, 2, 1.6), M(GOLD))
+    k = T(-hr * 1.25, 0, -hr * 1.1) @ R("Z", 42) @ R("X", 90)
+    d.obj(unit("cyl"), T(-hr * .7, 0, -hr * 1.1) @ R("Y", -90) @ S(1.6, 1.6, hr * .6), M(GOLD))
+    for s in (-1, 1):
+        d.obj(unit("torus"), k @ T(s * 5.2, 0, 0) @ S(4.6, 4.6, 5), M(GOLD))
+
+
+def wrench(d, e, g):
+    a = g["prop"] + 42
+    m = T(*e) @ R("Y", -a)
+    d.obj(unit("cyl"), m @ T(0, 0, -34) @ S(2.4, 2.4, 42), M(("#8a93a8", .3, .6)))
+    d.obj(unit("box"), m @ T(0, 0, -38) @ S(8, 3, 6), M(("#8a93a8", .3, .6)))
+    for s in (-1, 1):
+        d.obj(unit("box"), m @ T(s * 6, 0, -46) @ S(2.4, 3, 5), M(("#8a93a8", .3, .6)))
+
+
+def captain_hat(d, hr, ok, g):
+    """Capitão Canudo: chapéu de dois bicos com um copinho de enfeite."""
+    c = M(("#1f3f6a", .6))
+    d.ell((-1, 0, hr * .72), (hr * .7, hr * 1.5, hr * .42), c)
+    d.ell((-1, 0, hr * 1.0), (hr * .5, hr * .9, hr * .5), c)
+    d.obj(unit("cyl"), T(hr * .42, 0, hr * .72) @ S(4, 4, 6), M(WHITE))
+    d.obj(unit("cyl"), T(hr * .42, 0, hr * .72 + 6) @ R("Y", 20) @ S(1, 1, 8), M(RED))
+    d.obj(unit("torus"), T(-1, 0, hr * .58) @ S(hr * .95, hr * 1.02, 4), M(GOLD))
+
+
+def straw(d, e, g):
+    """Canudo listrado gigante, apontado para a frente como um canhão."""
+    a = g["prop"] - 80
+    m = T(*e) @ R("Y", -a)
+    d.obj(unit("cyl"), m @ T(0, 0, -30) @ S(4.2, 4.2, 56), M(WHITE))
+    for k in range(7):
+        d.obj(unit("cyl"), m @ T(0, 0, -30 + k * 8) @ S(4.5, 4.5, 3.4), M(RED))
+    d.obj(unit("cyl"), m @ T(0, 0, -33) @ S(5.4, 5.4, 4), M(("#8fe8c8", .4)))
+
+
+def mirror_hat(d, hr, ok, g):
+    """Madame Reflexo: turbante roxo com um caco de espelho no meio e uma pluma."""
+    c = M(("#6a2f9a", .6))
+    d.ell((-hr * .2, 0, hr * .5), (hr * 1.02, hr * 1.1, hr * .78), c)
+    d.ell((-2, 0, hr * 1.1), (hr * .6, hr * .7, hr * .5), c)
+    d.obj(unit("box"), T(hr * .7, 0, hr * .62) @ R("Y", 20) @ S(1.6, 4.6, 5.6), M(("#bfe6ff", .1, .6, .8)))
+    d.cap((-4, 0, hr * 1.4), (-12, 0, hr * 2.2), 2.6, .8, M(("#ff7ac8", .8)))
+
+
+def hand_mirror(d, e, g):
+    a = g["prop"] + 42
+    m = T(*e) @ R("Y", -a)
+    d.obj(unit("cyl"), m @ T(0, 0, -22) @ S(2, 2, 26), M(GOLD))
+    c = m @ T(0, 0, -36) @ R("Z", 42) @ R("X", 90)
+    d.obj(unit("cyl"), c @ T(0, 0, -2) @ S(15, 15, 4), M(GOLD))
+    d.obj(unit("cyl"), c @ T(0, 0, -2.6) @ S(12.4, 12.4, 5.2), M(("#bfe6ff", .1, .6, .8)))
+    d.obj(unit("box"), c @ T(-4, 3, 0) @ R("Z", 40) @ S(1.4, 6, 3), M(WHITE))
+
+
+def top_hat(d, hr, ok, g):
+    """Barão Algodão: cartola com faixa rosa e bigode de algodão-doce."""
+    c = M(("#2c2140", .5))
+    d.obj(unit("cyl"), T(-2, 0, hr * .7) @ R("Y", -8) @ S(hr * 1.25, hr * 1.25, 2.4), c)
+    d.obj(unit("cyl"), T(-2, 0, hr * .7) @ R("Y", -8) @ S(hr * .78, hr * .78, hr * 1.25), c)
+    d.obj(unit("cyl"), T(-2, 0, hr * .7 + 3) @ R("Y", -8) @ S(hr * .8, hr * .8, 4), M(("#ff7fa8", .6)))
+    for s in (-1, 1):
+        for k in range(3):
+            d.ell((hr * .86, s * (4 + k * 4), -hr * .34 - k * 1.4), 3.6 - k * .5, mat("#ffc6e6", .95))
+
+
+def cotton_cane(d, e, g):
+    a = g["prop"] + 42
+    m = T(*e) @ R("Y", -a)
+    d.obj(unit("cyl"), m @ T(0, 0, -30) @ S(1.8, 1.8, 40), M(GOLD))
+    for i in range(10):
+        q = i * 2.4
+        d.obj(unit("sphere"), m @ T(cos(q) * 7, sin(q) * 7, -38 - (i % 3) * 5) @ S(8, 8, 8), mat("#ff9fd0" if i % 2 else "#ffc6e6", .95))
+
+
+MANIVELA = dict(leg=8, w=15, h=24, hr=16.5, lr=(5.6, 5, 4.6), arm=14, ar=5, pants=("#5a3d2c", .7), shoe=("#2c2140", .5), shirt=("#b8502c", .7), apron=("#ffe9c8", .8), hat=gear_hat, hold=wrench)
+CANUDO = dict(leg=9, w=17, h=25, hr=17, lr=(6.4, 5.8, 5.2), arm=14, ar=5.6, pants=("#f3efe4", .7), shoe=("#1f3f6a", .5), shirt=("#2f6fb0", .7), stripe=("#ffd23f", .7), hat=captain_hat, hold=straw)
+REFLEXO = dict(leg=11, w=12.5, h=26, hr=16, lr=(4.6, 4.2, 3.8), arm=15, ar=4.4, pants=("#3d2c6a", .7), shoe=("#bfe6ff", .3), shirt=("#8a4ad0", .6), apron=("#d8c8ff", .5), hat=mirror_hat, hold=hand_mirror)
+BARAO = dict(leg=7, w=19, h=23, hr=17, lr=(6.6, 6, 5.4), arm=14, ar=5.6, pants=("#2c2140", .7), shoe=("#2c2140", .5), shirt=("#ffffff", .7), stripe=("#ff7fa8", .7), cloud=1, hat=top_hat, hold=cotton_cane)
+
+
+def morcegoma(d, p):
+    """Morcego de goma: bola roxa de jujuba com asinhas, orelhas e perninhas penduradas. Voa."""
+    g = dict(sq=0.0, z=0.0, leg=0, face="on", rot=0, off=(0, 0), mouth=.5, lean=0)
+    g.update(p)
+    b = 15 + g["z"]
+    d.m = T(g["off"][0], 0, g["off"][1]) @ T(0, 0, b) @ R("Y", g["rot"] + g["lean"]) @ T(0, 0, -b)
+    k = g["sq"]
+    r = (12 * (1 + k * .5), 12 * (1 + k * .5), 11.5 * (1 - k))
+    c = mat("#9a5ae0", .35, 0, .5)
+    for y in (4, -4):
+        d.cap((0, y, b - 8), (-2, y, b - 14), 1.6, 1.2, M(("#5a2f9a", .5)))
+        d.ell((-1, y, b - 15), (2.6, 2, 1.6), M(("#5a2f9a", .5)))
+    w = g["leg"] * .9
+    for s in (1, -1):
+        m = T(-3, s * r[1] * .8, b + 3) @ R("X", -s * (18 + w))
+        for j, (ln, wd) in enumerate(((13, 6), (10, 5), (7, 4))):
+            d.obj(unit("sphere"), m @ T(-j * 2.4, s * (5 + j * 5), 2 - j * 1.4) @ S(wd, ln * .6, 1.6), M(("#5a2f9a", .5)))
+        d.obj(unit("cone"), T(-1, s * 6, b + r[2] * .7) @ R("X", -s * 16) @ S(4, 3.2, 9), c)
+    d.ell((0, 0, b), r, c)
+    d.ell((2, 0, b - 2), (r[0] * .8, r[1] * .8, r[2] * .7), mat("#c89aff", .35, 0, .5))
+    with at_head(d, (0, 0, b), 0):
+        mark(d, "bolinha", r, g["face"], g["mouth"])
 
 
 def zombie_anims(run=False, big=False):
@@ -688,6 +806,11 @@ DOLLS = {
     "pirulito": (lambda d, p: zombie(d, p, PIRULITO), lambda: zombie_anims(run=True), 124, 120, 58, 106, 22),
     "chiclete": (lambda d, p: zombie(d, p, CHICLETE), lambda: zombie_anims(big=True), 224, 200, 92, 174, 22),
     "pipoca": (pipoca, bolinha_anims, 80, 76, 38, 62, 22),
+    "manivela": (lambda d, p: zombie(d, p, MANIVELA), lambda: zombie_anims(big=True), 224, 200, 92, 174, 22),
+    "canudo": (lambda d, p: zombie(d, p, CANUDO), lambda: zombie_anims(big=True), 224, 200, 92, 174, 22),
+    "reflexo": (lambda d, p: zombie(d, p, REFLEXO), lambda: zombie_anims(big=True), 224, 200, 92, 174, 22),
+    "barao": (lambda d, p: zombie(d, p, BARAO), lambda: zombie_anims(big=True), 224, 200, 92, 174, 22),
+    "morcegoma": (morcegoma, bolinha_anims, 80, 76, 38, 62, 22),
     "bolinha": (bolinha, bolinha_anims, 80, 76, 38, 62, 22), "sorvetao": (sorvetao, sorvetao_anims, 312, 276, 134, 240, 22),
 }
 

@@ -12,8 +12,11 @@ SHEETS = {
     "algodao": ("algodao", lambda: an.zumbi(big=True), 168, 140, 69, 120, 8, False), "bolinha": ("bolinha", an.bolinha, 60, 58, 29, 47, 8, True),
     "gelado": ("gelado", lambda: an.zumbi(), 102, 90, 48, 78, 8, False), "pirulito": ("pirulito", lambda: an.zumbi(run=True), 96, 96, 45, 84, 8, False),
     "chiclete": ("chiclete", lambda: an.zumbi(big=True), 168, 152, 69, 132, 8, False), "pipoca": ("pipoca", an.bolinha, 60, 58, 29, 47, 8, True),
+    "manivela": ("manivela", lambda: an.zumbi(big=True), 168, 152, 69, 132, 8, False), "canudo": ("canudo", lambda: an.zumbi(big=True), 168, 152, 69, 132, 8, False),
+    "reflexo": ("reflexo", lambda: an.zumbi(big=True), 168, 152, 69, 132, 8, False), "barao": ("barao", lambda: an.zumbi(big=True), 168, 152, 69, 132, 8, False),
+    "morcegoma": ("morcegoma", lambda: voador(), 66, 58, 33, 47, 8, True),
 }
-NECK = {"bocejo": 26, "rodinha": 24, "algodao": 33, "gelado": 24, "pirulito": 26, "chiclete": 30}       # altura do pescoço, em pixels acima do pé
+NECK = {"bocejo": 26, "rodinha": 24, "algodao": 33, "gelado": 24, "pirulito": 26, "chiclete": 30, "manivela": 33, "canudo": 34, "reflexo": 37, "barao": 31}       # altura do pescoço, em pixels acima do pé
 
 # Cor marcada -> (cor de verdade, número da peça). Ver as constantes de peças em gen_dolls.py.
 # Isis: 1 laço, 2 vestido, 3 mangas, 4 meia-calça, 5 sapatos. Maria Flor: 1 lacinho e orelhas, 2 pelo, 3 patas, 4 coleira.
@@ -21,6 +24,14 @@ TAG = {"#f7a3be": ("#f7a3bd", 1), "#e86f94": ("#e86f95", 1), "#e86f96": ("#e86f9
        "#fff3e7": ("#fff3e8", 4), "#e86f97": ("#e86f95", 5), "#fffffd": ("#ffffff", 5),
        "#f7a3bc": ("#f7a3bd", 1), "#e86f93": ("#e86f95", 1), "#f7a3bb": ("#f7a3bd", 1), "#f3f1f4": ("#f3f1f5", 3), "#f7a3ba": ("#f7a3bd", 4), "#ffc23e": ("#ffc23d", 4)}
 PART = {"isis": {"#f49fb4": 2, "#ffbcc4": 2, "#ffd3d2": 2, "#ffcfcf": 2, "#ffa9b4": 2, "#ffc4c4": 2}, "flor": {"#8d92a6": 2}}
+
+
+def voador():
+    """Quem voa bate as asas o tempo todo: parado usa os mesmos quadros de andar."""
+    A = an.bolinha()
+    A["idle"] = (14, True, A["walk"][2])
+    A["walk"] = (16, True, A["walk"][2])
+    return A
 
 
 def real(k):

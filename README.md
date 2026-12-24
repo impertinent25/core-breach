@@ -1,8 +1,17 @@
 # Maria Flor Adventures
 
-Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque enlouqueceu e quem provou virou zumbi fofinho. A Isis e a loba de pelúcia Maria Flor, que nunca sai do lado dela, entram nos bastidores do carrossel para curar todo mundo.
+Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque fugiu e deu um sabor maluco a quatro capangas, que bagunçaram um pedaço do parque cada um. A loba de pelúcia Maria Flor fareja o caminho e a Isis resolve: as duas curam todo mundo, área por área, até descobrir que a pista leva à fábrica do Sorvetão.
 
-Esta versão tem a fase 1 com três áreas, cada uma com o cenário de outra cor: os bastidores do carrossel, a sala da calda de menta e a entrada do túnel dos espelhos. São 14 ondas, de 6 a 10 minutos de jogo.
+Esta versão tem a fase 1 com quatro áreas e 17 ondas, uns 10 minutos de jogo. Cada área tem cor, objetos passando no fundo e um capanga:
+
+| Área | Capanga | O que ele faz |
+|---|---|---|
+| Bastidores do carrossel | Dona Manivela | investe com a chave de boca; as engrenagens do fundo mudam de lugar e de tamanho |
+| Sala da calda de menta | Capitão Canudo | solta três esguichos em leque; a calda sobe no fundo |
+| Entrada do túnel dos espelhos | Madame Reflexo | bate com o espelho, some e reaparece do outro lado; o fundo vira de cabeça para baixo |
+| Torre do parque | Barão Algodão | voa numa nuvem e desce para bater; nuvens de algodão-doce tomam o fundo |
+
+A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão.
 
 O jogo abre num menu com a logo: Jogar, Roupas, Como jogar, Opções e Sair. Em Roupas dá para ligar a roupa de neon peça por peça na Isis (laço, vestido, mangas, meia-calça, tênis) e na Maria Flor (lacinho e orelhas, pelo, patas, coleira), escolher a cor da luz e misturar com a roupa normal. A escolha fica salva.
 
@@ -29,6 +38,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 - Caixas guardam maçã do amor, que cura, e brinquedos: bolhas que prendem, giz de cera que desenha um bicho mordedor, patinho gigante que cai do teto, ioiô que puxa e a Vacina Maluca, uma seringa de brinquedo com suco de fruta que cura na hora com um efeito sorteado.
 - Os brinquedos ficam guardados numa mochila de até sete; o repetido soma os usos. A espada de lápis (corte, contra-corte e estocada) e a pistola de água (dois esguichos e um jatão) emendam os próprios golpes apertando o botão do brinquedo.
 - Zumbis: bocejo, rodinha, algodão e bolinha, mais o gelado (joga bola de sorvete de longe), o pirulito (carrinho comprido), a pipoca (bando apressado) e o chicletão (gigante). Cada área deixa todos um pouco mais resistentes e rápidos.
+- O morcegoma voa fora do alcance dos golpes do chão. A sombra mostra onde ele está; dá para acertar com pulo, com golpe que joga para cima ou com brinquedo, e de tempos em tempos ele desce para morder.
 - Maria Flor morde mais vezes quando a Isis está cercada e, com a tela cheia, solta sozinha o Uivo da Lua: cresce, uiva, atordoa o grupo e atravessa correndo. Ela ajuda, mas o golpe final é da Isis.
 - O caminho da fase aparece no alto da tela, com um ponto por onda. Ao entrar numa área nova aparece o nome dela.
 - Quem perde as três vidas continua do mesmo ponto, com metade dos pontos.
@@ -58,7 +68,7 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 | `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
 | `musica_fase`, `musica_final` | música da fase e da reta final, em laço |
-| `b_<zumbi>_ataque`, `b_<zumbi>_derrota`, `b_curado` | barulhos de cada zumbi (bocejo, rodinha, algodao, bolinha, gelado, pirulito, pipoca, chiclete) e de quem é curado |
+| `b_<zumbi>_ataque`, `b_<zumbi>_derrota`, `b_curado` | barulhos de cada zumbi (bocejo, rodinha, algodao, bolinha, gelado, pirulito, pipoca, chiclete, morcegoma, manivela, canudo, reflexo, barao) e de quem é curado |
 | `v_isis_golpe`, `v_isis_dor`, `v_isis_vacina`, `v_isis_especial`, `v_isis_bolhas`, `v_isis_giz`, `v_isis_pato`, `v_isis_ioio`, `v_isis_pega`, `v_isis_inicio`, `v_isis_vida_baixa`, `v_isis_vitoria` | falas da Isis: o jogo não traz nenhuma e só toca as gravações postas na pasta `sons` |
 
 ## Organização
@@ -66,7 +76,7 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 - `scripts/`: regras do jogo. `stage.gd` tem as ondas, as caixas e as falas; `actor.gd` é a base de quem luta.
 - `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
 - `scripts/outfit.gd` e `flash.gdshader`: a roupa de neon. Cada folha de personagem tem uma irmã `_pecas.png` que diz a que peça cada pixel pertence.
-- `tests/`: `foto_menu.gd` fotografa o menu e as roupas; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
+- `tests/`: `foto_menu.gd` fotografa o menu e as roupas e `foto_eventos.gd`, cada área com o fundo transformado; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
 
 A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
 
@@ -97,6 +107,7 @@ python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
 python3 sheets32.py gelado pirulito pipoca chiclete   # só os zumbis das áreas novas
 python3 stage_zones.py   # paredes das áreas novas, a partir das dos bastidores
+python3 passantes.py     # objetos que passam no trilho do fundo
 python3 logo.py          # logo do menu
 ```
 

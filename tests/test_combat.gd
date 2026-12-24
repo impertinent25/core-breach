@@ -300,6 +300,45 @@ func _run() -> void:
 			fallen += 1
 	check(stunned >= 4 and fallen == 0 and game.flor.moon == 0, "Uivo da Lua atordoa %d e não derrota ninguém" % stunned)
 
+	# Voador: fica fora do alcance do soco no chão, desce de tempos em tempos e, derrubado, volta a subir.
+	reset()
+	var bat: Enemy = game._add_enemy("morcegoma", isis.world_x + 26.0, isis.world_z)
+	bat.fly_t = 0.0
+	bat.cooldown = 99.0
+	step(20)
+	check(bat.height > 40.0, "voador começa no alto (%.0f)" % bat.height)
+	var hp0 := bat.hp
+	bat.world_x = isis.world_x + 22.0
+	isis.facing = 1
+	step(30, {}, {"attack": true})
+	check(bat.hp == hp0, "soco no chão não alcança o voador no alto")
+	var lowest := 99.0
+	for i in 400:
+		step(1)
+		isis.invuln = 1.0
+		lowest = minf(lowest, bat.height)
+	check(lowest < 10.0, "voador desce até o alcance (%.0f)" % lowest)
+	bat.take_hit(isis.world_x, 1, 60.0, 0.0)
+	step(140)
+	check(not bat.dead and bat.height > 5.0, "voador derrubado levanta voo de novo")
+	# Capangas: o leque do Capitão Canudo solta três esguichos; Madame Reflexo troca de lado depois do golpe.
+	reset()
+	var cap: Enemy = game._add_enemy("canudo", isis.world_x + 100.0, isis.world_z)
+	var shots0: int = game.enemy_shots.size()
+	game._on_enemy_shot(cap)
+	check(game.enemy_shots.size() == shots0 + 3, "Capitão Canudo solta três esguichos")
+	reset()
+	var mad: Enemy = game._add_enemy("reflexo", isis.world_x + 40.0, isis.world_z)
+	mad.cooldown = 0.0
+	var crossed := false
+	for i in 400:
+		step(1)
+		isis.invuln = 1.0
+		isis.hp = isis.max_hp
+		if mad.world_x < isis.world_x:
+			crossed = true
+	check(crossed, "Madame Reflexo reaparece do outro lado")
+
 	print("TESTES_OK" if failed == 0 else "TESTES_FALHARAM: %d" % failed)
 	game.queue_free()
 	await process_frame

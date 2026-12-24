@@ -11,6 +11,8 @@ ZONES = {
     "parede_b1": ("parede2", .36, .9, 1.02, False),
     "parede_c0": ("parede3", .62, .8, 1.1, False),     # entrada do túnel dos espelhos: azul frio e lilás
     "parede_c1": ("parede1", .62, .8, 1.1, False),
+    "parede_d0": ("parede2", .88, .95, 1.08, False),   # torre do parque: rosa de algodão-doce e roxo
+    "parede_d1": ("parede0", .88, .95, 1.08, False),
 }
 
 if __name__ == "__main__":

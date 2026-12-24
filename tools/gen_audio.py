@@ -158,6 +158,11 @@ def barulhos():
         "gelado": (dict(f0=210, f1=180, ln=.34, trem=.8, band=(300, 1700)), dict(f0=230, f1=90, ln=.5, trem=.8, band=(250, 1500))),
         "pirulito": (dict(f0=330, f1=620, ln=.2, kind="sin", bend=.2, band=(300, 3200)), dict(f0=640, f1=200, ln=.4, kind="sin", vib=.1, rate=11, band=(250, 3200))),
         "pipoca": (dict(f0=900, f1=1300, ln=.07, kind="pulse", grit=.6, band=(700, 4200)), dict(f0=1100, f1=400, ln=.14, kind="pulse", grit=.6, band=(600, 4200))),
+        "morcegoma": (dict(f0=1500, f1=2300, ln=.1, kind="sin", vib=.06, rate=40, band=(1000, 5000)), dict(f0=2200, f1=700, ln=.22, kind="sin", vib=.08, rate=30, band=(600, 5000))),
+        "manivela": (dict(f0=140, f1=260, ln=.5, kind="pulse", trem=.9, band=(200, 1800)), dict(f0=260, f1=60, ln=.9, kind="pulse", trem=.9, band=(150, 1600))),
+        "canudo": (dict(f0=110, f1=90, ln=.55, grit=.5, vib=.1, rate=24, band=(150, 1200)), dict(f0=130, f1=50, ln=.9, grit=.5, vib=.1, rate=18, band=(120, 1000))),
+        "reflexo": (dict(f0=420, f1=840, ln=.4, kind="sin", vib=.04, rate=9, bend=.15, band=(350, 3600)), dict(f0=880, f1=220, ln=.9, kind="sin", vib=.06, rate=8, band=(250, 3600))),
+        "barao": (dict(f0=100, f1=150, ln=.6, vib=.05, rate=5, bend=.3, band=(130, 1100)), dict(f0=150, f1=45, ln=1.0, vib=.08, rate=4, band=(100, 900))),
         "chiclete": (dict(f0=80, f1=130, ln=.46, grit=.15, bend=.35, band=(110, 900)), dict(f0=120, f1=40, ln=.8, grit=.2, vib=.06, rate=5, band=(90, 800))),
     }
     for k, (a, d) in V.items():
