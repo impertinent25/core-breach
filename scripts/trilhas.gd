@@ -48,7 +48,7 @@ func open(g,id:int) -> void:
 		bridge=load("res://assets/trilhas/ponte.png")
 		chest=load("res://assets/trilhas/bau.png")
 		gallery=load("res://assets/trilhas/secreto.png")
-	costumes={"isis":Sheets.texture("isis"),"flor":Sheets.texture("flor")}
+	costumes={"isis":Sheets.texture("isis"),"flor":preload("res://scripts/figurino_flor.gd").sheet("")}
 	place=id
 	age=0
 	flash=0

@@ -53,6 +53,11 @@ var passer_tex: Array[Texture2D] = []
 var passer_x: Array[float] = []
 var mid_layer: Node2D
 var gear_home: Array[Vector2] = []
+var gear_locations := PackedFloat32Array()
+var gear_margin := 0.0
+var last_portal := Vector2(-1,-1)
+var zone_first := PackedInt32Array()
+var zone_count := PackedInt32Array()
 ## Evento de cenário de cada área: onda em que acontece (-1 = nesta partida não) e quanto já avançou (0 a 1).
 var event_wave: Array[int] = [-1, -1, -1, -1]
 var event_k: Array[float] = [0.0, 0.0, 0.0, 0.0]
@@ -337,6 +342,16 @@ func _layer(factor: float, z: int) -> Node2D:
 	return n
 
 func _build_scenery() -> void:
+	# As ondas não mudam durante a partida.
+	zone_first.resize(event_wave.size())
+	zone_first.fill(-1)
+	zone_count.resize(event_wave.size())
+	zone_count.fill(0)
+	for w in Stage.WAVES.size():
+		var theme := Stage.zone_of(float(Stage.WAVES[w]["cam"]))
+		if zone_first[theme] < 0:
+			zone_first[theme] = w
+		zone_count[theme] += 1
 	# Céu aberto por trás de tudo; o fundo das áreas fechadas se dissolve por cima dele aos poucos.
 	night_top = Polygon2D.new()
 	night_top.polygon = PackedVector2Array([Vector2(0, 0), Vector2(VIEW_W, 0), Vector2(VIEW_W, 180), Vector2(0, 180)])
@@ -375,6 +390,9 @@ func _build_scenery() -> void:
 	gear_layer = back
 	for g in gears:
 		gear_home.append(g.position)
+		gear_locations.append(g.position.x)
+		# Cada peça pode crescer a 150% e se deslocar até 46 pixels na festa.
+		gear_margin=maxf(gear_margin,(g.texture.get_width()/float(g.hframes)*1.5+48.0)*Sheets.ART)
 		g.set_meta("to", Vector2(randf_range(-46.0, 46.0), randf_range(-34.0, 30.0)))
 		g.set_meta("size", randf_range(0.6, 1.5))
 	# Calda que sobe e nuvens de algodão-doce: ficam presas à tela, entre o fundo e as engrenagens.
@@ -445,8 +463,6 @@ var last_sky_x := 0.0
 func _tick_scenery(delta: float) -> void:
 	clock += delta
 	pass_run += delta * 30.0 * prog       # o trilho acelera perto do chefe
-	for g in gears:
-		g.frame = posmod(int(clock * float(g.get_meta("fps"))), 8)
 	for k in horses.size():
 		# A fila anda sem parar e cada cavalo sobe e desce no seu tempo.
 		# A fila dá a volta em torno da câmera, para ter cavalo em qualquer ponto da fase.
@@ -471,8 +487,8 @@ func _tick_scenery(delta: float) -> void:
 		if mode == Mode.PLAY:
 			_show_banner(Stage.ZONES[place][1])
 	# Céu aberto e lugar fechado trocam em trama, de um lado da tela para o outro.
-	var l := 1.0 - Stage.open_sky(cam_x)
-	var rr := 1.0 - Stage.open_sky(cam_x + VIEW_W)
+	var l: float
+	var rr: float
 	if cam_x < 1080.0:
 		if cam_x >= 940.0:
 			backstage_mix = 1.0
@@ -491,11 +507,14 @@ func _tick_scenery(delta: float) -> void:
 	if cam_x < 1080.0:
 		sky_mix = backstage_mix
 	last_sky_x = cam_x
-	indoor_mat.set_shader_parameter("left_k", l)
-	indoor_mat.set_shader_parameter("right_k", rr)
-	for n: CanvasItem in indoor:
-		n.visible = l + rr > 0.0
-	night.visible = l + rr < 2.0
+	var portal := Vector2(l,rr)
+	if last_portal != portal:
+		last_portal=portal
+		indoor_mat.set_shader_parameter("left_k", l)
+		indoor_mat.set_shader_parameter("right_k", rr)
+		for n: CanvasItem in indoor:
+			n.visible = l + rr > 0.0
+		night.visible = l + rr < 2.0
 	var aloft := poco != null and cam_y > 6.0 and cam_x > Stage.SHAFT_CAM + 100.0
 	for i in below.size():
 		below[i].visible = aloft
@@ -503,13 +522,8 @@ func _tick_scenery(delta: float) -> void:
 			var bx := fposmod(i * 385.0 - cam_x * 0.45 - clock * 14.0, 6.0 * 385.0) - 385.0
 			below[i].position = Sheets.snap(Vector2(bx, 92.0 + cam_y * 0.05))
 	# Avanço dentro da área: conta as ondas vencidas dela.
-	var first := -1
-	var count := 0
-	for w in Stage.WAVES.size():
-		if Stage.zone_of(float(Stage.WAVES[w]["cam"])) == zone:
-			if first < 0:
-				first = w
-			count += 1
+	var first := zone_first[zone]
+	var count := zone_count[zone]
 	var want_prog := clampf(float(wave - first + (0.5 if locked else 0.0)) / maxf(count, 1.0), 0.0, 1.0) if first >= 0 else 0.0
 	prog = move_toward(prog, want_prog, delta * 0.12)
 	# Faíscas, bolhas, brilhos ou flocos, conforme a área; devagar e sem piscar.
@@ -518,6 +532,8 @@ func _tick_scenery(delta: float) -> void:
 	for i in motes.size():
 		var m := motes[i]
 		m.visible = i < shown and mode != Mode.TITLE
+		if not m.visible:
+			continue
 		var up := -1.0 if zone < 2 else 1.0
 		var sp := (9.0 + (i % 5) * 4.0) * (1.0 + prog)
 		var mx := fposmod(i * 97.0 - cam_x * 0.9 * Sheets.PX + sin(clock * 0.7 + i) * 10.0, 500.0) - 10.0
@@ -636,6 +652,10 @@ func _on_boss_special(e: Enemy) -> void:
 				_add_hazard("algodao", randf_range(lo, hi), randf_range(Actor.Z_MIN + 4.0, Actor.Z_MAX - 4.0), 1.1 + i * 0.22, 0.0)
 			_add_hazard("algodao", px, pz, 1.4, 0.7)
 
+## A janela extra do Leve começa depois de travar o alvo.
+func _warning_time(base:float) -> float:
+	return base + (0.30 if Settings.relaxed else 0.0)
+
 ## follow: até esse tempo o aviso acompanha a Isis; depois fica parado.
 func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) -> void:
 	# Marca de aviso no chão: um disco coral com miolo claro, que cresce até a hora da queda (sem piscar).
@@ -673,7 +693,7 @@ func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) 
 			d.modulate = Color(1.0, 0.75, 0.9)
 			d.scale = Vector2(0.9, 0.9) * Sheets.ART
 	world.add_child(d)
-	hazards.append({"g": player.ground if not player.gone else Terrain.base, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "t": 0.0, "delay": delay, "follow": follow, "shadow": sh, "drop": d})
+	hazards.append({"g": player.ground if not player.gone else Terrain.base, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "t": 0.0, "delay": _warning_time(delay), "follow": follow, "shadow": sh, "drop": d})
 
 func _tick_hazards(delta: float) -> void:
 	for h in hazards.duplicate():
@@ -726,6 +746,22 @@ func _check_event() -> void:
 			event_on[z] = true
 			audio.sfx(["desmonta", "derrete", "vento_forte", "vento_forte"][z], 0.0)
 
+## Sincronizar depois da câmera evita um quadro atrasado ao saltar de parada.
+func _visible_gears() -> void:
+	if last_portal==Vector2.ZERO:
+		return
+	var left := -gear_layer.position.x
+	var start := gear_locations.bsearch(left-gear_margin)
+	var stop := gear_locations.bsearch(left+VIEW_W+gear_margin,false)
+	# 1) Dona Manivela: as engrenagens mudam de lugar e de tamanho, e passam a girar mais rápido.
+	var k := smoothstep(0.0, 1.0, event_k[0])
+	for i in range(start,stop):
+		var g := gears[i]
+		g.position = gear_home[i] + (g.get_meta("to") as Vector2) * k * Sheets.ART
+		var sc := lerpf(1.0, float(g.get_meta("size")), k) * Sheets.ART
+		g.scale = Vector2(sc, sc)
+		g.frame = posmod(int(clock * float(g.get_meta("fps")) * (1.0 + k)), 8)
+
 func _tick_events(delta: float) -> void:
 	# Tudo acontece devagar, em uns quatro segundos, sem clarão.
 	for z in event_k.size():
@@ -734,14 +770,6 @@ func _tick_events(delta: float) -> void:
 		if z == zone and z != 2:
 			want = maxf(want, prog * 0.3)
 		event_k[z] = move_toward(event_k[z], want, delta / 4.0)
-	# 1) Dona Manivela: as engrenagens mudam de lugar e de tamanho, e passam a girar mais rápido.
-	var k := smoothstep(0.0, 1.0, event_k[0])
-	for i in gears.size():
-		var g := gears[i]
-		g.position = gear_home[i] + (g.get_meta("to") as Vector2) * k * Sheets.ART
-		var sc := lerpf(1.0, float(g.get_meta("size")), k) * Sheets.ART
-		g.scale = Vector2(sc, sc)
-		g.frame = posmod(int(clock * float(g.get_meta("fps")) * (1.0 + k)), 8)
 	# 2) Capitão Canudo: a calda de menta sobe no fundo, com ondas.
 	_wavy(flood, 270.0 - 150.0 * smoothstep(0.0, 1.0, event_k[1]), 270.0, 5.0, 1.6, false)
 	# 3) Madame Reflexo: o fundo vira de cabeça para baixo, como num espelho.
@@ -2442,6 +2470,7 @@ func _update_camera(delta: float) -> void:
 	world.transform = Transform2D(Vector2(1.0, tilt), Vector2(0.0, 1.0), Vector2(-cam.x, cam.y - tilt * (cam.x + VIEW_W * 0.5)) + jolt)
 	for l in layers:
 		(l["node"] as Node2D).position.x = -roundf(cam.x * Sheets.PX * float(l["k"])) * Sheets.ART
+	_visible_gears()
 	front.region_rect = Rect2(roundf(cam.x * Sheets.PX * 1.5), 0, 480, 96)
 	front.position.y = cam.y
 	# Os canos pendurados bem na frente são dos bastidores; nos outros lugares pareciam manchas.
@@ -2786,7 +2815,7 @@ func _stampede() -> void:
 		n.hframes = 6
 		n.flip_h = side < 0.0
 		n.visible = false
-		runners.append({"node": n, "mark": mark, "z": z, "x": cam_x - 40.0 if side > 0.0 else cam_x + VIEW_W + 40.0, "vx": side * 240.0, "wait": 1.2 + k * 0.45, "hit": false})
+		runners.append({"node": n, "mark": mark, "z": z, "x": cam_x - 40.0 if side > 0.0 else cam_x + VIEW_W + 40.0, "vx": side * 240.0, "wait": _warning_time(1.2 + k * 0.45), "hit": false})
 		k += 1
 
 func _tick_runners(delta: float) -> void:
