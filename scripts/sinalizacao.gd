@@ -13,7 +13,14 @@ func _init(game) -> void:
 	texture_filter=TEXTURE_FILTER_NEAREST
 	z_index=-2
 
+# A simulação atualiza estas camadas só a 60 Hz. Reutilize o desenho
+# entre dois passos de física quando o painel apresentar mais quadros.
+var _last_step:=-1
 func _process(_dt:float) -> void:
+	var step:=Engine.get_physics_frames()
+	if step==_last_step and OS.has_feature("mobile"):
+		return
+	_last_step=step
 	visible = g.mode==g.Mode.PLAY and not g.cinema.visible
 	if not visible: return
 	phase=0 if Settings.still_camera else floori(g.clock*8.0)%8

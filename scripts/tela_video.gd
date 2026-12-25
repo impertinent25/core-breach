@@ -13,6 +13,7 @@ var previous_size:=Vector2i.ZERO
 var previous_pos:=Vector2i.ZERO
 var smooth:=true
 var timer:=0.0
+var mobile:=OS.has_feature("mobile")
 
 func _ready()->void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
@@ -23,13 +24,18 @@ func _ready()->void:
 	var win:=get_window()
 	win.min_size=BASE
 	win.size_changed.connect(_resize)
+	if mobile:
+		game.hud.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_mobile_apply()
+		return
 	_resize()
 	if Settings.window_width>0 and not OS.get_cmdline_args().has("--windowed") and not OS.get_cmdline_args().has("--fullscreen"):
 		set_display(Settings.fullscreen,Settings.window_width)
 
 func _resize()->void:
 	var win:=get_window()
-	var target:=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if win.size.x>480 and PixelFont.smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
+	var detailed:=not Settings.mobile_lite if mobile else PixelFont.smooth
+	var target:=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if win.size.x>480 and detailed else Window.CONTENT_SCALE_MODE_VIEWPORT
 	game.hud.queue_redraw()
 	if win.content_scale_mode!=target:
 		win.content_scale_mode=target
@@ -124,6 +130,9 @@ func _process(delta:float)->void:
 			queue_redraw()
 
 func change(dx:int)->void:
+	if mobile:
+		_mobile_change()
+		return
 	if cursor==0:
 		full=not full
 	elif cursor==1:
@@ -135,6 +144,9 @@ func change(dx:int)->void:
 	queue_redraw()
 
 func choose(dx:int=1)->void:
+	if mobile:
+		_mobile_change()
+		return
 	if timer>0:
 		if cursor==0:
 			remember()
@@ -153,7 +165,7 @@ func rect(i:int)->Rect2:
 	return Rect2(113,(113 if timer>0 else 63)+i*28,254,23)
 
 func _input(e:InputEvent)->void:
-	if e is InputEventKey and e.keycode==KEY_F11 and e.pressed and not e.echo:
+	if not mobile and e is InputEventKey and e.keycode==KEY_F11 and e.pressed and not e.echo:
 		get_viewport().set_input_as_handled()
 		if timer>0:
 			revert()
@@ -203,6 +215,9 @@ func _draw()->void:
 	draw_rect(Rect2(0,0,480,270),Color("110b22f8"))
 	Moldura.frame(self,Rect2(90,22,300,226),0.0)
 	PixelFont.centered(self,35,"Vídeo",Hud.GOLD,2)
+	if mobile:
+		_mobile_draw()
+		return
 	var sz:=Vector2i(width_px,width_px*9/16)
 	var labels:=["Tela cheia" if full else "Janela","Resolução   %d x %d"%[sz.x,sz.y],"Texto   Suave" if smooth else "Texto   Pixel","Aplicar","Voltar"]
 	if full:
@@ -226,3 +241,81 @@ func _draw()->void:
 	else:
 		PixelFont.centered(self,204,"Janela   %d x %d   %s"%[width_px,width_px*9/16,"Inteira" if width_px%480==0 else "Ajustada"],Hud.TEAL)
 	PixelFont.centered(self,221,"F11 alterna entre janela e tela cheia",Hud.CREAM)
+
+# O pedido vale só para a superfície do jogo. O Android continua escolhendo
+# a frequência real conforme o painel, o modo de bateria e a temperatura.
+func _request_rate()->void:
+	if not mobile:
+		return
+	var fps:=120 if Settings.fast_mobile else 60
+	Engine.max_fps=fps
+	if not Engine.has_singleton("AndroidRuntime") or not Engine.has_singleton("JavaClassWrapper"):
+		return
+	var android=Engine.get_singleton("AndroidRuntime")
+	var activity=android.getActivity()
+	if activity==null:
+		return
+	var job:=func():
+		var api=Engine.get_singleton("JavaClassWrapper").wrap("android.os.Build$VERSION")
+		if api==null or int(api.SDK_INT)<30:
+			return
+		var host=activity.getGodot()
+		if host==null:
+			return
+		var renderer=host.getRenderView()
+		if renderer==null:
+			return
+		var view=renderer.getView()
+		if view==null:
+			return
+		var surface=view.getHolder().getSurface()
+		if surface!=null and surface.isValid():
+			surface.setFrameRate(float(fps),0)
+			print("MFA tela solicitada ",fps," Hz")
+	activity.runOnUiThread(android.createRunnableFromGodotCallable(job))
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN and mobile and is_node_ready():
+		_request_rate.call_deferred()
+
+func _mobile_apply()->void:
+	var win:=get_window()
+	var stretch:=Window.CONTENT_SCALE_STRETCH_INTEGER if Settings.mobile_integer else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	if win.content_scale_stretch!=stretch:
+		win.content_scale_stretch=stretch
+	PixelFont.smooth=Settings.soft_text and not Settings.mobile_lite
+	_resize()
+	_request_rate()
+	queue_redraw()
+
+func _mobile_change()->void:
+	match cursor:
+		0: Settings.mobile_integer=not Settings.mobile_integer
+		1: Settings.fast_mobile=not Settings.fast_mobile
+		2: Settings.mobile_lite=not Settings.mobile_lite
+		3:
+			if Settings.mobile_lite:
+				Settings.mobile_lite=false
+				Settings.soft_text=true
+			else:
+				Settings.soft_text=not Settings.soft_text
+		4:
+			hide()
+			return
+	_mobile_apply()
+	Settings.save()
+
+func _mobile_draw()->void:
+	var options:=["Escala   Inteira" if Settings.mobile_integer else "Escala   Ajustar",
+		"Meta   120 Hz" if Settings.fast_mobile else "Meta   60 Hz",
+		"Modo   Desempenho" if Settings.mobile_lite else "Modo   Detalhado",
+		"Texto   Suave" if PixelFont.smooth else "Texto   Pixel","Voltar"]
+	for i in options.size():
+		var r:=rect(i)
+		var active:=i==cursor
+		Moldura.panel(self,r,PINK if active else BG,Hud.GOLD if active else Hud.TRIM)
+		PixelFont.centered(self,r.position.y+5,options[i],Hud.GOLD if active else Hud.CREAM)
+	var hz:=DisplayServer.screen_get_refresh_rate()
+	if hz>0:
+		PixelFont.centered(self,205,"Tela agora   %d Hz"%roundi(hz),Hud.TEAL)
+	PixelFont.centered(self,221,"A taxa depende do aparelho",Hud.CREAM)

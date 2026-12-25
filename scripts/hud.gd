@@ -146,6 +146,9 @@ func _input(event: InputEvent) -> void:
 	if game.mode==0 or get_tree().paused:
 		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.device==InputEvent.DEVICE_ID_EMULATION:
 			return
+		if event is InputEventScreenTouch and event.pressed and not event.canceled:
+			game.using_pad=false
+			game.get_meta("touch_ui").enabled=true
 		if event is InputEventScreenTouch and not game.trilhas.active:
 			var tap:=InputEventMouseButton.new()
 			tap.position=event.position
@@ -273,7 +276,9 @@ func _turn(step: int) -> void:
 
 ## Cada botão apertado no controle vira o botão da ação pedida. Esc desiste.
 func _remap_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+	if event is InputEventMouseButton and event.pressed and CANCEL_REMAP.has_point(event.position):
+		remap_i = -1
+	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		remap_i = -1
 	elif event is InputEventJoypadButton and event.pressed:
 		if event.button_index in remap_new.values() or event.button_index in game.PAD_MOVES.values():
@@ -287,6 +292,7 @@ func _remap_input(event: InputEvent) -> void:
 			game._setup_input()
 			game.audio.sfx("pega", 0.0)
 
+const CANCEL_REMAP := Rect2(183,195,114,26)
 const VOLUME_X := 260.0
 
 func _draw_menu() -> void:
@@ -301,6 +307,10 @@ func _draw_menu() -> void:
 		for i in REMAP.size():
 			draw_rect(Rect2(180 + i * 18, 150, 12, 12), INK)
 			draw_rect(Rect2(181 + i * 18, 151, 10, 10), TEAL if i < remap_i else (GOLD if i == remap_i else Color("4a3a66")))
+		if touch_hints():
+			Moldura.panel(self,CANCEL_REMAP,GRAPE,GOLD)
+			PixelFont.centered(self,202,"Desistir",CREAM)
+			return
 		var kw := Moldura.key(self, Vector2(190, 200), "ESC", false)
 		PixelFont.draw(self, Vector2(196 + kw, 203), "DESISTIR", CREAM)
 		return
@@ -308,12 +318,17 @@ func _draw_menu() -> void:
 	var heading:="OPÇÕES" if title else "PAUSA"
 	PixelFont.centered(self,18,heading,GOLD,2)
 	var y:=41.0
+	var touch_only:=touch_hints() and Input.get_connected_joypads().is_empty()
 	for i in _rows():
+		if touch_only and i in [4,5]:
+			continue
 		var on:=i==menu_i
 		var big:=i==0 or (i==8 and not title)
 		if i in [1,4,8]:
 			y+=2
 		var row:=Rect2(121,y,238,17 if big else (14 if title and _rows()>10 else 15))
+		if touch_only:
+			row.size.y+=3
 		menu_hot.append([row,i])
 		var mid:=y+floorf(row.size.y/2.0)
 		if on:
@@ -326,7 +341,7 @@ func _draw_menu() -> void:
 		var state:=""
 		if i==_video_row():
 			text="Tela e resolução"
-			state="F11"
+			state="Ajustar" if touch_hints() else "F11"
 		elif title and i==0:
 			text="Pronto"
 		elif title and i==_rows()-1:
@@ -361,7 +376,7 @@ func _draw_menu() -> void:
 	if title:
 		var pads:=Input.get_connected_joypads()
 		var who:="Sem controle conectado" if pads.is_empty() else Input.get_joy_name(pads[0]).left(34)
-		PixelFont.centered(self,235,who,SOFT)
+		PixelFont.centered(self,235,"Controles por toque" if touch_only else who,SOFT)
 	else:
 		badge.details()
 
@@ -373,6 +388,11 @@ func _blink(rate: float = 2.0) -> bool:
 func _prompt(r: Rect2, action: String, picture: String, text: String) -> void:
 	draw_rect(r.grow(5), Color(1.0, 0.85, 0.45, 0.12 + 0.12 * sin(clock * 3.0)))
 	Moldura.panel(self, r, Color("2f7a68"), Moldura.GOLD)
+	if touch_hints():
+		var cx:=r.get_center().x-floorf(PixelFont.width(text)*0.5)
+		Moldura.sign(self,picture,Vector2(cx-2,r.get_center().y))
+		PixelFont.draw(self,Vector2(cx+12,r.get_center().y-6),text,CREAM)
+		return
 	var kw := Moldura.key(self, r.position + Vector2(8, (r.size.y - 16) * 0.5), game.label(action), game.using_pad)
 	Moldura.sign(self, picture, r.position + Vector2(kw + 24, r.size.y * 0.5))
 	PixelFont.draw(self, r.position + Vector2(kw + 42, r.size.y * 0.5 - 6), text, CREAM)
@@ -442,8 +462,44 @@ func _draw() -> void:
 
 	game.missoes.draw(self)
 
+# Também vale durante menus, filmes e diálogos, fora do modo PLAY.
+func touch_hints() -> bool:
+	var ui = game.get_meta("touch_ui",null)
+	return is_instance_valid(ui) and ui.enabled and not game.using_pad
+
+func touch_icon(action:String, center:Vector2) -> void:
+	var accent:Color=preload("res://scripts/toque.gd").ACCENT.get(action,CREAM)
+	draw_circle(center,7.5,INK)
+	draw_arc(center,7.5,0,TAU,20,accent,1)
+	if action=="move":
+		draw_circle(center+Vector2(2,-1),3,TEAL)
+	else:
+		draw_set_transform(center,0,Vector2.ONE*0.47)
+		preload("res://scripts/toque.gd").icon(self,action,accent,2.8)
+		draw_set_transform(Vector2.ZERO)
+
+func _touch_controls(y:float) -> void:
+	var rows:=[["move","Andar","Arraste o círculo da esquerda."],
+		["jump","Pular","Toque duas vezes para pular de novo."],
+		["attack","Atacar","Toque em sequência para fazer combos."],
+		["strong","Golpe forte","Segure e solte na estrela."],
+		["dodge","Esquivar","Role para escapar do perigo."],
+		["special","Especial","Junte 10 frutas e toque na estrela."],
+		["toy","Usar item","Toque no brinquedo que aparecer."],
+		["toy_next","Trocar item","Use as setas acima do brinquedo."]]
+	for i in rows.size():
+		var top:=y+i*19
+		touch_icon(rows[i][0],Vector2(87,top+8))
+		PixelFont.draw(self,Vector2(102,top+3),rows[i][1],GOLD)
+		PixelFont.draw(self,Vector2(184,top+3),rows[i][2],CREAM,1,true,true)
+	PixelFont.centered(self,y+158,"Para correr, arraste o círculo até a borda.",TEAL)
+	PixelFont.centered(self,y+176,"Toque em pausa para salvar a aventura.",CREAM)
+
 ## Lista de comandos com os botões desenhados, a partir da altura y.
 func _draw_controls(y: float) -> void:
+	if touch_hints():
+		_touch_controls(y)
+		return
 	var pad: bool = game.using_pad
 	var rows := [["", "Andar"], ["jump", "Pular duas vezes para o salto duplo"], ["attack", "Atacar"], ["strong", "Golpe forte, segure e solte"], ["dodge", "Rolar para escapar"],
 		["run", "Correr"], ["toy", "Usar o brinquedo"], ["special", "Especial com 10 frutas"]]
@@ -473,7 +529,7 @@ func _high() -> bool:
 
 # Os recortes do lápis e da vacina no atlas de 30 px terminavam antes da ponta.
 # Miniaturas de inventário em pixels inteiros, mantendo a paleta do desenho.
-func _item_icon(kind: String, center: Vector2, small: bool=false) -> void:
+func _item_icon(kind: String, center: Vector2, small: bool=false, canvas: CanvasItem=self) -> void:
 	var index := int(Player.TOYS[kind]["icon"])
 	if kind in ["escudo","suco"]:
 		var unit := 1 if small else 2
@@ -482,7 +538,7 @@ func _item_icon(kind: String, center: Vector2, small: bool=false) -> void:
 			for i in 10:
 				var key: String = shape[j].substr(i,1)
 				if key!=".":
-					draw_rect(Rect2(center+Vector2(i-5,j-5)*unit,Vector2.ONE*unit),{"e":INK,"w":CREAM,"a":TEAL,"r":CORAL}[key])
+					canvas.draw_rect(Rect2(center+Vector2(i-5,j-5)*unit,Vector2.ONE*unit),{"e":INK,"w":CREAM,"a":TEAL,"r":CORAL}[key])
 		return
 	if kind in ["lapis","vacina"]:
 		var n := 9 if small else 17
@@ -507,16 +563,16 @@ func _item_icon(kind: String, center: Vector2, small: bool=false) -> void:
 					r=1 if j==n-4 else 0
 				if outlines:
 					r+=1
-				draw_rect(Rect2(p-Vector2.ONE*r,Vector2.ONE*(2*r+1)),INK if outlines else color)
+				canvas.draw_rect(Rect2(p-Vector2.ONE*r,Vector2.ONE*(2*r+1)),INK if outlines else color)
 				if not outlines and r>0:
-					draw_rect(Rect2(p+Vector2(-r,0),Vector2.ONE),CREAM)
+					canvas.draw_rect(Rect2(p+Vector2(-r,0),Vector2.ONE),CREAM)
 		if kind=="vacina":
 			for j in range(-2,3):
-				draw_rect(Rect2(origin+Vector2(j,-j),Vector2.ONE*2),CORAL)
+				canvas.draw_rect(Rect2(origin+Vector2(j,-j),Vector2.ONE*2),CORAL)
 		return
 	var area := Rect2(index*30,0,30,30)
 	var side := 10 if small else 22
-	draw_texture_rect_region(toys,Rect2(center-Vector2.ONE*(side/2),Vector2.ONE*side),area)
+	canvas.draw_texture_rect_region(toys,Rect2(center-Vector2.ONE*(side/2),Vector2.ONE*side),area)
 
 const NIGHT := Color("211b38")
 const GRAPE := Color("493364")
@@ -667,7 +723,7 @@ func _draw_talk() -> void:
 		top+=13
 	_right(391,y+5,"%d/%d"%[game.talk_i+1,game.talk.size()],SOFT)
 	if game.talk_chars>=text.length():
-		if game.get_meta("touch_ui").enabled:
+		if touch_hints():
 			Moldura.sign(self,"seta",Vector2(380,y+high-13))
 		else:
 			var label:String=game.label("attack")

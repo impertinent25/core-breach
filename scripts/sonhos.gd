@@ -195,6 +195,12 @@ func _draw() -> void:
 	draw_rect(Rect2(left+64,248,1,15),accent)
 	draw_rect(Rect2(left+63,254,3,3),accent)
 	PixelFont.draw(self,Vector2(left+76,244),line[1],Hud.CREAM,2)
+	if shortcut.is_empty():
+		var skip_text:="Toque para pular"
+		Moldura.panel(self,Rect2(7,6,PixelFont.width(skip_text)+25,22),Moldura.NIGHT,Hud.GOLD)
+		Moldura.sign(self,"seta",Vector2(17,17))
+		PixelFont.draw(self,Vector2(27,12),skip_text,Hud.CREAM)
+		return
 	var w:=maxi(15,PixelFont.width(shortcut)+8)
 	var tip:="Pular / Toque"
 	Moldura.panel(self,Rect2(7,6,w+PixelFont.width(tip)+15,22),Moldura.NIGHT,Hud.GOLD)

@@ -275,7 +275,7 @@ func pause_badge(h,g) -> void:
 	Moldura.panel(h,BADGE,Color("423265"),Hud.GOLD)
 	_mid(h,425,50,"Faro da Flor",Hud.GOLD)
 	rating(h,Vector2(425,76),g.point)
-	var w:=Moldura.key(h,Vector2(386,91),g.label("toy"),g.using_pad)
+	var w:=0.0 if h.touch_hints() else Moldura.key(h,Vector2(386,91),g.label("toy"),g.using_pad)
 	_mid(h,roundi(427+w/2),93,"Trilha",Hud.CREAM)
 
 const SCENES := ["parede_p0","parede0_v002","parede_t1","parede_v0","parede_e1","achados_fundo","tunel1","andar1","topo","parede_m0"]
@@ -398,7 +398,7 @@ func draw(h,g) -> void:
 	_mid(h,222,10,title,accent)
 	Moldura.panel(h,ACTION,Color("26546a"),Hud.TEAL)
 	var action_label:String="Luzes" if garden else ("Mirante" if Save.data.luzes.size()==30 else "Refazer")
-	var w:=Moldura.key(h,Vector2(377,7),g.label("toy"),g.using_pad)
+	var w:=0.0 if h.touch_hints() else Moldura.key(h,Vector2(377,7),g.label("toy"),g.using_pad)
 	_mid(h,roundi(424+w/2),10,action_label)
 	Moldura.panel(h,Rect2(0,237,480,33),Color("32214e"),accent)
 	for i in 2:
@@ -410,7 +410,7 @@ func draw(h,g) -> void:
 		rating(h,Vector2(149,253),place)
 	_mid(h,240 if garden else 265,248,label if flash>0 else tips,accent)
 	Moldura.panel(h,Rect2(362,241,112,24),Color("48365c"),Hud.GOLD)
-	w=Moldura.key(h,Vector2(370,246),g.label("jump"),g.using_pad)
+	w=0.0 if h.touch_hints() else Moldura.key(h,Vector2(370,246),g.label("jump"),g.using_pad)
 	_mid(h,roundi(419+w/2),248,"Pular")
 
 	faro.overlay(h,g)

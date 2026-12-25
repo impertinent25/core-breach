@@ -444,7 +444,7 @@ func _finale(delta: float) -> void:
 	_tick_syrup(delta)
 	_tick_core(delta)
 	if g.banner_t <= 0.1:
-		g._show_banner("AS DUAS JUNTAS! %s + %s" % [g.label("attack"), g.label("strong")])
+		g._show_banner("TOQUE NA ESPADA E NO MARTELO JUNTOS!" if g.hud.touch_hints() else "AS DUAS JUNTAS! %s + %s" % [g.label("attack"), g.label("strong")])
 	for k: String in ["attack", "strong"]:
 		if pad.get(k, false):
 			held[k] = t

@@ -23,6 +23,9 @@ static var relaxed := false
 static var still_camera := false
 static var window_width:=0
 static var soft_text:=true
+static var mobile_integer:=false
+static var mobile_lite:=false
+static var fast_mobile:=true
 static var fullscreen:=true
 static var slot: int = 0
 
@@ -47,6 +50,9 @@ static func load_all() -> void:
 	still_camera = f.get_value("jogo","camera",false)
 	window_width=clampi(int(f.get_value("video","largura",0)),0,3840)
 	soft_text=bool(f.get_value("video","suave",true))
+	mobile_integer=bool(f.get_value("video","inteiro_mobile",false))
+	mobile_lite=bool(f.get_value("video","leve_mobile",false))
+	fast_mobile=bool(f.get_value("video","rapido_mobile",true))
 	fullscreen=bool(f.get_value("video","cheia",true))
 	slot = clampi(int(f.get_value("jogo", "espaco", 0)), 0, Save.SLOTS - 1)
 
@@ -68,6 +74,9 @@ static func save() -> void:
 	f.set_value("jogo","camera",still_camera)
 	f.set_value("video","largura",window_width)
 	f.set_value("video","suave",soft_text)
+	f.set_value("video","inteiro_mobile",mobile_integer)
+	f.set_value("video","leve_mobile",mobile_lite)
+	f.set_value("video","rapido_mobile",fast_mobile)
 	f.set_value("video","cheia",fullscreen)
 	f.save(PATH)
 

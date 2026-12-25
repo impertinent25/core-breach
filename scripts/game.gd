@@ -966,7 +966,7 @@ func _film(id: int) -> void:
 	if (cinema.seen & (1 << id)) == 0:
 		cancel_strong()
 		get_meta("touch_ui")._clear()
-		cinema.shortcut = label("attack")
+		cinema.shortcut = "" if hud.touch_hints() else label("attack")
 		cinema.use_pad = using_pad
 		cinema.show_once(id)
 		if cinema.visible:

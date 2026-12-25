@@ -74,7 +74,7 @@ func _mount() -> void:
 	p.set_state(Actor.State.IDLE, "ride")
 	_sync_saddle(0.0)
 	start_x = g.cam_x
-	g._show_banner("SEGURA FIRME! %s PULA, %s DESVIA" % [g.label("jump"), g.label("dodge")])
+	g._show_banner("SETA PARA PULAR, ESCUDO PARA DESVIAR!" if g.hud.touch_hints() else "SEGURA FIRME! %s PULA, %s DESVIA" % [g.label("jump"), g.label("dodge")])
 	g.audio.sfx("vai", 0.0)
 	g.audio.play_music("area1_carrossel")
 	g.goal = {}

@@ -120,7 +120,7 @@ static func _center(h,at:Vector2,s:String,c:Color)->void:
 func _shortcuts(h,g,paused:bool)->void:
 	if not paused and g.mode==0 and h.telas.screen=="" and h.telas.ask=="":
 		Moldura.panel(h,TOP,Color("543371"),PETAL)
-		var w:=Moldura.key(h,TOP.position+Vector2(7,7),g.label("run"),g.using_pad)
+		var w:=0.0 if h.touch_hints() else Moldura.key(h,TOP.position+Vector2(7,7),g.label("run"),g.using_pad)
 		_center(h,TOP.position+Vector2(59+w*0.5,9),"Missões",Hud.CREAM)
 	elif paused and g.mode==2 and h.remap_i<0:
 		Moldura.panel(h,SIDE,VIOLET,PETAL)
@@ -129,7 +129,7 @@ func _shortcuts(h,g,paused:bool)->void:
 			var r:=Rect2(SIDE.position+Vector2(9+i*13,21),Vector2(11,6))
 			h.draw_rect(r.grow(1),Hud.INK)
 			h.draw_rect(r,ICE if progress(i)==BOOK[i][2] else Color("6a5384"))
-		var w:=Moldura.key(h,SIDE.position+Vector2(10,36),g.label("run"),g.using_pad)
+		var w:=0.0 if h.touch_hints() else Moldura.key(h,SIDE.position+Vector2(10,36),g.label("run"),g.using_pad)
 		_center(h,SIDE.position+Vector2(51+w*0.5,38),"Ver",Hud.CREAM)
 	elif not paused and g.mode==2 and timer>0 and current>=0 and g.banner_t<=0 and not g.amizade.active and (not h._mobile() or g.player.bag.is_empty()):
 		var msg:="Missão!   %s   +%d moedas"%[BOOK[current][0],BOOK[current][3]]

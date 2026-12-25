@@ -81,7 +81,14 @@ func _bounce_light(actor: Actor, reflection: Sprite2D, wet: bool) -> void:
 		if value != null:
 			mat.set_shader_parameter(key,value)
 
+# A simulação atualiza estas camadas só a 60 Hz. Reutilize o desenho
+# entre dois passos de física quando o painel apresentar mais quadros.
+var _last_step:=-1
 func _process(_delta: float) -> void:
+	var step:=Engine.get_physics_frames()
+	if step==_last_step and OS.has_feature("mobile"):
+		return
+	_last_step=step
 	visible = g != null and g.mode != 0 and g.mode != 5
 	if not visible:
 		for r in water:

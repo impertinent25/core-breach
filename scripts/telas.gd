@@ -579,7 +579,10 @@ func _action(r: Rect2, what: String, picture: String, text: String, key: String,
 		Moldura._round(h,r.grow(4),Color(1.0,0.78,0.35,0.08+0.08*_pulse()),8)
 	Moldura.panel(h, r, fill, Moldura.GOLD if live else SOFT)
 	var x := r.position.x + 6
-	if key != "":
+	if h.touch_hints():
+		var span:=PixelFont.width(text)+(24 if picture!="" else 0)
+		x=maxf(x,floorf(r.get_center().x-span*0.5)-2)
+	elif key != "":
 		x += Moldura.key(h, Vector2(x, r.position.y + (r.size.y - 16) * 0.5), key, g.using_pad) + 2
 	if picture != "":
 		Moldura.sign(h, picture, Vector2(x + 11, r.position.y + r.size.y * 0.5))
@@ -592,7 +595,9 @@ func _back_button(at: Vector2) -> void:
 	var w := PixelFont.width(_back_name()) + 12.0
 	var r := Rect2(at, Vector2(maxf(w, 20.0) + 52, 18))
 	Moldura.panel(h, r, Color("43324c"), SOFT)
-	var kw := Moldura.key(h, at + Vector2(3, 1), _back_name(), g.using_pad)
+	if h.touch_hints():
+		h.touch_icon("toy_prev",at+Vector2(13,9))
+	var kw := 16.0 if h.touch_hints() else Moldura.key(h, at + Vector2(3, 1), _back_name(), g.using_pad)
 	PixelFont.draw(h, at + Vector2(kw + 8, 4), "Voltar", Hud.CREAM)
 	hot.append([r, "back", 0])
 
@@ -612,8 +617,9 @@ func _draw_main() -> void:
 		Moldura.panel(h,r,Color("493268"),Color("9372ae"))
 		Moldura.pin(h,j,r.position+Vector2(16,18))
 		var label:String="Álbum" if j==0 else "Coleção"
-		PixelFont.draw(h,r.position+Vector2(32,4),label,Hud.CREAM)
-		Moldura.key(h,r.position+Vector2(32,17),g.label("toy" if j==0 else "toy_next"),g.using_pad)
+		PixelFont.draw(h,r.position+Vector2(32,12 if h.touch_hints() else 4),label,Hud.CREAM)
+		if not h.touch_hints():
+			Moldura.key(h,r.position+Vector2(32,17),g.label("toy" if j==0 else "toy_next"),g.using_pad)
 		hot.append([r,"album" if j==0 else "colecao",0])
 	for i in MAIN.size():
 		var on:=i==main_i and ask==""
@@ -735,15 +741,26 @@ func _draw_arms() -> void:
 		if i == demo_c:
 			h.draw_rect(Rect2(X0 + 14, y - 1, 238, 17), LILAC)
 		for c in str(combos[i][0]):
-			x += Moldura.key(h, Vector2(x, y), g.label("strong" if c == "F" else "attack"), g.using_pad) + 1
+			var action:="strong" if c=="F" else "attack"
+			if h.touch_hints():
+				h.touch_icon(action,Vector2(x+7,y+8))
+				x+=16
+			else:
+				x += Moldura.key(h, Vector2(x, y), g.label(action), g.using_pad) + 1
 		PixelFont.draw(h, Vector2(X0 + 86, y + 2), combos[i][1], Hud.GOLD if i == demo_c else Hud.CREAM)
 	var id: String = Armas.ORDER[arm_i]
 	_buy_button(id in Save.data["weapons"], Save.data["weapon"] == id, now["price"], "Usar esta", "")
 
 func _draw_outfits() -> void:
 	_side_panel("ROUPAS")
-	Moldura.key(h, Vector2(X0 + 12, 37), g.label("toy_prev"), g.using_pad)
-	Moldura.key(h, Vector2(X0 + 239, 37), g.label("toy_next"), g.using_pad)
+	if h.touch_hints():
+		for side in [-1,1]:
+			var center:=Vector2(X0+(20 if side<0 else 246),45)
+			h.touch_icon("toy_prev" if side<0 else "toy_next",center)
+			hot.append([Rect2(center-Vector2(11,10),Vector2(22,20)),"tab",posmod(tab+side,TABS.size())])
+	else:
+		Moldura.key(h, Vector2(X0 + 12, 37), g.label("toy_prev"), g.using_pad)
+		Moldura.key(h, Vector2(X0 + 239, 37), g.label("toy_next"), g.using_pad)
 	for i in TABS.size():
 		var r := Rect2(X0 + 34 + i * 68, 38, 64, 14)
 		Moldura.panel(h, r, Color("a73475") if i == tab else Color("43324c"), Moldura.GOLD if i == tab else Color("7a6494"))
@@ -909,7 +926,7 @@ func _draw_slots() -> void:
 		_action(Rect2(100, 228, 140, 24), "ok", "certo", "Usar este", _ok_name(), Color("236250"))
 		var r := Rect2(280, 231, 100, 18)
 		Moldura.panel(h, r, Color("43324c"), SOFT)
-		var kw := Moldura.key(h, r.position + Vector2(3, 1), g.label("toy"), g.using_pad)
+		var kw := floorf((r.size.x-PixelFont.width("Apagar"))*0.5)-8 if h.touch_hints() else Moldura.key(h, r.position + Vector2(3, 1), g.label("toy"), g.using_pad)
 		PixelFont.draw(h, r.position + Vector2(kw + 8, 4), "Apagar", SOFT)
 		hot.append([r, "erase", 0])
 

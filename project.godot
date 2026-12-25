@@ -22,6 +22,11 @@ window/handheld/orientation=0
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 window/stretch/scale_mode="integer"
+window/stretch/scale_mode.mobile="fractional"
+
+[physics]
+
+common/physics_interpolation.mobile=true
 
 [rendering]
 anti_aliasing/quality/msaa_2d=0
