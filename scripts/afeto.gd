@@ -1,9 +1,11 @@
 extends Node2D
 ## Desenhos determinísticos, sem alterar o relógio, colisões nem a sequência aleatória da partida.
+var life
 var game
 var girl
 var wolf
 var sign_layer: Node2D
+var halo: Node2D
 var lit := 0
 var since := -10.0
 var quiet := 0.0
@@ -19,10 +21,16 @@ static func install(g, world: Node2D, player: Node2D, flor: Node2D) -> void:
 	sky.wolf = flor
 	sky.z_index = -5
 	world.add_child(sky)
+	sky.life = preload("res://scripts/guardia.gd").new()
+	sky.life.bind(g,flor)
 	sky.sign_layer = Node2D.new()
 	sky.sign_layer.z_index = 2
 	flor.add_child(sky.sign_layer)
 	sky.sign_layer.draw.connect(sky.draw_sign)
+	sky.halo = Node2D.new()
+	sky.halo.z_index = 470
+	sky.add_child(sky.halo)
+	sky.halo.draw.connect(sky._foreground)
 
 static func danger(mark: Node2D) -> void:
 	# Quatro dentes e uma exclamação. Mantém o tamanho e o tempo do disco original.
@@ -49,7 +57,7 @@ func _process(_delta: float) -> void:
 	if game.rescued > lit:
 		lit = game.rescued
 		since = t
-	position = Vector2(game.cam_x, -game.cam_y)
+	position = Sheets.snap(Vector2(game.cam_x, -game.cam_y))
 	var resting: bool = wolf.anim == "idle" and girl.anim == "idle" and game.enemies.is_empty()
 	quiet = quiet + dt if resting else 0.0
 	hint = Vector2.ZERO
@@ -63,11 +71,13 @@ func _process(_delta: float) -> void:
 				if offset.length() < near:
 					near = offset.length()
 					hint = offset
+	life.update_pose(dt,hint,quiet)
 	sign_layer.queue_redraw()
+	halo.queue_redraw()
 	queue_redraw()
 
 func draw_sign() -> void:
-	if not wolf.body.visible or wolf.sheet != "flor":
+	if not wolf.body.visible or wolf.sheet != "flor" or wolf.seat>0 or game.mode not in [1,2]:
 		return
 	var t: float = game.clock
 	var p := Vector2(0,-28+roundf(sin(t*3.0)))
@@ -80,7 +90,7 @@ func draw_sign() -> void:
 			sign_layer.draw_rect(Rect2(q-Vector2(1,0),Vector2(3,1)),ink)
 			for j in 3:
 				sign_layer.draw_rect(Rect2(q+Vector2(j*2-2,-3),Vector2.ONE),ink)
-	elif quiet > 5.5:
+	elif life.sleeping:
 		for i in 2:
 			var phase := fmod(t*0.55+i*0.5,1.0)
 			var q := (p + Vector2(4+phase*8,9-phase*14)).round()
@@ -89,7 +99,7 @@ func draw_sign() -> void:
 				sign_layer.draw_rect(Rect2(q+Vector2(4-j,j),Vector2.ONE),c)
 			sign_layer.draw_rect(Rect2(q,Vector2(5,1)),c)
 			sign_layer.draw_rect(Rect2(q+Vector2(0,4),Vector2(5,1)),c)
-	elif (quiet > 1.4 and quiet < 4.0) or t-since < 1.6:
+	elif life.delight>0.25 or (quiet > 1.4 and quiet < 4.0) or t-since < 1.6:
 		p.y -= roundf(fmod(t,1.4)*4.0)
 		for row in 5:
 			var w := float([3,4,3,2,1][row])
@@ -99,6 +109,18 @@ func draw_sign() -> void:
 			sign_layer.draw_rect(Rect2(p.x-w,p.y+row,w*2,1),Color("ff8298"))
 		sign_layer.draw_rect(Rect2(p.x-1,p.y,2,1),INK)
 		sign_layer.draw_rect(Rect2(p.x-2,p.y+1,1,1),Color.WHITE)
+
+func _foreground() -> void:
+	_story()
+	_landing()
+	if game.mode==2:
+		for item: Dictionary in game.stars:
+			var sprite: Sprite2D = item.node
+			if sprite.visible:
+				var p := sprite.position-position+Vector2(13,12)
+				var rise := 0.0 if Settings.still_camera else roundf(sin(game.clock*3.5))
+				_spark(p+Vector2(11,-7+rise),GOLD)
+				_spark(p+Vector2(-10,5-rise),Color("fff3cd"))
 
 func _draw() -> void:
 	var t: float = game.clock
@@ -150,3 +172,49 @@ func _dawn(t: float) -> void:
 			if j%5 == 0:
 				draw_rect(Rect2(q-Vector2(2,0),Vector2(5,1)),Color(1,0.95,0.75,alpha))
 				draw_rect(Rect2(q-Vector2(0,2),Vector2(1,5)),Color(1,0.95,0.75,alpha))
+
+func _spark(p: Vector2, c: Color) -> void:
+	p=Sheets.snap(p)
+	halo.draw_rect(Rect2(p-Vector2(2,0)*Sheets.ART,Vector2(5,1)*Sheets.ART),c)
+	halo.draw_rect(Rect2(p-Vector2(0,2)*Sheets.ART,Vector2(1,5)*Sheets.ART),c)
+
+func _story() -> void:
+	if game.mode not in [1,2]:
+		return
+	var w: Vector2 = wolf.position-position
+	if wolf.visible and life.first>0.0 and game.cam_x<55:
+		var k: float = 1.0-life.first/2.1
+		var start: Vector2 = girl.position-position-Vector2(0,22)
+		var end := w-Vector2(0,18)
+		for j in 4:
+			var u := clampf(k*2.6-j*0.12,0.0,1.0)
+			var p := start.lerp(end,u)-Vector2(0,16*sin(PI*u))
+			if not Settings.still_camera:
+				_spark(p,GOLD)
+	if life.fright>0.0 and wolf.visible:
+		for sign_x: int in [-1,1]:
+			var p := Sheets.snap(w+Vector2(10*sign_x,-26))
+			halo.draw_rect(Rect2(p,Vector2(2,5)),GOLD)
+			halo.draw_rect(Rect2(p+Vector2(0,6),Vector2(2,2)),GOLD)
+	if game.coracao!=null and game.coracao.step=="cresce":
+		var k := clampf(game.coracao.t/3.35,0,1)
+		for j in 10:
+			var phi := j*TAU/10.0+(0.0 if Settings.still_camera else k*TAU)
+			_spark(w-Vector2(0,16+17*k)+Vector2.from_angle(phi)*(23+27*k),GOLD)
+
+# Alvo de pouso projetado no piso que fica exatamente sob os pés.
+func _landing() -> void:
+	if game.mode!=2 or not girl.visible or girl.height<8 or girl.riding or girl.dead:
+		return
+	var level: float = Terrain.base
+	for plat: Dictionary in Terrain.plats:
+		if plat.on and absf(girl.world_x-plat.x)<=float(plat.w)*0.5 and absf(girl.world_z-plat.z)<=float(plat.d)*0.5 and plat.top<=girl.ground+girl.height:
+			level=maxf(level,plat.top)
+	if game.trem.active() and game.trem.gap(girl.world_x) and level==Terrain.base:
+		return
+	var p := Sheets.snap(Vector2(girl.world_x,girl.depth_y()-level)-position)
+	for sx: int in [-1,1]:
+		var q := p+Vector2(10*sx,0)
+		var rect := Rect2(q+Vector2(-4 if sx==1 else 0,0),Vector2(5,1.4))
+		halo.draw_rect(rect.grow(Sheets.ART),INK)
+		halo.draw_rect(rect,Color("86edd1") if level>Terrain.base else GOLD)

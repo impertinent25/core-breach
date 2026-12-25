@@ -26,6 +26,7 @@ var called: Dictionary = {}
 ## A calda em três pedaços: a superfície (atrás de quem está de pé), a espuma da beirada e a massa da frente.
 var goo: Polygon2D
 var foam: Polygon2D
+var drops: Node2D
 var pool: Polygon2D
 var gate: Dictionary = {}
 var roof: Dictionary = {}
@@ -61,6 +62,10 @@ func _init(game: Node2D) -> void:
 	pool.color = Color(0.5, 0.88, 0.5)
 	pool.z_index = 100
 	g.world.add_child(pool)
+	drops = Node2D.new()
+	drops.z_index = 102
+	g.world.add_child(drops)
+	drops.draw.connect(_sparkle)
 	pool.visible = false
 	goo.visible = false
 	foam.visible = false
@@ -388,15 +393,18 @@ func _leave(delta: float) -> void:
 
 func _draw_goo(delta: float) -> void:
 	var on: bool = (climbing or at_top) and not flying and not landed and level > -30.0 and g.cam_x < Stage.SHAFT_CAM + 200.0
+	drops.visible = on
+	if on:
+		drops.queue_redraw()
 	for n: Polygon2D in [goo, foam, pool]:
 		n.visible = on
 	if not on:
 		return
 	var back := Actor.FRONT_Y - Actor.Z_MAX * Actor.DEPTH - level
 	var edge := Actor.FRONT_Y - Actor.Z_MIN * Actor.DEPTH - level
-	_sheet(pool, back, edge + 6.0, 1.6, 0.8)
-	_sheet(foam, back, back + 3.0, 1.6, 0.8)
-	_sheet(goo, edge, edge + 260.0, 2.4, 0.55)
+	_sheet(pool, back, edge + 6.0, 3.0, 0.8)
+	_sheet(foam, back, back + 3.0, 3.0, 0.8)
+	_sheet(goo, edge, edge + 260.0, 3.4, 0.55)
 	bub_t -= delta
 	if bub_t <= 0.0 and g.fx.size() < 18:
 		bub_t = 0.35
@@ -405,12 +413,50 @@ func _draw_goo(delta: float) -> void:
 ## Faixa horizontal com a borda de cima ondulada.
 func _sheet(n: Polygon2D, top: float, bottom: float, amp: float, wave: float) -> void:
 	var pts := PackedVector2Array()
-	for i in 31:
-		var w := (sin(i * wave + g.clock * 2.0) + sin(i * wave * 0.46 - g.clock * 1.3)) * amp * 0.5
-		pts.append(Sheets.snap(Vector2(X + 70.0 + i * 14.0, top + w)))
-	pts.append(Vector2(X + 490.0, bottom))
-	pts.append(Vector2(X + 70.0, bottom))
+	for i in 106:
+		var x := X + 70.0 + i * 4.0
+		pts.append(Sheets.snap(Vector2(x, top + _wave(x,amp,wave))))
+	for i in range(105,-1,-1):
+		var x := X + 70.0 + i * 4.0
+		var dy := _wave(x,amp,wave) if n == foam else 0.0
+		pts.append(Sheets.snap(Vector2(x,bottom+dy)))
 	n.polygon = pts
+
+func _wave(x: float, amp: float, wave: float) -> float:
+	var t: float = g.clock
+	return amp * (sin(x*wave*0.10+t*3.0)*0.67+sin(x*0.14-t*2.4)*0.36+sin(x*0.41+t*4.0)*0.15)
+
+func _sparkle() -> void:
+	var back := Actor.FRONT_Y - Actor.Z_MAX * Actor.DEPTH - level
+	var t: float = g.clock
+	# Dois filetes intermitentes escorrem junto aos canos laterais.
+	for j in 2:
+		var edge_x := X + (142.0 if j == 0 else 385.0)
+		var end_y := back + _wave(edge_x,3.0,0.8)
+		var length := 25.0 + 9.0*sin(t*2.5+j)
+		for k in 5:
+			var advance := fposmod(t*1.25+j*0.51+k*0.073,1.0)
+			var h := 2.0+advance*4.5
+			var dy := end_y-length*(1.0-advance*advance)-h
+			var wet := Sheets.snap(Vector2(edge_x+sin(t*2.0+j),dy))
+			drops.draw_rect(Rect2(wet,Vector2(3.33,h)),Color("65ce8e"))
+			drops.draw_rect(Rect2(wet,Vector2(1.33,h)),Color("daffca"))
+		var radius := fposmod(t*15.0+j*7.0,12.0)
+		for side in [-1,1]:
+			drops.draw_rect(Rect2(Sheets.snap(Vector2(edge_x+side*radius,end_y+4.0+radius*0.25)),Vector2(4.0,1.33)),Color("f4ffc7"))
+	for j in 28:
+		var x := X+90.0+fposmod(j*67.0+t*11.0,370.0)
+		var y := back+6.0+(j%5)*6+_wave(x,2.4,0.8)
+		drops.draw_rect(Rect2(Sheets.snap(Vector2(x,y)), Vector2(3+j%6,1.33)),Color("d5ffb3a8"))
+	for j in 18:
+		var f := fposmod(t*0.84+j*0.347,1.0)
+		var x := X+90.0+fposmod(j*53.0,370.0)
+		var y := back+_wave(x,3.0,0.8)
+		var pos := Vector2(x+(f-0.5)*(10 if j%2 else -10),y-f*(1.0-f)*(21+j%5*6))
+		drops.draw_rect(Rect2(Sheets.snap(pos),Vector2(2,2+absf(2*f-1)*2)), Color("bffff1"))
+		if f > 0.76:
+			for side in [-1,1]:
+				drops.draw_rect(Rect2(Sheets.snap(Vector2(pos.x+side*(f-0.76)*21,y+2.0)),Vector2(3,1.33)),Color("efffcd"))
 
 func revive() -> bool:
 	var p: Player = g.player

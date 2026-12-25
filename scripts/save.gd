@@ -98,6 +98,7 @@ static func store() -> bool:
 	if not on:
 		dirty = false
 		return true
+	data = _clean(data)
 	var path := _path(slot)
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:

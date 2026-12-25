@@ -26,6 +26,7 @@ const POSES := {"walk": "walk", "jump": "jump", "bite": "m1", "pounce": "m3", "h
 var g: Node2D
 var mat: ShaderMaterial
 var stand_mat: ShaderMaterial
+var extras: Array[ShaderMaterial] = []
 var pool: Array[Sprite2D] = []
 var used: int = 0
 var ornaments: Array[Dictionary] = []
@@ -48,6 +49,8 @@ func _init(game: Node2D) -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://scripts/espelho.gdshader")
 	stand_mat = mat.duplicate()
+	for i in 2:
+		extras.append(mat.duplicate())
 	for i in 14:
 		var s := Sprite2D.new()
 		s.centered = false
@@ -357,10 +360,22 @@ func draw() -> void:
 			if float(w[0]) < g.cam_x + Stage.VIEW_W and float(w[0]) + float(w[1]) > g.cam_x:
 				rects.append(Rect2(float(w[0]) + 2.0, GLASS_TOP, float(w[1]) - 4.0, GLASS_H))
 		_set_glass(mat, rects)
+		for m in extras:
+			_set_glass(m, rects)
+		_sync_outfit(stand_mat, g.player)
+		_sync_outfit(extras[0], g.player)
+		_sync_outfit(extras[1], g.flor)
 		_mirror_all()
 		_mirror_stands()
 	for i in range(used, pool.size()):
 		pool[i].visible = false
+
+func _sync_outfit(m: ShaderMaterial, actor: Actor) -> void:
+	for key in ["parts","neon","edge","glow","pulse"]:
+		var value = actor.mat.get_shader_parameter(key)
+		if value != null:
+			m.set_shader_parameter(key, value)
+	m.set_shader_parameter("restored", int(Save.data.get("places",1)) >= 6 or int(Save.data.get("clears",0)) > 0)
 
 func _set_glass(m: ShaderMaterial, rects: Array[Rect2]) -> void:
 	var t: Transform2D = g.world.get_global_transform()
@@ -401,7 +416,15 @@ func _reflect_sheet(sheet: String, anim: String, t: float, flip: bool, x: float,
 	i = i % int(a["n"]) if a["loop"] else mini(i, int(a["n"]) - 1)
 	var k := Sheets.ART * grow
 	var ox := float(info["ox"])
-	_put(Sheets.texture(sheet), int(info["cols"]), int(info["rows"]), Sheets.frame_at(a, i), flip, Vector2(ox - float(info["w"]) if flip else -ox, -float(info["oy"])) * k, k, Vector2(x, y), m, order)
+	var tex := Sheets.texture(sheet)
+	var frame := Sheets.frame_at(a, i)
+	if sheet == g.player.sheet and (m == extras[0] or m == stand_mat):
+		tex = g.player.body.texture
+		frame = g.player.body.frame
+	if sheet == "flor" and m == extras[1]:
+		tex = g.flor.body.texture
+		frame = g.flor.body.frame
+	_put(tex, int(info["cols"]), int(info["rows"]), frame, flip, Vector2(ox - float(info["w"]) if flip else -ox, -float(info["oy"])) * k, k, Vector2(x, y), m, order)
 
 func _isis_pose() -> String:
 	return POSES.get(g.player.anim, "idle")
@@ -410,13 +433,18 @@ func _mirror_all() -> void:
 	var p: Player = g.player
 	if p.visible and seq != "entra":
 		var y := _back(p.world_z, p.ground + p.height)
+		var restored := int(Save.data.get("places",1)) >= 6 or int(Save.data.get("clears",0)) > 0
+		var playful := 0.85
+		if restored and not trapped and g.scene_done.has("espelho"):
+			playful += 0.085 * sin(g.clock * 3.0)
+			y -= absf(sin(g.clock * 3.0)) * 3.0
 		if trapped:
 			_reflect_sheet("isis", _isis_pose(), p.anim_t, p.facing < 0, p.world_x, y, 0.85, mat, -8)
 		else:
-			_reflect_sheet(p.sheet, p.anim, p.anim_t, p.flipped(), p.world_x, y, 0.85 * p.grow, mat, -8)
+			_reflect_sheet(p.sheet, p.anim, p.anim_t, p.flipped(), p.world_x, y, playful * p.grow, extras[0], -8)
 	if not trapped:
 		var f: Companion = g.flor
-		_reflect_sheet("flor", f.anim, f.anim_t, f.facing < 0, f.world_x, _back(f.world_z, f.ground + f.height), 0.85, mat, -8)
+		_reflect_sheet("flor", f.anim, f.anim_t, f.facing < 0, f.world_x, _back(f.world_z, f.ground + f.height), 0.85, extras[1], -8)
 	for o in ornaments:
 		if absf(float(o["x"]) - g.cam_x - 160.0) > 200.0:
 			continue
@@ -443,10 +471,10 @@ func _mirror_stands() -> void:
 			continue
 		var x: float = stands[i]["x"]
 		rects.append(Rect2(x - 17.0, base - 73.0, 34.0, 67.0))
-		var away := clampf((p.world_x - STANDS[1]) * 0.09, -9.0, 9.0)
-		var flip := p.facing < 0
+		var away := clampf((p.world_x - STANDS[1]) * 0.075, -5.0, 5.0)
+		var flip := p.flipped()
 		if i == odd:
 			away = -away
 			flip = not flip
-		_reflect_sheet(p.sheet, p.anim, p.anim_t, flip, x + away, base - 10.0 - p.height * 0.6, 0.95, stand_mat, g._order(STAND_Z) + 1)
+		_reflect_sheet(p.sheet, p.anim, p.anim_t, flip, x + away, base - 10.0 - minf(p.height * 0.6,20.0), 0.87, stand_mat, g._order(STAND_Z) + 1)
 	_set_glass(stand_mat, rects)

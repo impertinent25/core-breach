@@ -33,9 +33,9 @@ func run() -> void:
 	t = g.hud.telas
 	await wait_view()
 	for repeat in 2:
-		for i in [0,1,2,3,4,5,6,7]:
+		for i in [0,1,2,3,4,5,6,7,8]:
 			print("main ",i)
-			hit("main",i) if i < 7 else hit("album")
+			hit("main",i) if i < 7 else hit("album" if i == 7 else "colecao")
 			await wait_view()
 			print("screen ",t.screen," ask ",t.ask," paused ",paused)
 			if paused:
@@ -58,6 +58,12 @@ func run() -> void:
 	paused = true
 	g.hud.open_menu()
 	await wait_view()
+	for spot in g.hud.menu_hot:
+		if g.hud.MENU[spot[1]] == "SALVAR JOGO":
+			click_at(spot[0].get_center())
+			break
+	await wait_view()
+	assert(g.hud.save_result.begins_with("SALVO"))
 	for spot in g.hud.menu_hot:
 		if g.hud.MENU[spot[1]] == "VOLTAR AO MENU":
 			click_at(spot[0].get_center())

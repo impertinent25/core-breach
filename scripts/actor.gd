@@ -131,9 +131,11 @@ func sync_view() -> void:
 	var k := Sheets.ART * grow
 	var ox := float(_info["ox"])
 	# "stretch" amassa e estica o corpo a partir dos pés (preparo e soltura de golpe, pouso).
-	var kv := Vector2(k * stretch.x, k * stretch.y)
+	# Não reamostrar as mechas e as orelhas durante um passo ou pouso.
+	var kv := Vector2(k,k) if sheet in ["isis","flor","loba"] else Vector2(k * stretch.x, k * stretch.y)
 	body.scale = kv
 	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * kv - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
+	body.position = Sheets.snap(body.position)
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART

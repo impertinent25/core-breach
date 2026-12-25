@@ -68,6 +68,8 @@ const HOWL_REST := 5.0
 ## Poses que só a Isis tem viram a mais parecida da Maria Flor.
 const FLOR_POSE := {"run": "walk", "fly": "hurt", "down": "hurt", "win": "happy", "squat": "idle", "land": "idle", "stop": "idle", "turn": "walk", "roll": "jump"}
 const TOYS := {
+	"escudo": {"name":"BOLHA ESCUDO","uses":2,"move":"raise","icon":0},
+	"suco": {"name":"SUCO DE ESTRELA","uses":2,"move":"toss","icon":4},
 	"bolhas": {"name": "BOLHAS", "uses": 3, "move": "toss", "icon": 0},
 	"giz": {"name": "GIZ DE CERA", "uses": 2, "move": "raise", "icon": 1},
 	"pato": {"name": "PATINHO", "uses": 2, "move": "toss", "icon": 2},
@@ -82,7 +84,7 @@ const TOYS := {
 const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"]]
 const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 ## Quantos brinquedos diferentes cabem na mochila.
-const BAG_MAX := 7
+const BAG_MAX := 9
 
 signal jumped
 ## Segundo pulo, no ar.
@@ -203,6 +205,8 @@ func _flor_move(kind: String) -> Dictionary:
 
 ## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
 func become(who: String) -> void:
+	flor_finish = ""
+	flor_chain = 0
 	sheet = who
 	_info = Sheets.meta(who)
 	body.texture = Sheets.texture(who)
@@ -227,7 +231,7 @@ func wake_invuln() -> float:
 
 ## Guarda o brinquedo na mochila e já deixa ele na mão. Repetido soma os usos.
 func give_toy(kind: String) -> void:
-	var full := int(TOYS[kind]["uses"])
+	var full := int(TOYS[kind]["uses"]) + Colecao.rank(kind) * (5 if is_weapon(kind) else 1)
 	for i in bag.size():
 		if bag[i]["kind"] == kind:
 			# Arma repetida volta a ficar nova; brinquedo repetido soma os usos.
@@ -457,7 +461,36 @@ func tick(delta: float, pad: Dictionary) -> void:
 	clamp_depth()
 
 ## Maria Flor: mordida em sequência, bote que atravessa e uivo que atordoa. Corre sempre e pula alto.
+var flor_chain := 0
+var flor_finish := ""
+
+func _link_flor(dir: Vector2, heavy: bool) -> void:
+	_face(dir)
+	buf = ""
+	flor_chain += 1
+	var linked := _flor_move("pounce" if heavy else "bite").duplicate()
+	if heavy:
+		flor_finish = "BOTE DA LUA"
+		linked["around"] = true
+		linked["dmg"] = int(linked.dmg)+1
+		linked["z_tol"] = float(linked.z_tol)+4.0
+		linked["lift"] = 190.0
+	elif flor_chain >= 3:
+		flor_finish = "PRESA DE ESTRELA"
+		linked["dmg"] = int(linked.dmg)+2
+		linked["lift"] = 130.0
+		linked["knock"] = 155.0
+		linked["heavy"] = true
+	else:
+		linked["step"] = float(linked.step)*1.25
+	start_move(linked)
+	if not heavy and flor_finish.is_empty():
+		anim_rate = 1.18
+
 func _tick_flor(delta: float, dir: Vector2) -> void:
+	if state != State.ATTACK:
+		flor_chain = 0
+		flor_finish = ""
 	howl_rest = maxf(howl_rest - delta, 0.0)
 	if height > 0.0:
 		if state == State.JUMP and _double():
@@ -488,14 +521,13 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 			if state_t > 0.75:
 				set_state(State.IDLE, "idle")
 			return
-		if buf == "attack" and (f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))):
-			buf = ""
-			_face(dir)
-			start_move(_flor_move("bite"))
+		if buf in ["attack","strong"] and flor_finish.is_empty() and (f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))):
+			_link_flor(dir,buf == "strong")
 		elif anim_done():
 			set_state(State.IDLE, "idle")
 		return
 	if _take("attack"):
+		flor_chain = 1
 		_face(dir)
 		start_move(_flor_move("bite"))
 		return

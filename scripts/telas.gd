@@ -46,6 +46,8 @@ func _init(hud: Hud) -> void:
 		cards.append(load("res://assets/album_v001/%d.png" % i))
 
 ## Áreas clicáveis do quadro desenhado agora: [retângulo, o que é, qual].
+var drawn_screen := ""
+var drawn_ask := ""
 var hot: Array = []
 var hold_t: float = 0.0
 var clicking: bool = false
@@ -129,11 +131,21 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 		return true
 	match screen:
 		"":
-			if extra:
+			if turn != 0:
+				screen = "colecao"
+			elif extra:
 				screen = "album"
 				map_i = 0
 			else:
 				_main(ok, move)
+		"colecao":
+			if back:
+				screen = ""
+			elif ok or extra:
+				var available := mini(3,int(Save.data["places"])/2)
+				Save.data["scarf"] = (int(Save.data["scarf"])+1) % (available+1)
+				Save.store()
+				_beep()
 		"album":
 			if back:
 				screen = ""
@@ -158,6 +170,9 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 
 ## Com o mouse, passar por cima escolhe e clicar confirma. Na loja o primeiro clique mostra e o segundo compra.
 func _mouse(event: InputEventMouse) -> bool:
+	# Um duplo clique não deve ativar um botão antigo na tela recém-aberta.
+	if drawn_screen != screen or drawn_ask != ask:
+		return true
 	if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
 		return false
 	var click: bool = event is InputEventMouseButton and event.pressed
@@ -172,6 +187,8 @@ func _mouse(event: InputEventMouse) -> bool:
 			continue
 		var n: int = spot[2]
 		match what:
+			"colecao":
+				return click and act(false,false,Vector2i.ZERO,1)
 			"album":
 				return click and act(false,false,Vector2i.ZERO,0,true)
 			"ok":
@@ -491,10 +508,14 @@ var demo_gap: float = 0.0
 # --- desenho -------------------------------------------------------------------
 
 func draw() -> void:
+	drawn_screen = screen
+	drawn_ask = ask
 	hot.clear()
 	match screen:
 		"":
 			_draw_main()
+		"colecao":
+			_draw_collection()
 		"album":
 			_draw_album()
 		"mapa":
@@ -566,6 +587,9 @@ func _draw_main() -> void:
 	Moldura.panel(h,Rect2(8,224,94,36), LILAC, Hud.GOLD)
 	PixelFont.draw(h,Vector2(15,236),"ÁLBUM  " + g.label("toy"),Hud.CREAM)
 	hot.append([Rect2(8,224,94,36),"album",0])
+	Moldura.panel(h,Rect2(378,224,94,36),LILAC,Hud.GOLD)
+	PixelFont.draw(h,Vector2(383,236),"COLEÇÃO  "+g.label("toy_next"),Hud.CREAM)
+	hot.append([Rect2(378,224,94,36),"colecao",0])
 	var bob := roundf(sin(h.clock * 2.0) * 2.0)
 	h.draw_texture(h.logo, Vector2(90, 4 + bob))
 	for i in MAIN.size():
@@ -760,8 +784,30 @@ func _draw_map() -> void:
 		PixelFont.draw(h,Vector2(306,236),"CONCLUA A ANTERIOR",Hud.CREAM)
 
 const NOTES := ["O FARO DA FLOR NOS TROUXE ATÉ AQUI.", "A MANIVELA VOLTOU A GIRAR!", "DOIS CORAÇÕES NO MESMO CAVALO.", "A CALDA CHEGOU ATÉ O NARIZ.", "QUAL DE NÓS É O REFLEXO?", "ACHAMOS UMA CANÇÃO ESQUECIDA.", "O TREM TINHA FOME!", "UM PULO DE CADA VEZ.", "O BARÃO MORA NAS NUVENS.", "JUNTAS, ATÉ O CORAÇÃO."]
+func _draw_collection() -> void:
+	h.draw_rect(Rect2(0,0,480,270),Moldura.NIGHT)
+	_back_button(Vector2(9,8))
+	PixelFont.centered(h,8,"COLEÇÃO",Hud.GOLD,2)
+	PixelFont.centered(h,34,"A CADA 5 REPETIDOS, UM NOVO PODER!",Hud.CREAM)
+	for i in Player.TOYS.size():
+		var kind: String = Player.TOYS.keys()[i]
+		var data: Dictionary = Player.TOYS[kind]
+		var known: bool = Save.data["found"].has(kind)
+		var p := Vector2(12+i%3*153,52+i/3*46)
+		var ink := Colecao.color(kind) if known else SOFT
+		Moldura.panel(h,Rect2(p,Vector2(149,42)),LILAC if known else Color("392943"),ink)
+		PixelFont.draw(h,p+Vector2(6,5),data["name"],ink)
+		var amount := "MAX" if Colecao.rank(kind)==4 else "%d/5" % (Colecao.count(kind)%5)
+		PixelFont.draw(h,p+Vector2(6,22),Colecao.label(kind)+"  "+amount if known else "PROCURE NAS CAIXAS",ink)
+	PixelFont.centered(h,195,"ESCUDO   +   FRUTA   +   CURA   +   BOLHAS",Hud.TEAL)
+	var scarf: String = ["ORIGINAL","CEREJA","MENTA","SOL"][Save.data["scarf"]]
+	_action(Rect2(94,214,292,31),"ok","coracao","LENÇO DA FLOR   "+scarf,_ok_name(),LILAC)
+	PixelFont.centered(h,251,"LIBERE LENÇOS NAS PARADAS 02, 04 E 06",Hud.CREAM)
+
 func _draw_album() -> void:
 	h.draw_texture(cards[map_i],Vector2.ZERO)
+	if map_i in Save.data["secrets"]:
+		Moldura.sign(h,"estrela",Vector2(295,16))
 	_back_button(Vector2(8,7))
 	Moldura.panel(h,Rect2(312,5,160,23),Moldura.NIGHT,Hud.GOLD)
 	PixelFont.draw(h,Vector2(327,11),"ÁLBUM   %02d / 10" % (map_i+1),Hud.CREAM)

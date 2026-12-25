@@ -148,6 +148,8 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(hud)
+	for gift in [[395.0,"escudo"],[975.0,"suco"],[1510.0,"escudo"],[2150.0,"suco"],[12880.0,"escudo"],[14380.0,"suco"]]:
+		_add_prop(gift[0],10.0,gift[1])
 	for p in Stage.PROPS:
 		_add_prop(p[0], p[1], p[2])
 	player = Player.new()
@@ -174,8 +176,13 @@ func _ready() -> void:
 	flor = Companion.new()
 	flor.setup(34.0, 32.0)
 	world.add_child(flor)
+	var mundo_vivo = preload("res://scripts/mundo_vivo.gd").new()
+	add_child(mundo_vivo)
+	mundo_vivo.iniciar(self)
 	preload("res://scripts/afeto.gd").install(self, world, player, flor)
-	layer.add_child(preload("res://scripts/toque.gd").new(self))
+	var controls = preload("res://scripts/toque.gd").new(self)
+	layer.add_child(controls)
+	layer.add_child(preload("res://scripts/aventura.gd").new(self,controls))
 	wear_saved()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
@@ -318,7 +325,7 @@ func _build_scenery() -> void:
 	indoor.append(ember)
 	far = _layer(0.25, -40)
 	for t in 5:
-		var s := _picture("fundo", far, Vector2(t * 1350.0, 0))
+		var s := _picture("fundo_v002" if t == 0 else "fundo", far, Vector2(t * 1350.0, 0))
 		s.flip_h = t % 2 == 1      # espelhado, a emenda some
 		indoor.append(s)
 	# Engrenagens girando devagar atrás da mureta.
@@ -366,7 +373,7 @@ func _build_scenery() -> void:
 	for t in Stage.TILES:
 		if Stage.wall_name(t) == "":
 			continue                      # trecho do trem: o cenário corre (ver CenaTrem)
-		var s := _picture(Stage.wall_name(t), world, Vector2(t * 825.0, 0))
+		var s := _picture(Stage.wall_name(t) + ("_v002" if t in [2,3] else ""), world, Vector2(t * 825.0, 0))
 		# A parede da torre é mais alta que a tela: o chão dela é que fica alinhado.
 		s.position.y = 180.0 - s.texture.get_height() * Sheets.ART
 		s.z_index = -10
@@ -401,6 +408,11 @@ func _build_scenery() -> void:
 		tent.visible = false
 		below.append(tent)
 
+# Entrada dos bastidores. O dissolve termina em 20 ticks, inclusive com a câmera parada.
+# No checkpoint a arena já está fechada. A saída e as outras áreas mantêm a curva original.
+var backstage_mix := 0.0
+var sky_mix := 0.0
+var last_sky_x := 0.0
 func _tick_scenery(delta: float) -> void:
 	clock += delta
 	pass_run += delta * 30.0 * prog       # o trilho acelera perto do chefe
@@ -432,6 +444,24 @@ func _tick_scenery(delta: float) -> void:
 	# Céu aberto e lugar fechado trocam em trama, de um lado da tela para o outro.
 	var l := 1.0 - Stage.open_sky(cam_x)
 	var rr := 1.0 - Stage.open_sky(cam_x + VIEW_W)
+	if cam_x < 1080.0:
+		if cam_x >= 940.0:
+			backstage_mix = 1.0
+		elif cam_x >= 780.0:
+			backstage_mix = move_toward(backstage_mix,1.0,delta*3.0)
+		else:
+			backstage_mix = 0.0
+		l = smoothstep(0.20,1.0,backstage_mix)
+		rr = smoothstep(0.0,0.80,backstage_mix)
+	else:
+		# O centro da tela cruza cada portal. A transição tem fim, mesmo em repouso.
+		var target := 1.0 if Stage.open_sky(cam_x+VIEW_W*0.5) <= 0.5 else 0.0
+		sky_mix = target if absf(cam_x-last_sky_x)>VIEW_W else move_toward(sky_mix,target,delta*3.0)
+		l = smoothstep(0.20,1.0,sky_mix)
+		rr = smoothstep(0.0,0.80,sky_mix)
+	if cam_x < 1080.0:
+		sky_mix = backstage_mix
+	last_sky_x = cam_x
 	indoor_mat.set_shader_parameter("left_k", l)
 	indoor_mat.set_shader_parameter("right_k", rr)
 	for n: CanvasItem in indoor:
@@ -778,7 +808,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		hud.open_menu()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
-		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		if full:
 			var usable := DisplayServer.screen_get_usable_rect()
@@ -893,8 +923,17 @@ func start_from(i: int, resume: bool) -> void:
 	if resume:
 		_restore(run)
 	point = i
+	_recover_gear()
 	_snapshot()
 	Save.store()
+
+func _recover_gear() -> void:
+	for kind in ["lapis","agua"]:
+		if Save.data.get("found",{}).has(kind) and not player.bag.any(func(entry: Dictionary) -> bool: return entry["kind"] == kind):
+			var chosen := player.sel if not player.bag.is_empty() else -1
+			player.give_toy(kind)
+			player.sel = chosen
+			player.sync_bag()
 
 func _snapshot() -> void:
 	Save.data["places"] = maxi(int(Save.data["places"]), point + 1)
@@ -903,12 +942,14 @@ func _snapshot() -> void:
 	for b in player.bag:
 		bag.append({"kind": b["kind"], "uses": b["uses"]})
 	Save.data["run"] = {"at": point, "score": score, "lives": maxi(lives, 1), "hp": maxi(player.hp, 1), "meter": player.meter, "coins": coin_count, "stars": star_count,
-		"continues": continues, "best_hits": best_hits, "rescued": rescued, "time": play_time, "bag": bag}
+		"continues": continues, "best_hits": best_hits, "rescued": rescued, "time": play_time, "bag": bag, "selected": player.sel}
 
 func _restore(run: Dictionary) -> void:
 	score = int(run["score"])
 	lives = maxi(int(run["lives"]), 1)
-	player.hp = clampi(int(run["hp"]), player.max_hp / 2, player.max_hp)
+	player.hp = player.max_hp if Settings.relaxed else clampi(int(run["hp"]), player.max_hp / 2, player.max_hp)
+	if Settings.relaxed:
+		lives = maxi(lives,3)
 	player.meter = mini(int(run["meter"]), Player.METER_MAX)
 	coin_count = int(run["coins"])
 	star_count = mini(int(run["stars"]), Stage.STAR_TOTAL)
@@ -918,7 +959,9 @@ func _restore(run: Dictionary) -> void:
 	play_time = float(run["time"])
 	for b in run["bag"]:
 		player.give_toy(b["kind"])
-		player.bag[-1]["uses"] = mini(int(b["uses"]), int(player.bag[-1]["uses"]))
+		var cap := int(Player.TOYS[b["kind"]]["uses"]) + Colecao.rank(b["kind"]) * (5 if Player.is_weapon(b["kind"]) else 1)
+		player.bag[-1]["uses"] = clampi(int(b["uses"]),1,cap * (1 if Player.is_weapon(b["kind"]) else 2))
+	player.sel = int(run.get("selected",player.sel))
 	player.sync_bag()
 
 ## Chegou num ponto novo? Salva a partida dali. Entre um ponto e outro só as moedas vão sendo gravadas.
@@ -929,12 +972,17 @@ func _tick_save(delta: float) -> void:
 	var at := Caminho.reached(self)
 	if at > point and point >= 0:
 		point = at
+		if at in [2,5,8]:
+			var prize_id: String = ["bailarina","fada","astronauta"][[2,5,8].find(at)]
+			if not prize_id in Save.data["outfits"]:
+				Save.data["outfits"].append(prize_id)
+		_recover_gear()
 		if Settings.relaxed:
 			player.hp = player.max_hp
 			lives = maxi(3, lives)
 		_snapshot()
 		Save.store()
-		_show_banner("PROGRESSO SALVO: " + str(Caminho.LIST[at][0]))
+		_show_banner(("PROGRESSO SALVO: " if not Save.dirty else "TENTE SALVAR: ") + str(Caminho.LIST[at][0]))
 		audio.sfx("energia", 0.0)
 	save_t += delta
 	if save_t > 10.0:
@@ -942,7 +990,15 @@ func _tick_save(delta: float) -> void:
 		if Save.dirty:
 			Save.store()
 
+func save_here() -> bool:
+	if mode != Mode.PLAY or player.dead or player.gone or point < 0:
+		return false
+	_snapshot()
+	return Save.store()
+
 func save_now() -> void:
+	if mode == Mode.PLAY and not player.dead and not player.gone and point >= 0:
+		_snapshot()
 	Save.data["best"] = maxi(int(Save.data["best"]), score)
 	Save.store()
 
@@ -992,6 +1048,7 @@ func _begin_play() -> void:
 	go_timer = 2.0
 	if point < 0:
 		point = 0
+		_recover_gear()
 		_snapshot()
 		Save.store()
 
@@ -1347,6 +1404,9 @@ func _player_hits(e: Enemy) -> void:
 	var heavy: bool = m.get("heavy", false)
 	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
 		player.wear("lapis")
+		Colecao.bonus(self,"lapis")
+		m = m.duplicate()
+		m["dmg"] += Colecao.power("lapis",point)
 	e.take_hit(player.world_x, coracao.judge(e, _move_kind(m), espelho.judge(e, _move_kind(m), m["dmg"])), m["knock"], m["lift"], m.get("kill", ""))
 	_impact(x, y, e.z_index, heavy, m["sound"])
 	if player.is_special():
@@ -1427,6 +1487,8 @@ func _on_isis_attack(a: Actor) -> void:
 	if a.move.get("heavy", false) and not spec:
 		audio.say("isis", "v_isis_golpe", 0.45)
 	elif a.anim == "inject":
+		Colecao.bonus(self,"vacina")
+		player.invuln = maxf(player.invuln,0.1*Colecao.power("vacina",point))
 		audio.say("isis", "v_isis_vacina", 0.9)
 	if spec and int(a.move["from"]) < 99:
 		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
@@ -1478,27 +1540,41 @@ func _on_special_burst() -> void:
 # --- brinquedos --------------------------------------------------------
 
 func _on_toy(kind: String) -> void:
+	var base_kind := kind.trim_prefix("onda_")
+	Colecao.bonus(self,base_kind)
+	var power := Colecao.power(base_kind,point)
+	if kind == "escudo":
+		player.invuln = maxf(player.invuln,3.0+power*0.5)
+		_pop_bubbles(player.world_x,player.feet_y()-12,player.z_index,8)
+		audio.sfx("bolha")
+		return
+	if kind == "suco":
+		player.hp = mini(player.max_hp,player.hp+4+power)
+		player.meter = mini(Player.METER_MAX,player.meter+3+power)
+		_stars(player.world_x,player.feet_y()-20,player.z_index,8)
+		audio.sfx("fruta")
+		return
 	audio.say("isis", "v_isis_" + kind, 0.8)
 	var f := player.facing
 	var z := player.world_z
 	match kind:
 		"bolhas":
 			audio.sfx("bolha")
-			for i in 3:
+			for i in 3 + power:
 				_add_shot("bolha", "fx_bolhinha", player.world_x + f * 16.0, z + (i - 1) * 10.0, 22.0, {"vx": f * (86.0 + i * 16.0), "life": 1.7})
 		"giz":
-			_add_shot("rabisco", "fx_rabisco", player.world_x + f * 26.0, z, 0.0, {"vx": f * 120.0, "life": 3.4, "hit": {}})
+			_add_shot("rabisco", "fx_rabisco", player.world_x + f * 26.0, z, 0.0, {"vx": f * (120.0+power*8), "life": 3.4+power*0.3, "hit": {}})
 			_stars(player.world_x + f * 26.0, player.feet_y() - 14.0, player.z_index, 6)
 		"pato":
 			var x := clampf(player.world_x + f * 58.0, cam_x + 34.0, cam_x + VIEW_W - 34.0)
-			var s := _add_shot("pato", "fx_pato", x, z, 230.0, {"vy": -120.0, "life": 9.0, "landed": false})
+			var s := _add_shot("pato", "fx_pato", x, z, 230.0, {"vy": -120.0-power*30, "life": 9.0, "landed": false})
 			var sh := Sheets.sprite("shadow")
 			world.add_child(sh)
 			s["shadow"] = sh
 		"agua":
 			# Esguicho curto nos dois primeiros tiros; o terceiro é um jatão que atravessa a fila.
 			var big := player.anim == "w2"
-			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 10.0, z, 24.0, {"vx": f * (300.0 if big else 240.0), "life": 0.9 if big else 0.6, "hit": {}})
+			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 10.0, z, 24.0, {"vx": f * ((300.0 if big else 240.0)+power*25), "life": 0.9 if big else 0.6, "hit": {}})
 			if player.move.get("up", false):
 				# Tiro para cima: sobe em diagonal, feito para os voadores.
 				s["vx"] = f * 170.0
@@ -1518,7 +1594,7 @@ func _on_toy(kind: String) -> void:
 			shake = maxf(shake, 1.5)
 		"ioio":
 			audio.sfx("ioio")
-			_add_shot("ioio", "fx_ioio", player.world_x, z, 20.0, {"life": 0.62, "dir": f, "hit": {}})
+			_add_shot("ioio", "fx_ioio", player.world_x, z, 20.0, {"life": 0.62+power*0.04, "dir": f, "hit": {}})
 
 ## Bola de sorvete de quem ataca de longe: voa reta e dá para desviar andando para o fundo ou pulando.
 func _on_enemy_shot(e: Enemy) -> void:
@@ -1942,6 +2018,8 @@ func _add_item(kind: String, x: float, z: float, h: float) -> void:
 	else:
 		s = Sheets.sprite("brinquedos")
 		s.frame = int(Player.TOYS[kind]["icon"])
+		if kind in ["suco","escudo"]:
+			s.modulate = Color("ff8d74") if kind == "suco" else Color("59ffe3")
 	world.add_child(s)
 	items.append({"g": player.ground if player.ground > 60.0 else 0.0, "node": s, "kind": kind, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "h": h, "v": 130.0, "vx": randf_range(-40.0, 40.0) if kind in ["fruta", "moeda"] else 0.0, "t": 0.0})
 
@@ -2008,9 +2086,14 @@ func _pick(it: Dictionary) -> void:
 		player.hp = mini(player.hp + 6, player.max_hp)
 		_add_fx("fx_heart", player.world_x, player.feet_y() - 56.0, 500, {"fps": 5.0, "life": 1.0, "vy": -14.0})
 	else:
+		var grew := Colecao.collect(kind)
 		player.give_toy(kind)
 		audio.say("isis", "v_isis_pega", 0.8)
-		_show_banner("BRINQUEDO: " + str(Player.TOYS[kind]["name"]))
+		var title := "ARMA " if Player.is_weapon(kind) else ""
+		_show_banner(("SUBIU! " if grew else title)+str(Player.TOYS[kind]["name"])+" "+Colecao.label(kind))
+		if grew:
+			_stars(player.world_x,player.feet_y()-30,player.z_index,8)
+			Save.store()
 
 func _show_banner(text: String) -> void:
 	banner = text
@@ -2082,7 +2165,11 @@ func _tick_fx(delta: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	if not locked and not trilho.active and not poco.flying and not espelho.busy() and not torre.busy() and not coracao.busy():
-		var target := clampf(player.world_x - 124.0, 0.0, Stage.WIDTH - VIEW_W)
+		# Dê espaço à frente das plataformas sem afastar a câmera por frações de pixel.
+		var lead := 0.0
+		if not Settings.still_camera and not trem.active():
+			lead = 15.0*smoothstep(18.0,72.0,player.vel.x)
+		var target := clampf(player.world_x - 124.0 + lead, 0.0, Stage.WIDTH - VIEW_W)
 		if wave < Stage.WAVES.size():
 			target = minf(target, float(Stage.WAVES[wave]["cam"]))
 		if wave == 4 and not trilho.over:
@@ -2108,6 +2195,9 @@ func _update_camera(delta: float) -> void:
 		else:
 			cam_foot = clampf(cam_foot, foot - 52.0, foot)
 		up = maxf((Terrain.base if poco.flying else cam_foot) - 14.0, 0.0)
+	if not Settings.still_camera and not poco.climbing and not poco.at_top and not poco.flying and not trem.active() and not torre.busy() and not coracao.busy() and not trilho.active:
+		var head := player.feet_y() - player.height - player.body_height
+		up = clampf(40.0-head,0.0,30.0)
 	if trem.lift >= 0.0 and not trem.over:
 		up = maxf(player.ground - 6.0, 0.0)
 	cam_y = lerpf(cam_y, up, minf(1.0, delta * (6.0 if poco.flying else 3.5)))
@@ -2347,6 +2437,11 @@ func _tick_course(delta: float) -> void:
 			_add_fx("fx_star", d["at"].x, d["at"].y, 500, {"fps": 8.0, "life": 0.35, "vy": -40.0})
 	for d in _sweep(stars, Vector2(13, 12), 7.0, 17.0):
 		star_count += 1
+		# A estrela escondida vira uma lembrança permanente de cada parada.
+		if point >= 0 and not point in Save.data["secrets"]:
+			Save.data["secrets"].append(point)
+			earn(15)
+			Save.store()
 		earn(10)
 		score += 1000
 		audio.sfx("energia", 0.0)
