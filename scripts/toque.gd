@@ -1,12 +1,14 @@
 extends Node2D
 ## Interface de toque isolada. Coordenadas do próprio viewport, inclusive com barras laterais.
 const PLAY := 2
-# Arco fixo à direita. A mochila continua ao alcance mesmo com o direcional pressionado.
+# Os discos ocupam 72% do diâmetro original. A margem sensível de cada
+# botão continua independente, inclusive no espaço entre dois ícones.
+const SIZE := 0.72
 const BUTTONS := {
-	"attack": Vector3(407,226,27), "jump": Vector3(448,180,23),
-	"dodge": Vector3(364,172,21), "special": Vector3(411,135,21),
-	"strong": Vector3(348,227,22), "pause": Vector3(452,83,18),
-	"toy_prev": Vector3(284,143,17), "toy": Vector3(305,188,23), "toy_next": Vector3(327,143,17)
+	"attack": Vector3(431,234,27), "jump": Vector3(451,175,23),
+	"dodge": Vector3(392,179,21), "special": Vector3(410,129,21),
+	"strong": Vector3(371,239,22), "pause": Vector3(453,73,18),
+	"toy_prev": Vector3(319,145,17), "toy": Vector3(333,194,23), "toy_next": Vector3(362,133,17)
 }
 const WHITE := Color("fffaf2")
 const SHADE := Color("120e27cf")
@@ -23,6 +25,34 @@ var previous_mode := -1
 var _last_layout: Array=[]
 var _last_transform:=Transform2D.IDENTITY
 var _last_step:=-1
+var _glass: Node2D
+
+# Uma leitura compartilhada da tela, sem mipmaps. Só os discos recebem
+# o efeito. Ícones e contornos são desenhados por cima, sem desfoque.
+func _frosted_controls() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not _glass:
+		var frost := ShaderMaterial.new()
+		frost.shader = preload("res://scripts/vidro_toque.gdshader")
+		_glass = Node2D.new()
+		_glass.show_behind_parent = true
+		add_child(_glass)
+		for a in ["pad"] + BUTTONS.keys():
+			var disk := ColorRect.new()
+			disk.name = a
+			disk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			disk.material = frost
+			_glass.add_child(disk)
+	for disk: ColorRect in _glass.get_children():
+		var a := str(disk.name)
+		var pad := a=="pad"
+		disk.visible = pad or _available(a)
+		if not disk.visible:
+			continue
+		var radius := (39.0 if pad else float(BUTTONS[a].z))*SIZE
+		disk.size = Vector2.ONE*radius*2
+		disk.position = (_pad() if pad else _center(a))-disk.size*0.5
 
 func _init(g) -> void:
 	game = g
@@ -85,16 +115,17 @@ func _process(_dt: float) -> void:
 	var layout:=[p.toy,p.toy_uses,p.is_flor(),p.bag.is_empty(),p.meter>=p.METER_MAX,edges,PixelFont.smooth,transform_now]
 	if layout!=_last_layout:
 		_last_layout=layout
+		_frosted_controls()
 		if not fingers.is_empty():
 			_sync()
 		queue_redraw()
 
 func _pad() -> Vector2:
-	return Vector2(55+edges.x,213-edges.w)
+	return Vector2(46+edges.x,224-edges.w)
 
 func _center(a: String) -> Vector2:
 	var b: Vector3 = BUTTONS[a]
-	return Vector2(b.x-edges.z,maxf(edges.y+b.z,b.y-(0.0 if a=="pause" else edges.w)))
+	return Vector2(b.x-edges.z,maxf(edges.y+b.z,b.y-(maxf(0.0,edges.w-14.0) if a=="pause" else edges.w)))
 
 func _available(a: String) -> bool:
 	if a.begins_with("toy") and game.player.is_flor():
@@ -242,29 +273,31 @@ static func icon(canvas: CanvasItem, action: String, ink: Color, w: float) -> vo
 func _button(a: String) -> void:
 	var p := _center(a)
 	var held := active.has(a)
-	var r := float(BUTTONS[a].z) - (1.5 if held else 0.0)
+	var r := float(BUTTONS[a].z)*SIZE - (0.9 if held else 0.0)
 	var accent: Color = ACCENT.get(a,WHITE)
 	if a == "toy":
 		accent = Colecao.color(game.player.toy)
 	var ready: bool = a=="special" and game.player.meter >= game.player.METER_MAX
-	draw_circle(p,r,Color("291c395e") if not held else Color(accent,0.56),true,-1,true)
-	_ring(p,r,SHADE,2.7)
-	_ring(p,r,accent if held or ready else Color(WHITE,0.74),1.25)
+	draw_circle(p,r,Color("21172f56") if not held else Color(accent,0.56),true,-1,true)
+	_ring(p,r,Color("100e2285"),2.1)
+	_ring(p,r,accent if held or ready else Color(WHITE,0.71),1.0)
 	if ACCENT.has(a) or a == "toy":
-		draw_arc(p,r-3.0,-2.54,-0.60,28,accent,1.6,true)
+		draw_arc(p,r-2.5,-2.54,-0.60,28,accent,1.25,true)
 	if held or ready:
-		_ring(p,r+3,Color(accent,0.85),1.4)
+		_ring(p,r+2.2,Color(accent,0.76),1.1)
 	if a == "toy":
 		var player: Player = game.player
-		draw_circle(p,r-4,Color("211939b0"))
-		game.hud._item_icon(player.toy,p-Vector2(0,3),false,self)
+		draw_circle(p,r-2,Color("2119397f"),true,-1,true)
+		draw_set_transform(p-Vector2(0,3),0,Vector2.ONE*0.85)
+		game.hud._item_icon(player.toy,Vector2.ZERO,false,self)
+		draw_set_transform(Vector2.ZERO)
 		var amount := str(player.toy_uses)
 		var half := ceilf(PixelFont.width(amount)*0.5)
-		var tag := p+Vector2(0,13)
+		var tag := p+Vector2(0,10)
 		draw_rect(Rect2(tag-Vector2(half+4,6),Vector2(half*2+8,13)),SHADE)
 		PixelFont.draw(self,tag-Vector2(half,5),amount,WHITE)
 		return
-	var scale_icon := clampf(r/21.0,0.68,1.20)
+	var scale_icon := clampf(r/19.5,0.65,1.1)
 	draw_set_transform(p+Vector2(0,1),0,Vector2.ONE*scale_icon)
 	icon(self,a,SHADE,3.8)
 	draw_set_transform(p,0,Vector2.ONE*scale_icon)
@@ -275,17 +308,17 @@ func _draw() -> void:
 	if not enabled or game.mode != PLAY or get_tree().paused:
 		return
 	var p := _pad()
-	draw_circle(p,39,Color("21192f45"),true,-1,true)
-	_ring(p,39,SHADE,2.4)
-	_ring(p,39,Color("fff6ed99"),1.15)
+	draw_circle(p,39*SIZE,Color("21192f42"),true,-1,true)
+	_ring(p,39*SIZE,SHADE,1.9)
+	_ring(p,39*SIZE,Color("fff6ed99"),1.0)
 	for i in 4:
-		draw_set_transform(p,i*PI/2)
+		draw_set_transform(p,i*PI/2,Vector2.ONE*SIZE)
 		_stroke(self,[-4,-29,0,-33,4,-29],Color("fff7eead"),1.7)
 	draw_set_transform(Vector2.ZERO)
-	var knob := p+direction
-	draw_circle(knob,16,Color("f7f8ff43") if stick==-1 else Color("a4eaff8c"),true,-1,true)
-	_ring(knob,16,SHADE,2.6)
-	_ring(knob,16,Color("ffffffcd"),1.3)
+	var knob := p+direction*SIZE
+	draw_circle(knob,16*SIZE,Color("f7f8ff43") if stick==-1 else Color("a4eaff8c"),true,-1,true)
+	_ring(knob,16*SIZE,SHADE,1.9)
+	_ring(knob,16*SIZE,Color("ffffffcd"),1.0)
 	for a: String in BUTTONS:
 		if _available(a):
 			_button(a)

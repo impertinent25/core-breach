@@ -156,7 +156,9 @@ func _ready() -> void:
 	star_count = Save.data.luzes.size()
 	_setup_input()
 	Input.joy_connection_changed.connect(_on_joy)
-	using_pad = not Input.get_connected_joypads().is_empty()
+	# Certos celulares registram o teclado virtual como controle. Só
+	# um botão pressionado deve substituir as dicas de toque no celular.
+	using_pad = not OS.has_feature("mobile") and not Input.get_connected_joypads().is_empty()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	audio = GameAudio.new()
 	add_child(audio)
@@ -306,12 +308,14 @@ func label(action: String) -> String:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
 		using_pad = true
-	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.6:
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.6 and (using_pad or not OS.has_feature("mobile")):
 		using_pad = true
 	elif event is InputEventKey and event.pressed:
 		using_pad = false
 
 func _on_joy(device: int, connected: bool) -> void:
+	if OS.has_feature("mobile") and not using_pad:
+		return
 	if not connected and using_pad:
 		cancel_strong()
 	if connected:

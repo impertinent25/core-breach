@@ -37,8 +37,25 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	if DisplayServer.get_name() != "headless":
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("user://toque.png")
+		g.video.mobile = true
+		Settings.mobile_integer = false
+		for size in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2400,1080),Vector2i(2772,1280)]:
+			root.mode = Window.MODE_WINDOWED
+			root.size = size
+			for lite in [false,true]:
+				Settings.mobile_lite = lite
+				g.video._mobile_apply()
+				await process_frame
+				await process_frame
+				await RenderingServer.frame_post_draw
+				for action in touch.BUTTONS:
+					var pt: Vector2 = touch._center(action)
+					var rad: float = touch.BUTTONS[action].z + 4.0
+					assert(pt.x-rad>=0 and pt.x+rad<=480 and pt.y-rad>=0 and pt.y+rad<=270)
+					assert(touch._hit(pt)==action)
+				print("TOQUE ",root.size," lite=",lite)
+				if OS.get_cmdline_user_args().has("shots"):
+					root.get_texture().get_image().save_png("user://toque_%d_%d.png"%[size.x,int(lite)])
 	g.player.give_toy("escudo")
 	var initial: int = g.player.toy_uses
 	await process_frame
@@ -98,5 +115,9 @@ func run() -> void:
 	finger(1,touch._center("pause"))
 	assert(paused and not Input.is_action_pressed("jump"))
 	paused = false
+	g.queue_free()
+	await process_frame
+	await process_frame
+	await create_timer(0.55,true,false,true).timeout
 	print("TOQUE_V025_OK")
 	quit()
