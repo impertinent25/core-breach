@@ -74,6 +74,7 @@ func active() -> bool:
 
 ## Chega por trás da cortina de nuvens, que termina de abrir aqui dentro.
 func enter() -> void:
+	g.cinema.warm(2)
 	step = "chega"
 	t = 0.0
 	g.cam_x = X

@@ -854,7 +854,7 @@ func _physics_process(delta: float) -> void:
 		_reset_costume()
 		var prev_cell := cinema.cell
 		cinema.tick(delta)
-		if cinema.visible and prev_cell < 24 and cinema.cell >= 24:
+		if cinema.visible and prev_cell < cinema.REPLY and cinema.cell >= cinema.REPLY:
 			var reply: Array = cinema.FALAS[cinema.shot][1]
 			audio.react(reply[0],str(reply[1]).to_upper())
 		return
@@ -870,6 +870,8 @@ func _physics_process(delta: float) -> void:
 	var confirm: bool = pad.get("attack", false) or pad.get("jump", false)
 	match mode:
 		Mode.TITLE:
+			if mode_t>=0.1:
+				cinema.warm(0)
 			# O menu principal é da HUD (ver Hud._title_input); aqui as duas só ficam à vontade.
 			if hud.telas.screen == "armas":
 				_tick_shop(delta)
@@ -1200,6 +1202,8 @@ func earn(n: int) -> void:
 	coin_pop = 0.25
 
 func _begin_play() -> void:
+	if cinema.queued==0:
+		cinema.discard()
 	dupla.cancel()
 	dupla.misses = 0
 	dupla.rest = 0.0
@@ -1415,6 +1419,8 @@ func _revive() -> void:
 # --- ondas -------------------------------------------------------------
 
 func _tick_waves() -> void:
+	if wave==3 and not locked:
+		cinema.warm(1)
 	if wave >= Stage.WAVES.size():
 		return
 	if not locked:
@@ -1448,6 +1454,7 @@ func _tick_waves() -> void:
 		wave += 1
 		if wave >= Stage.WAVES.size():
 			audio.play_music("")
+			cinema.warm(3)
 			_start_talk(Stage.ENDING, _finish_stage)
 			return
 		if wave in [10, 11]:

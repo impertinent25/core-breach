@@ -5,7 +5,7 @@ func _init() -> void:
 	run.call_deferred()
 
 func run() -> void:
-	var target := ProjectSettings.globalize_path("res://../provas_v003/"+OS.get_cmdline_user_args()[0])
+	var target := ProjectSettings.globalize_path("res://../provas_v022/"+OS.get_cmdline_user_args()[0])
 	assert(not DirAccess.dir_exists_absolute(target))
 	assert(DirAccess.make_dir_recursive_absolute(target)==OK)
 	var layer := CanvasLayer.new()
@@ -14,11 +14,11 @@ func run() -> void:
 	layer.add_child(cinema)
 	for i in 4:
 		cinema.show_once(i)
-		for j in 48:
+		for j in cinema.FRAMES:
 			await RenderingServer.frame_post_draw
 			var img := root.get_texture().get_image()
 			assert(img.get_size()==Vector2i(480,270))
-			assert(img.save_png(target+"/%04d.png"%(i*48+j))==OK)
-			cinema.tick(0.125)
+			assert(img.save_png(target+"/%04d.png"%(i*cinema.FRAMES+j))==OK)
+			cinema.tick(1.0/cinema.FPS)
 	print("CAPTURA_OK")
 	quit()
