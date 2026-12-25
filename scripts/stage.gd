@@ -62,17 +62,17 @@ static func zone_of(cam: float) -> int:
 const WAVES := [
 	# --- 1. portão e feira ---
 	{"cam": 40.0, "groups": [
-		[["bocejo", "D", 16.0], ["bocejo", "D", 38.0], ["bolinha", "T", 28.0]],
-		[["rodinha", "D", 12.0], ["bocejo", "E", 40.0]]]},
+		[["bocejo", "D", 16.0], ["mordeficha", "D", 38.0], ["bolinha", "T", 28.0]],
+		[["rodinha", "D", 12.0], ["pisca", "E", 40.0]]]},
 	{"cam": 640.0, "groups": [
-		[["pipoca", "T", 12.0], ["pipoca", "T", 30.0], ["pipoca", "T", 44.0], ["bocejo", "D", 26.0]],
+		[["pipoca", "T", 12.0], ["pipoca", "T", 30.0], ["pipoca", "T", 44.0], ["caramelo", "D", 26.0]],
 		[["gelado", "D", 30.0], ["rodinha", "E", 14.0], ["algodao", "D", 24.0]]]},
 	# --- 2. bastidores do carrossel ---
 	{"cam": 1190.0, "talk": [
 		[0, "ISIS", "MORCEGOMAS! SOBE NO ANDAIME E BATE!"],
 		[1, "MARIA FLOR", "AU! (A SOMBRA MOSTRA ONDE ELES ESTÃO.)"]],
 		"groups": [
-		[["morcegoma", "T", 14.0], ["morcegoma", "T", 40.0], ["pirulito", "D", 28.0]]]},
+		[["morcegoma", "T", 14.0], ["morcegoma", "T", 40.0], ["rodaranha", "D", 28.0]]]},
 	{"cam": 1880.0, "talk": [
 		[1, "MARIA FLOR", "GRRR! (CHEIRO DE GRAXA: É A DONA MANIVELA!)"],
 		[0, "ISIS", "A ESTRELA DELA! É DO CHAVEIRO DA MAMÃE!"]],
@@ -95,7 +95,7 @@ const WAVES := [
 		[1, "MARIA FLOR", "AU AU! (CALMA! AGORA QUEM LUTA SOU EU!)"]],
 		"groups": [
 		[["pipoca", "D", 14.0], ["pipoca", "D", 38.0], ["bolinha", "E", 26.0]],
-		[["bocejo", "D", 26.0], ["rodinha", "E", 20.0]]]},
+		[["suspiro", "D", 26.0], ["rodinha", "E", 20.0]]]},
 	{"cam": 13960.0, "talk": [
 		[0, "ISIS", "É A MADAME REFLEXO! ELA IMITA TUDO!"],
 		[1, "MARIA FLOR", "GRRR! (ENTÃO EU MUDO DE GOLPE TODA HORA!)"]],
