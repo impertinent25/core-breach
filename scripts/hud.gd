@@ -422,15 +422,15 @@ func _draw_status() -> void:
 		PixelFont.draw(self, Vector2(217, 9), "?", Color("7a6a8c"))
 	var pts := "%06d" % game.score
 	var pw := PixelFont.width(pts, 2)
-	Moldura.panel(self, Rect2(W - 12 - pw, 4, pw + 8, 18), Color("2b2036"), Moldura.GOLD)
+	Moldura.panel(self, Rect2(W - 12 - pw, 4, pw + 8, 22), Color("2b2036"), Moldura.GOLD)
 	PixelFont.draw(self, Vector2(W - 8 - pw, 4 - (2 if score_pop > 0.12 else 0)), pts, GOLD if score_pop > 0.0 else CREAM, 2)
 	var chief: Enemy = game.boss()
 	if chief != null:
 		_draw_boss(chief)
 	elif game.last_enemy_t > 0.0 and is_instance_valid(game.last_enemy):
 		var e: Enemy = game.last_enemy
-		PixelFont.draw(self, Vector2(W - 6 - PixelFont.width(e.display_name()), 25), e.display_name(), GOLD)
-		_bar(Vector2(W - 98, 38), 90, 4, float(e.hp) / e.max_hp, CORAL)
+		PixelFont.draw(self, Vector2(W - 6 - PixelFont.width(e.display_name()), 28), e.display_name(), GOLD)
+		_bar(Vector2(W - 98, 40), 90, 4, float(e.hp) / e.max_hp, CORAL)
 	_draw_progress()
 	if game.hits >= 3:
 		var n := str(game.hits)

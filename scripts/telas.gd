@@ -595,7 +595,7 @@ func _side_panel(title: String) -> void:
 	h.draw_rect(Rect2(0, 0, Hud.W, Hud.H), Color(Hud.INK, 0.25))
 	Moldura.frame(h, Rect2(X0 + 8, 12, 250, 248), h.clock, Moldura.NIGHT)
 	PixelFont.draw(h, Vector2(X0 + 22, 14), title, Hud.GOLD, 2)
-	_wallet(462, 14, int(Save.data["wallet"]), Hud.GOLD, 2)
+	_wallet(452, 14, int(Save.data["wallet"]), Hud.GOLD, 2)
 	_back_button(Vector2(8, 8))
 
 ## Cartão da loja: fundo, preço com a barra enchendo, e a marca do que já é dela.
@@ -612,8 +612,8 @@ func _card_state(r: Rect2, mine: bool, using: bool, price: int) -> void:
 	elif not mine:
 		h.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 14), Vector2(r.size.x, 14)), Color(Hud.INK, 0.78))
 		var w := PixelFont.width(str(price))
-		PixelFont.draw(h, r.position + Vector2(r.size.x - w - 3, r.size.y - 15), str(price), Hud.GOLD if rich else Hud.CREAM)
-		h.draw_texture_rect_region(h.coin, Rect2(r.position + Vector2(r.size.x - w - 24, r.size.y - 20), Vector2(24, 24)), Rect2(0, 0, 24, 24))
+		PixelFont.draw(h, r.position + Vector2(r.size.x - w - 3, r.size.y - 16), str(price), Hud.GOLD if rich else Hud.CREAM)
+		h.draw_texture_rect_region(h.coin, Rect2(r.position + Vector2(r.size.x - w - 25, r.size.y - 23), Vector2(24, 24)), Rect2(0, 0, 24, 24))
 		Moldura.fill_bar(h, Rect2(r.position + Vector2(1, r.size.y - 3), Vector2(r.size.x - 2, 2)), float(Save.data["wallet"]) / price)
 		if rich:
 			Moldura.sign(h, "presente", r.position + Vector2(r.size.x - 8, 7 - absf(sin(h.clock * 3.0 + r.position.x)) * 3.0))
