@@ -797,6 +797,8 @@ func _draw_collection() -> void:
 		var ink := Colecao.color(kind) if known else SOFT
 		Moldura.panel(h,Rect2(p,Vector2(149,42)),LILAC if known else Color("392943"),ink)
 		PixelFont.draw(h,p+Vector2(6,5),data["name"],ink)
+		if known:
+			preload("res://scripts/raridade_fx.gd").badge(h,p+Vector2(122,15),kind,25)
 		var amount := "MAX" if Colecao.rank(kind)==4 else "%d/5" % (Colecao.count(kind)%5)
 		PixelFont.draw(h,p+Vector2(6,22),Colecao.label(kind)+"  "+amount if known else "PROCURE NAS CAIXAS",ink)
 	PixelFont.centered(h,195,"ESCUDO   +   FRUTA   +   CURA   +   BOLHAS",Hud.TEAL)

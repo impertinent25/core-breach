@@ -14,6 +14,7 @@ const FALLS := [1450.0]
 var mode: Mode = Mode.TITLE
 var player: Player
 var flor: Companion
+var dupla := preload("res://scripts/dupla.gd").new()
 var enemies: Array[Enemy] = []
 var props: Array[Dictionary] = []
 var items: Array[Dictionary] = []
@@ -184,6 +185,8 @@ func _ready() -> void:
 	var mundo_vivo = preload("res://scripts/mundo_vivo.gd").new()
 	add_child(mundo_vivo)
 	mundo_vivo.iniciar(self)
+	preload("res://scripts/parque_vivo.gd").install(self,world)
+	dupla.install(self)
 	preload("res://scripts/afeto.gd").install(self, world, player, flor)
 	var controls = preload("res://scripts/toque.gd").new(self)
 	layer.add_child(controls)
@@ -863,6 +866,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_window().move_to_center()
 
 func _set_mode(m: Mode) -> void:
+	dupla.cancel()
 	if mode == Mode.PLAY:
 		cancel_strong()
 	mode = m
@@ -894,6 +898,7 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 				talk_next.call()
 
 func _film(id: int) -> void:
+	dupla.cancel()
 	if (cinema.seen & (1 << id)) == 0:
 		cancel_strong()
 		get_meta("touch_ui")._clear()
@@ -1126,6 +1131,9 @@ func earn(n: int) -> void:
 	coin_pop = 0.25
 
 func _begin_play() -> void:
+	dupla.cancel()
+	dupla.misses = 0
+	dupla.rest = 0.0
 	if mode == Mode.TITLE:
 		show_stage("jogo")
 	_area_music()
@@ -1171,11 +1179,13 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_strong_down = false
 	_strong_up = false
 	if espelho.busy():
+		dupla.cancel()
 		cancel_strong()
 		espelho.tick(delta)
 		_view_all()
 		return
 	if torre.busy() or coracao.busy():
+		dupla.cancel()
 		cancel_strong()
 		torre.tick(delta)
 		coracao.tick(delta)
@@ -1209,7 +1219,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	if espelho.trapped:
 		flor.world_x = player.world_x
 		flor.world_z = player.world_z
-	elif not trilho.active and not achados.holds_flor() and not player.is_loba():
+	elif not dupla.active and not trilho.active and not achados.holds_flor() and not player.is_loba():
 		_tick_flor(delta)
 	_assign_tokens()
 	for e in enemies:
@@ -1229,6 +1239,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_separate(delta)
 	magias.guard()
 	_resolve_hits()
+	dupla.tick(delta)
 	_tick_shots(delta)
 	_tick_enemy_shots(delta)
 	_tick_hazards(delta)
@@ -1538,9 +1549,13 @@ func _player_hits(e: Enemy) -> void:
 		for i in range(first_fx,fx.size()):
 			fx[i].node.hide()
 		contatos.hit(player,e,hp_before)
+		if e.hp<hp_before and m.charged in ["lapis","agua"]:
+			itens_fx.rarity.contact(e,m.charged)
 	else:
 		_replace_visuals(first_fx)
 		itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy)
+		if e.hp<hp_before:
+			dupla.confirmed(e)
 
 ## Família do golpe, para a Madame Reflexo saber o que copiar.
 func _move_kind(m: Dictionary) -> String:
@@ -1602,6 +1617,7 @@ func _bury() -> void:
 	enemies = kept
 
 func _on_isis_attack(a: Actor) -> void:
+	dupla.new_move()
 	var spec: bool = a.move.get("special", false)
 	if a.move["swing"] != "":
 		audio.sfx(a.move["swing"])
@@ -1670,7 +1686,9 @@ func _on_toy(kind: String) -> void:
 	if kind == "escudo":
 		player.invuln = maxf(player.invuln,3.0+power*0.5)
 		itens_fx.use("escudo")
+		var fx_before := fx.size()
 		_pop_bubbles(player.world_x,player.feet_y()-12,player.z_index,8)
+		_replace_visuals(fx_before)
 		audio.sfx("escudo")
 		return
 	if kind == "suco":
@@ -1836,7 +1854,7 @@ func _tick_shots(delta: float) -> void:
 					if not e.dead and e.state != Actor.State.BUBBLE and _rise(e, s) < 30.0 and _near(s, e, 6.0, 9.0):
 						var prior := e.hp
 						e.bubble()
-						itens_fx.contact(e,"bolhas",s.x,e.state==Actor.State.BUBBLE or e.dead or e.hp<prior)
+						itens_fx.contact(e,"bolhas",s.x,e.state==Actor.State.BUBBLE or e.dead or e.hp<prior,false,s.get("bonus",false))
 						_count_hit(e)
 						done = true
 						break
@@ -2234,6 +2252,8 @@ func _pick(it: Dictionary) -> void:
 		_add_fx("fx_heart", player.world_x, player.feet_y() - 56.0, 500, {"fps": 5.0, "life": 1.0, "vy": -14.0})
 	else:
 		var grew := Colecao.collect(kind)
+		if grew:
+			itens_fx.rarity.promote(kind)
 		player.give_toy(kind)
 		audio.say("isis", "v_isis_pega", 0.8)
 		var title := "ARMA " if Player.is_weapon(kind) else ""

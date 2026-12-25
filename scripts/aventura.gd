@@ -111,6 +111,7 @@ func _draw() -> void:
 		return
 	var guide: Array = [["attack","GOLPE","ATAQUE"],["jump","PULO DUPLO","PULAR 2X"],["jump","PULAR","PULAR"],["jump","SUBIR","PULAR"],["strong","GOLPE FORTE","FORTE"],["attack","DEFENDA A CAIXA","ATAQUE"],["jump","SALTE OS VÃOS","PULAR"],["strong","MERGULHO","FORTE NO AR"],["dodge","ESQUIVA","ESQUIVAR"],["special","ESPECIAL","ESPECIAL"]][clampi(g.point,0,9)]
 	var charging: bool = Settings.attack_tips and g.point in [0,4] and g.mode_t >= 4.6
+	var pairing: bool = Settings.attack_tips and g.point==0 and not charging
 	if charging:
 		guide = ["strong","SEGURE E SOLTE NA ESTRELA","SEGURE O MARTELO E SOLTE NA ESTRELA"]
 	if touch.enabled:
@@ -119,9 +120,11 @@ func _draw() -> void:
 		var top := p.y-r-10+roundf(sin(g.clock*7)*2)
 		for j in 4:
 			draw_rect(Rect2(p.x-5+j,top+j*2,10-2*j,2),Hud.GOLD)
-		if not charging:
+		if not charging and not pairing:
 			return
 	var caption: String = guide[2] if touch.enabled else g.label(guide[0])+"   "+guide[1]
+	if pairing:
+		caption = ("ATAQUE" if touch.enabled else g.label("attack"))+" 4X   /   FLOR PODE AJUDAR"
 	var w := PixelFont.width(caption)+20
 	Moldura.panel(self,Rect2(240-w/2,64,w,21),Moldura.NIGHT,Hud.GOLD)
 	PixelFont.centered(self,69,caption,Hud.CREAM)

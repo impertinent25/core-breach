@@ -19,6 +19,7 @@ const COLORS := {
 }
 const RAIN := [Color("ff698d"),Color("ffe273"),Color("50eabd"),Color("ab99ff")]
 var events: Array[Dictionary] = []
+var rarity := preload("res://scripts/raridade_fx.gd").new()
 var shield := 0.0
 var game
 var hero: Player
@@ -33,6 +34,7 @@ func install(g,layer: Node2D,p: Player) -> void:
 	z_index = 184
 	visible = false
 	layer.add_child(self)
+	rarity.install(g,layer)
 
 func reset() -> void:
 	events.clear()
@@ -48,7 +50,12 @@ func emit_at(kind: String,at: Vector2,mode: String,dir := 1,heavy := false) -> v
 	events.append({"kind":kind, "mode":mode, "dir":dir, "at":(at*Sheets.PX).round(),
 		"age":0.0,"life":0.58 if mode=="cura" else (0.22 if mode=="hit" else 0.34),"heavy":heavy})
 
+func dupla(e: Enemy) -> void:
+	rarity.dupla(e)
+
 func use(kind: String) -> void:
+	if kind in ["escudo","suco"]:
+		rarity.activate(kind)
 	var at := Vector2(hero.world_x,hero.feet_y()-hero.height)
 	if kind=="escudo":
 		shield = hero.invuln
@@ -70,7 +77,9 @@ func combo_kind() -> String:
 		return "lapis"
 	return hero.arsenal
 
-func contact(e: Enemy,kind: String,from_x: float,success: bool,heavy:=false) -> void:
+func contact(e: Enemy,kind: String,from_x: float,success: bool,heavy:=false,bonus:=false) -> void:
+	if success and not bonus:
+		rarity.contact(e,kind)
 	var side := 1 if e.world_x>from_x else -1
 	var up := e.body_height*0.49
 	if kind in ["agua","jato","ioio","giz","pato"]:
@@ -92,6 +101,7 @@ func trace(s: Dictionary) -> void:
 			route.pop_front()
 
 func advance(dt: float,playing: bool) -> void:
+	rarity.advance(dt,playing)
 	if not playing:
 		if visible or shield>0 or not events.is_empty():
 			reset()
@@ -166,6 +176,12 @@ func _guard() -> void:
 			spark(pearl,LIGHT if shield>0.55 else COLORS.escudo,7)
 		else:
 			tile(pearl,3,3,LIGHT)
+	var tier := Colecao.rank("escudo")
+	for d: int in [-1,1]:
+		var orb := p+Vector2(d*34,16*sin(2*t+d))
+		bead(orb-Vector2(0,12),COLORS.escudo)
+		bead(orb+Vector2(0,10),Color("92cbff"))
+		rarity.satellite(self,orb,tier,floori(t*15)+d,25+tier*4,d<0)
 	var count := clampi(ceili(shield*2),1,9)
 	for i in count:
 		tile(p+Vector2(i*4-(count-1)*2,38),3,2,LIGHT)
@@ -226,6 +242,7 @@ func _contact(ev: Dictionary,u: float,c: Color) -> void:
 			tile(at+v*7,2,1,LIGHT)
 
 func _path(s: Dictionary) -> void:
+	rarity.trail(self,s,face)
 	var trail: Array = s.path_fx
 	var p: Vector2 = trail[-1]
 	var t: float = s.t

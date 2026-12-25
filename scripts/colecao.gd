@@ -42,5 +42,5 @@ static func bonus(g, kind: String) -> void:
 		p.hp = mini(p.max_hp,p.hp+1)
 	if level >= 4:
 		for side in [-1,1]:
-			g._add_shot("bolha","fx_bolhinha",p.world_x,p.world_z,20.0,{"vx":side*120.0,"life":1.1})
-	g._stars(p.world_x,p.feet_y()-22.0,p.z_index,level+1)
+			g._add_shot("bolha","fx_bolhinha",p.world_x,p.world_z,20.0,{"vx":side*120.0,"life":1.1,"bonus":true})
+	g._stars(p.world_x-p.facing*16,p.feet_y()-15.0,p.z_index,level+1)

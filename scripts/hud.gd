@@ -470,6 +470,8 @@ func _hands(p: Player) -> void:
 	_box(Rect2(206,4,30,26),Color("2b2036"),col)
 	if p.toy!="":
 		_item_icon(p.toy,Vector2(221,17))
+		_box(Rect2(308,11,18,18),Color("2b2036"),col)
+		preload("res://scripts/raridade_fx.gd").badge(self,Vector2(309,12),p.toy,16)
 		PixelFont.draw(self,Vector2(242,2),str(Player.TOYS[p.toy].name),CREAM)
 		if p.armed():
 			var d := p.durability()
@@ -478,7 +480,7 @@ func _hands(p: Player) -> void:
 			var tw: float = 0.0 if _mobile() else Moldura.key(self,Vector2(242,13),game.label("toy"),game.using_pad)
 			PixelFont.draw(self,Vector2(246+tw,16),"X%d"%p.toy_uses,GOLD)
 		for k in Colecao.rank(p.toy):
-			draw_rect(Rect2(313+k*6,17,4,4),col)
+			draw_rect(Rect2(328+k*5,17,4,4),col)
 	elif p.fancy():
 		var row := Armas.ORDER.find(p.arsenal)
 		draw_texture_rect_region(back,Rect2(210,6,22,22),Rect2(9*96+22,row*96+22,52,52))
