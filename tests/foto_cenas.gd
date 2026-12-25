@@ -51,7 +51,7 @@ func _run() -> void:
 	# Torre: sobe de tampa em tampa.
 	for k in game.poco.lids.size():
 		var l: Dictionary = game.poco.lids[k]
-		if k == 10:
+		if k == game.poco.lids.size() - 1:
 			for t in game.tasks:
 				t["done"] = true
 			await _wait(3)

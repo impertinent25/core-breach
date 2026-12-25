@@ -133,7 +133,7 @@ const PROPS := [[250.0, 49.0, "vacina"], [490.0, 48.0, "lapis"], [860.0, 49.0, "
 
 ## Peças de subir: [tipo, x, z, altura do pé]. As que se mexem levam o vaivém: [eixo, tamanho, segundos por volta].
 const PLATS := [
-	["andaime", 1330.0, 30.0, 0.0], ["caixote", 1286.0, 32.0, 0.0], ["engrenagem", 1500.0, 26.0, 24.0, ["y", 22.0, 5.0]], ["caixote", 1620.0, 32.0, 0.0],
+	["andaime", 1330.0, 30.0, 0.0], ["caixote", 1286.0, 32.0, 0.0], ["engrenagem", 1500.0, 26.0, 56.0, ["y", 22.0, 5.0]], ["caixote", 1620.0, 32.0, 0.0],
 	["andaime", 1720.0, 30.0, 0.0], ["engrenagem", 1836.0, 28.0, 60.0, ["x", 14.0, 6.0]],
 	["caixote", 14440.0, 32.0, 0.0], ["andaime", 14482.0, 30.0, 0.0], ["balcao", 14658.0, 31.0, 0.0]]
 

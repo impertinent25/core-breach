@@ -46,6 +46,10 @@ func _run() -> void:
 		print("PRESA: a Maria Flor ficou atrás do pudim (x=%.0f, pudim de %.0f a %.0f)" % [game.flor.world_x, pud["x"], pud["x"] + 60.0])
 	Terrain.plats.erase(pud)
 	(pud["node"] as Node).queue_free()
+	# Do piso até a primeira tampa, com o pulo duplo.
+	if not await _first(p, lids[0]):
+		fails += 1
+		print("CAIU: do piso não alcança a primeira tampa com o pulo duplo")
 	for k in lids.size() - 1:
 		for z: float in [23.0, 38.0, 51.0]:
 			for hold: int in [4, 14, 40]:
@@ -124,4 +128,28 @@ func _jump(p: Player, a: Dictionary, b: Dictionary, z: float, hold: int) -> bool
 			return true
 	if OS.has_environment("DEPURA"):
 		print("   parou x=%.0f z=%.0f chão=%.0f altura=%.0f %s modo=%d plat=%s alvo x=%.0f topo=%.0f on=%s cam=%.0f" % [p.world_x, p.world_z, p.ground, p.height, p.anim, game.mode, p.plat["kind"] if p.plat != null else "-", b["x"], b["top"], b["on"], game.cam_x])
+	return false
+
+func _first(p: Player, b: Dictionary) -> bool:
+	game.poco.level = -40.0
+	p.plat = null
+	p.ground = 0.0
+	p.height = 0.0
+	p.vy = 0.0
+	p.world_x = b["x"] - 20.0
+	p.world_z = 36.0
+	p.set_state(Actor.State.IDLE, "idle")
+	input = {"dir": Vector2.ZERO}
+	for i in 12:
+		await physics_frame
+	var again := -1
+	for f in 120:
+		if again < 0 and p.height > 20.0 and p.vy < 40.0:
+			again = f
+		input = {"dir": Vector2(1.0 if b["x"] + 30.0 > p.world_x else 0.0, 0.0), "jump": f == 2 or f == again, "jump_held": true}
+		await physics_frame
+		if game.mode == 1:
+			game.talk_next.call()
+		if p.plat == b and p.height <= 0.0:
+			return true
 	return false

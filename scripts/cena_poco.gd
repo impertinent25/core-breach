@@ -5,12 +5,12 @@ extends RefCounted
 
 const X := 11000.0
 const RISE := 34.0
-## Altura do pé da primeira tampa: a ponta do funil fica bem longe do piso, para ela não parecer um pião largado no chão.
-const BASE := 41.0
+## Altura do pé da primeira tampa. Não há tampa rente ao piso: a primeira fica bem no alto e se alcança com o pulo duplo.
+const BASE := 75.0
 ## Tampas da subida: [x, tipo, vaivém]. A última só abre com as três válvulas fechadas.
-const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [236.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [212.0, "x"], [114.0, ""]]
-const VALVES := [2, 4, 8]
-const GUESTS := {3: ["morcegoma"], 6: ["morcegoma", "morcegoma"], 7: ["bolinha"], 9: ["morcegoma"]}
+const LIDS := [[226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [236.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [212.0, "x"], [114.0, ""]]
+const VALVES := [1, 3, 7]
+const GUESTS := {2: ["morcegoma"], 5: ["morcegoma", "morcegoma"], 6: ["bolinha"], 8: ["morcegoma"]}
 ## Voo: quanto tempo leva e o que aparece em cada momento.
 const FLIGHT := 28.0
 const SKY := [[2.0, "moedas"], [4.0, "bando", 2], [9.0, "vento"], [10.0, "fogos"], [11.5, "fogos"], [13.0, "moedas"], [15.0, "bando", 3], [18.0, "fogos"], [19.5, "fogos"], [20.0, "vento"], [21.0, "estrela"], [24.0, "bando", 2]]
@@ -28,6 +28,8 @@ var goo: Polygon2D
 var foam: Polygon2D
 var pool: Polygon2D
 var gate: Dictionary = {}
+var roof: Dictionary = {}
+var roof_note: float = 0.0
 var tanks: Array[Dictionary] = []
 var tide_t: float = -1.0
 var basket: Dictionary = {}
@@ -72,34 +74,36 @@ func start() -> void:
 		if l[1] != "":
 			g.set_mover(p, [l[1], 7.0 if l[1] == "x" else 5.0, 4.5])
 		lids.append(p)
-		if i < 3:
-			# Sombra no piso embaixo das tampas mais baixas, mais fraca a cada degrau: mostra que elas estão no ar.
+		if i < 2:
+			# Sombra no piso embaixo das duas tampas mais baixas, mais fraca na segunda: mostra que elas estão no ar.
 			var sh := Polygon2D.new()
 			var rim := PackedVector2Array()
 			for k in 20:
-				rim.append(Vector2(cos(k * TAU / 20.0) * (30.0 - i * 5.0), sin(k * TAU / 20.0) * (6.0 - i)))
+				rim.append(Vector2(cos(k * TAU / 20.0) * (24.0 - i * 5.0), sin(k * TAU / 20.0) * (5.0 - i)))
 			sh.polygon = rim
-			sh.color = Color(0.08, 0.04, 0.14, 0.62 - i * 0.16)
+			sh.color = Color(0.08, 0.04, 0.14, 0.45 - i * 0.15)
 			# Bem embaixo do bico do funil, que é desenhado na linha da frente da tampa.
 			sh.position = Sheets.snap(Vector2(x + float(p["w"]) * 0.5, g._ground_y(float(p["z"])) + 3.0))
 			sh.z_index = -4
 			g.world.add_child(sh)
-		if i % 2 == 1:
+		if i % 2 == 0:
 			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
 	for i in VALVES:
 		var p: Dictionary = lids[i]
 		g.add_task("poco", "valvula", p["x"] + 37.0, 44.0, p["top"])
 	g._add_item("maca", X + 358.0, 36.0, 0.0)
-	g.items[-1]["g"] = BASE + RISE * 6.0 + 9.0
-	g.add_star(X + 330.0, 38.0, BASE + RISE * 8.0 + 35.0)
+	g.items[-1]["g"] = BASE + RISE * 5.0 + 9.0
+	g.add_star(X + 330.0, 38.0, BASE + RISE * 7.0 + 35.0)
 	_show(lids[-1], false)
 	# O piso do topo: arena do Capitão Canudo, com dois pudins de menta para fugir da calda.
-	g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
+	roof = g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
+	# Com o pulo duplo daria para chegar ao topo sem fechar as válvulas: até lá o piso não segura ninguém.
+	roof["on"] = false
 	gate = g.add_platform("piso2", X + 30.0, 2.0, Stage.SHAFT_TOP - 12.0)
 	_show(gate, false)
 	g.goal = {"set": "poco"}
 	g.player.plat = null
-	g._show_banner("A CALDA ESTÁ SUBINDO: SOBE!")
+	g._show_banner("A CALDA SOBE! PULE DUAS VEZES!")
 	g.audio.play_music("area2_calda")
 
 func _show(p: Dictionary, on: bool) -> void:
@@ -135,7 +139,12 @@ func _tick_climb(delta: float) -> void:
 					called[k] = true
 					_guests(int(k))
 	var closed: int = g.tasks_done("poco")
+	roof_note = maxf(roof_note - delta, 0.0)
+	if closed < VALVES.size() and roof_note <= 0.0 and p.ground + p.height > float(roof["top"]) - 6.0:
+		roof_note = 4.0
+		g._show_banner("FECHE AS 3 VÁLVULAS PRIMEIRO!")
 	if closed >= VALVES.size() and not lids[-1]["on"]:
+		roof["on"] = true
 		_show(lids[-1], true)
 		g._strip("fx_boom", lids[-1]["x"] + 37.0, 160.0 - 40.0 * Actor.DEPTH - lids[-1]["top"] + 8.0, 90, 14.0)
 	# A calda sobe devagar, dá um respiro a cada válvula fechada e nunca cobre a válvula que ainda falta.

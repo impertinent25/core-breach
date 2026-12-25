@@ -70,6 +70,9 @@ func _run() -> void:
 		still += 1
 		if still > 3600:
 			print("TRAVOU em ", mark, " isis x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d %s" % [game.player.world_x, game.player.world_z, game.player.ground, game.player.height, game.player.state, game.player.anim])
+			for t in game.tasks:
+				if not t["done"]:
+					print("  tarefa aberta: %s %s x=%.0f altura=%.0f" % [t["set"], t["kind"], t["x"], t["h"]])
 			for e in game.enemies:
 				print("  %s x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d vida=%d morto=%s" % [e.kind, e.world_x, e.world_z, e.ground, e.height, e.state, e.hp, e.dead])
 			break
@@ -405,6 +408,10 @@ func _climb(out: Dictionary, p: Player, task: Dictionary) -> Dictionary:
 	var at := lids.find(p.plat) if p.plat != null else -1
 	if not task.is_empty() and absf(float(task["h"]) - p.ground) < 6.0 and p.height <= 0.0:
 		return _pull(out, p, task)
+	if not task.is_empty() and float(task["h"]) < p.ground - 6.0:
+		# Passou de uma válvula sem fechar: desce andando na direção dela.
+		out["dir"] = Vector2(signf(float(task["x"]) - p.world_x), 0.0)
+		return out
 	if climb_at != at and p.height <= 0.0:
 		climb_at = at
 	var up: Dictionary = lids[climb_at + 1] if climb_at + 1 < lids.size() else {}
@@ -418,6 +425,9 @@ func _climb(out: Dictionary, p: Player, task: Dictionary) -> Dictionary:
 		edge = (p.plat["x"] + p.plat["w"] - p.world_x) if dx > 0.0 else (p.world_x - p.plat["x"])
 	if p.height <= 0.0 and absf(36.0 - p.world_z) < 10.0 and (edge < 8.0 or absf(dx) < 30.0):
 		out["jump"] = frame % 5 == 0
+	# Tampa alta demais para um pulo só: segundo pulo no alto do primeiro.
+	if p.height > 0.0 and p.vy < 30.0 and not p.air_jumped and not up.is_empty() and float(up["top"]) > p.ground + p.height - 4.0:
+		out["jump"] = true
 	if frame % 14 == 0 and p.height <= 0.0:
 		for e in game.enemies:
 			if not e.dead and absf(e.world_x - p.world_x) < 34.0 and e.height < 40.0 and absf(e.ground + e.height - p.ground) < 40.0:
