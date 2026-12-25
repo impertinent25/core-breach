@@ -1,6 +1,19 @@
-# Guardiã dos Sonhos • v003
+# Guardiã dos Sonhos • v024
 
-Godot 4.7.2 estável. A janela lógica continua 480 × 270. Os filmes rodam a oito quadros por segundo, com 48 células cada. A pasta de recursos inclui os PNGs finais. Não é preciso ter o Blender para jogar.
+O jogo lê as quatro cenas de `assets/sonhos/v024/`. Cada cena tem 180 quadros de 480 × 270 a 30 fps. O Godot combina o cenário com os personagens, figurinos e luzes no momento da reprodução.
+
+Para gerar os fundos e as marcações de cena, execute na raiz do projeto com Blender 5.3 e FFmpeg no PATH. Escolha uma pasta de saída nova, fora do projeto.
+
+    blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/estudio/cinema_v024.py -- DESTINO/filmes_v024
+
+Copie para `assets/sonhos/v024/` somente os 12 atlas `filme_I_K.png` (I de 0 a 3, K de 0 a 2), `planos.json` e `luzes.json`. Guarde a cena Blender e os quadros avulsos fora do pacote. A versão atual dispensa os atlas das versões anteriores.
+
+    godot --headless --import
+    godot --headless --audio-driver Dummy -s res://tests/cinema_v022.gd
+
+## Arquivo de produção da v003
+
+As instruções abaixo documentam a geração original. Os quatro atlas de 48 quadros podem ser recriados a partir do script histórico.
 
 ## Produção
 
@@ -13,7 +26,7 @@ Execute na raiz do repositório com Blender 5.3 e FFmpeg no PATH. Escolha um dir
     blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/sonhos.py -- DESTINO/teste previa
     blender -b --factory-startup -t 3 --python-exit-code 1 -P tools/sonhos.py -- DESTINO/filmes
 
-Os PNGs flor_vida de prova01 correspondem a assets/sprites. As folhas de lote01, exceto os passes temporários, correspondem a assets/close. As imagens em parque/sprites ficam em assets/parque_v003. As cenas leem as folhas em assets/close, já versionadas. Os quatro arquivos sonho_0 a sonho_3 gerados no diretório filmes correspondem a assets/sonhos. Para testar arte nova, copie apenas os PNGs de produção para uma cópia isolada do projeto e faça uma nova importação. Não copie passes temporários, arquivos Blender ou capturas para o pacote.
+Os PNGs flor_vida de prova01 correspondem a assets/sprites. As folhas de lote01, exceto os passes temporários, correspondem a assets/close. As imagens em parque/sprites ficam em assets/parque_v003. As cenas leem as folhas em assets/close, já versionadas. Os quatro arquivos sonho_0 a sonho_3 eram usados na v003. Para testar arte nova, copie apenas os PNGs de produção para uma cópia isolada do projeto e faça uma nova importação. Não copie passes temporários, arquivos Blender ou capturas para o pacote.
 
 ## Verificação
 
