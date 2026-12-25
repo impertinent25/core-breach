@@ -88,9 +88,9 @@ func _shop() -> void:
 	Save.data["wallet"] = 95
 	await _open()
 	var t: Telas = game.hud.telas
-	t.main_i = 1
+	t.main_i = 0
 	_press("attack")
-	_press("move_down")
+	_press("move_right")
 	_press("attack")
 	check(t.ask == "comprar" and Save.data["wallet"] == 95, "comprar pede confirmação")
 	_press("strong")
@@ -111,8 +111,53 @@ func _shop() -> void:
 	_press("strong")
 	check(Sheets.dressed == "bailarina", "a prévia não fica no corpo")
 	check(Loja.OUTFITS.size() == 30, "30 roupas na loja")
+	_press("strong")
+	await _mouse()
 	await _close()
 	Save.data = Save.blank()
+
+## Clique no meio de um botão desenhado na tela, achado pelo que ele é.
+func _click(what: String, n: int = 0) -> void:
+	await physics_frame
+	await process_frame
+	await process_frame
+	for spot: Array in game.hud.telas.hot:
+		if spot[1] == what and spot[2] == n:
+			for down in [true, false]:
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.position = (spot[0] as Rect2).get_center()
+				e.pressed = down
+				game.hud.telas.input(e)
+			return
+	check(false, "não achei o botão %s %d na tela" % [what, n])
+
+func _mouse() -> void:
+	var t: Telas = game.hud.telas
+	Save.data["wallet"] = 200
+	await _click("main", 0)
+	check(t.screen == "armas", "mouse: abre a loja de armas")
+	await _click("arm", 2)
+	check(t.arm_i == 2 and t.ask == "", "mouse: o primeiro clique só mostra")
+	await _click("ok")
+	check(t.ask == "comprar", "mouse: o botão grande pede confirmação")
+	await _click("back")
+	check(t.ask == "" and Save.data["wallet"] == 200, "mouse: NÃO desiste")
+	await _click("arm", 2)
+	await _click("ok")
+	check(Save.data["weapon"] == Armas.ORDER[2], "mouse: SIM compra")
+	await _click("back")
+	check(t.screen == "", "mouse: volta ao menu")
+	# Apagar um jogo salvo: um toque só não apaga.
+	t.slots.resize(Save.SLOTS)
+	t.screen = "salvos"
+	t.ask = "apagar"
+	_press("attack")
+	for i in 10:
+		await physics_frame
+	check(t.ask == "apagar", "apagar não acontece com um toque só")
+	_press("strong")
+	check(t.ask == "", "dá para desistir de apagar")
 
 ## Golpe esperado para cada letra do combo, seguindo os encadeamentos da arma.
 func _expected(kind: String, combo: String) -> Array:
@@ -151,7 +196,7 @@ func _combos() -> void:
 		var line := " ".join(got)
 		for i in want.size():
 			check(" ".join(want[i]) in line, "%s %s: %s" % [kind, Armas.INFO[kind]["combos"][i][0], Armas.INFO[kind]["combos"][i][1]])
-	game.show_stage("")
+	game.show_stage("menu")
 	t.screen = ""
 	p.equip("foice")
 	p.give_toy("lapis")

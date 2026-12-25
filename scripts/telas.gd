@@ -2,25 +2,29 @@ class_name Telas
 extends RefCounted
 ## Telas do menu principal: mapa da fase, armas, roupas, jogo salvo e ajuda. A Hud desenha e repassa os botões.
 
-const MAIN := ["JOGAR", "ARMAS", "ROUPAS", "JOGO SALVO", "COMO JOGAR", "OPÇÕES", "SAIR"]
-const TABS := ["NORMAIS", "SOMBRIAS", "NEON"]
-const PANEL := Color("2b2036")
+## Botões do menu: os três grandes em cima e os quatro pequenos embaixo, com o desenho de cada um.
+const MAIN := ["ARMAS", "JOGAR", "ROUPAS", "SALVOS", "AJUDA", "OPÇÕES", "SAIR"]
+const BIG := 3
+const TABS := ["LINDAS", "SOMBRIAS", "NEON"]
 const SOFT := Color("b9a8c9")
+const LILAC := Color("5a3a78")
 const COLS := 5
+const ARM_COLS := 4
 const X0 := 212.0                    # onde começa o painel da direita
+const HOLD := 1.4                    # segundos segurando o botão para apagar um jogo salvo
 
 var h: Hud
 var g: Node2D
 ## Tela aberta: "" é o menu principal.
 var screen: String = ""
-var main_i: int = 0
+var main_i: int = 1
 var map_i: int = 0
 var arm_i: int = 0
 var tab: int = 0
 var out_i: int = 0
 var neon_i: int = 0
 var slot_i: int = 0
-## Pergunta em aberto: "", "comprar" ou "apagar".
+## Pergunta em aberto: "", "comprar", "apagar" ou "sair".
 var ask: String = ""
 ## Recado curto no rodapé (faltam moedas, comprou, salvou).
 var note: String = ""
@@ -43,7 +47,30 @@ func _init(hud: Hud) -> void:
 	icons = Sheets.texture("armas")
 	thumbs = Sheets.texture("mapa_fase")
 
+## Áreas clicáveis do quadro desenhado agora: [retângulo, o que é, qual].
+var hot: Array = []
+var hold_t: float = 0.0
+var clicking: bool = false
+## Festa da compra: segundos que faltam e os papeizinhos coloridos.
+var party_t: float = 0.0
+var party: Array[Dictionary] = []
+var bump_t: float = 0.0              # o cartão escolhido dá um pulinho
+
 func tick(delta: float) -> void:
+	bump_t = maxf(bump_t - delta, 0.0)
+	party_t = maxf(party_t - delta, 0.0)
+	for c in party:
+		c["y"] += c["v"] * delta
+		c["t"] += delta
+	if party_t <= 0.0:
+		party.clear()
+	if ask == "apagar":
+		# Apagar pede para segurar, para ninguém perder o jogo sem querer.
+		hold_t = hold_t + delta if clicking or Input.is_action_pressed("attack") or Input.is_action_pressed("jump") or Input.is_physical_key_pressed(KEY_ENTER) else 0.0
+		if hold_t >= HOLD:
+			_confirm()
+	else:
+		hold_t = 0.0
 	note_t = maxf(note_t - delta, 0.0)
 	if wait_t >= 0.0:
 		wait_t -= delta
@@ -70,23 +97,36 @@ func _say(text: String) -> void:
 # --- botões ------------------------------------------------------------------
 
 func input(event: InputEvent) -> bool:
-	var ok := event.is_action_pressed("attack") or event.is_action_pressed("jump")
-	var back := event.is_action_pressed("strong") or (screen != "" and event.is_action_pressed("pause"))
+	if event is InputEventMouse:
+		return _mouse(event)
+	var enter: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
+	var a := h.pressed(event, "attack")
+	var j := h.pressed(event, "jump")
+	var ok := a or j or enter
+	var k := h.pressed(event, "strong")
+	var sp := h.pressed(event, "special")
+	var pause := h.pressed(event, "pause") and not enter
+	var back := k or sp or (pause and (screen != "" or ask != ""))
 	var move := Vector2i.ZERO
-	if event.is_action_pressed("move_right"):
-		move.x = 1
-	elif event.is_action_pressed("move_left"):
-		move.x = -1
-	elif event.is_action_pressed("move_down"):
-		move.y = 1
-	elif event.is_action_pressed("move_up"):
-		move.y = -1
-	var turn := int(event.is_action_pressed("toy_next")) - int(event.is_action_pressed("toy_prev"))
-	var extra := event.is_action_pressed("toy")
+	var side := [h.pressed(event, "move_right"), h.pressed(event, "move_left"), h.pressed(event, "move_down"), h.pressed(event, "move_up")]
+	for i in 4:
+		if side[i]:
+			move = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP][i]
+	var next := h.pressed(event, "toy_next")
+	var prev := h.pressed(event, "toy_prev")
+	return act(ok, back, move, int(next) - int(prev), h.pressed(event, "toy"))
+
+func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, extra: bool = false) -> bool:
 	if not (ok or back or extra) and move == Vector2i.ZERO and turn == 0:
 		return false
+	if ok and party_t > 1.4:
+		return true                      # a festa da compra não deixa apertar de novo sem querer
+	if move != Vector2i.ZERO:
+		bump_t = 0.16
+	if back:
+		party_t = 0.0
 	if ask != "":
-		if ok:
+		if ok and ask != "apagar":
 			_confirm()
 		elif back:
 			ask = ""
@@ -112,57 +152,115 @@ func input(event: InputEvent) -> bool:
 				_beep()
 	return true
 
+## Com o mouse, passar por cima escolhe e clicar confirma. Na loja o primeiro clique mostra e o segundo compra.
+func _mouse(event: InputEventMouse) -> bool:
+	if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	var click: bool = event is InputEventMouseButton and event.pressed
+	if event is InputEventMouseButton:
+		clicking = false
+	for i in range(hot.size() - 1, -1, -1):
+		var spot: Array = hot[i]
+		if not (spot[0] as Rect2).has_point(event.position):
+			continue
+		var what: String = spot[1]
+		if ask != "" and not what in ["ok", "back"]:
+			continue
+		var n: int = spot[2]
+		match what:
+			"ok":
+				clicking = click
+				return click and act(true, false)
+			"back":
+				return click and act(false, true)
+			"erase":
+				return click and act(false, false, Vector2i.ZERO, 0, true)
+			"tab":
+				if click and n != tab:
+					_go_tab(n)
+				return click
+			"main":
+				if main_i != n:
+					main_i = n
+					bump_t = 0.16
+					_beep()
+			"map":
+				if map_i != n:
+					map_i = n
+					_beep()
+			"slot":
+				if slot_i != n:
+					slot_i = n
+					_beep()
+			"arm":
+				if click and arm_i != n:
+					arm_i = n
+					_restart_demo()
+					_beep()
+					return true
+				if arm_i != n:
+					return false
+			"out":
+				if click and out_i != n:
+					out_i = n
+					wait_t = 0.05
+					_beep()
+					return true
+				if out_i != n:
+					return false
+			"neon":
+				neon_i = n
+		return click and act(true, false)
+	return false
+
 func _beep(good: bool = false) -> void:
 	g.audio.sfx("pega" if good else "menu", 0.0)
 
 func _main(ok: bool, move: Vector2i) -> void:
-	if move.y != 0:
-		main_i = posmod(main_i + move.y, MAIN.size())
+	if move.x != 0:
+		main_i = posmod(main_i + move.x, BIG) if main_i < BIG else BIG + posmod(main_i - BIG + move.x, MAIN.size() - BIG)
+		_beep()
+	elif move.y != 0:
+		main_i = [3, 4, 6, 0, 1, 1, 2][main_i]
 		_beep()
 	if not ok:
 		return
 	_beep(true)
-	match main_i:
-		0:
+	match MAIN[main_i]:
+		"JOGAR":
 			if Save.fresh():
 				g.start_game()
 			else:
 				screen = "mapa"
 				map_i = int(Save.data["run"].get("at", 0))
-		1:
+		"ARMAS":
 			screen = "armas"
 			arm_i = Armas.ORDER.find(Save.data["weapon"])
-			_restart_demo()
 			g.show_stage("armas")
-		2:
+			_restart_demo()
+		"ROUPAS":
 			screen = "roupas"
-			tab = 0
-			out_i = 0
-			var worn := Loja.row(Save.data["outfit"]) - 1
-			if worn >= 0:
-				tab = worn / Loja.HALF
-				out_i = worn % Loja.HALF
-			else:
-				tab = 0
+			var worn := maxi(Loja.row(Save.data["outfit"]) - 1, 0)
+			tab = worn / Loja.HALF
+			out_i = worn % Loja.HALF
 			g.show_stage("roupas")
-		3:
+		"SALVOS":
 			screen = "salvos"
 			slot_i = Save.slot
 			_read_slots()
-		4:
+		"AJUDA":
 			screen = "ajuda"
-		5:
+		"OPÇÕES":
 			h.get_tree().paused = true
 			h.open_menu()
-		6:
-			g.save_now()
-			h.get_tree().quit()
+		"SAIR":
+			ask = "sair"
 
 func _leave() -> void:
 	screen = ""
 	note_t = 0.0
 	wait_t = -1.0
-	g.show_stage("")
+	g.show_stage("menu")
 	Settings.save()
 	_beep()
 
@@ -177,7 +275,6 @@ func _map(ok: bool, back: bool, move: Vector2i) -> void:
 			_beep()
 	elif ok:
 		if map_i >= int(Save.data["places"]):
-			_say("CHEGUE LÁ JOGANDO PARA ABRIR")
 			_beep()
 		else:
 			_beep(true)
@@ -192,15 +289,17 @@ func _arms(ok: bool, back: bool, move: Vector2i) -> void:
 	var kind: String = Armas.ORDER[arm_i]
 	if back:
 		_leave()
-	elif move.y != 0:
-		arm_i = posmod(arm_i + move.y, Armas.ORDER.size())
+	elif move != Vector2i.ZERO:
+		var to := arm_i + move.x + move.y * ARM_COLS
+		if to < 0 or to >= Armas.ORDER.size():
+			return
+		arm_i = to
 		_restart_demo()
 		_beep()
 	elif ok:
 		if kind in Save.data["weapons"]:
 			Save.data["weapon"] = kind
 			Save.store()
-			_say("PRONTO! É A ARMA DELA AGORA.")
 			_beep(true)
 		else:
 			_ask_buy(int(Armas.INFO[kind]["price"]))
@@ -226,10 +325,8 @@ func _outfits(ok: bool, back: bool, move: Vector2i, turn: int) -> void:
 		var o := _outfit()
 		if Save.data["outfit"] == o[0]:
 			_wear("")
-			_say("VOLTOU PARA O VESTIDO DE FESTA")
 		elif o[0] in Save.data["outfits"]:
 			_wear(o[0])
-			_say("FICOU LINDA!" if tab == 0 else "FICOU FOFA E ASSUSTADORA!")
 		else:
 			_ask_buy(int(o[2]))
 
@@ -252,7 +349,6 @@ func _wear(id: String) -> void:
 
 func _ask_buy(price: int) -> void:
 	if int(Save.data["wallet"]) < price:
-		_say("FALTAM %d MOEDAS" % (price - int(Save.data["wallet"])))
 		g.audio.sfx("menu", 0.0)
 		return
 	ask = "comprar"
@@ -261,7 +357,10 @@ func _ask_buy(price: int) -> void:
 func _confirm() -> void:
 	var what := ask
 	ask = ""
-	if what == "apagar":
+	if what == "sair":
+		g.save_now()
+		h.get_tree().quit()
+	elif what == "apagar":
 		Save.erase(slot_i)
 		_read_slots()
 		g.wear_saved()
@@ -272,12 +371,17 @@ func _confirm() -> void:
 		if Save.buy("weapons", kind, int(Armas.INFO[kind]["price"])):
 			Save.data["weapon"] = kind
 			Save.store()
-			_say("COMPROU! JÁ ESTÁ NA MÃO DELA.")
-			g.audio.sfx("energia", 0.0)
+			_celebrate()
 	elif Save.buy("outfits", _outfit()[0], int(_outfit()[2])):
 		_wear(_outfit()[0])
-		_say("COMPROU! JÁ ESTÁ VESTIDA.")
-		g.audio.sfx("energia", 0.0)
+		_celebrate()
+
+func _celebrate() -> void:
+	g.audio.sfx("energia", 0.0)
+	party_t = 2.2
+	party.clear()
+	for i in 46:
+		party.append({"x": randf_range(0.0, Hud.W), "y": randf_range(-120.0, 10.0), "v": randf_range(70.0, 130.0), "t": randf() * 5.0, "c": [Hud.GOLD, Hud.PINK, Hud.TEAL, Color("8fd8ff"), Color("c9a0ff")].pick_random()})
 
 ## Linhas da aba neon: roupa clássica, depois [personagem, peça], luz.
 func _neon_rows() -> Array:
@@ -302,7 +406,6 @@ func _neon(ok: bool, back: bool, move: Vector2i, turn: int) -> void:
 	elif ok or move.x != 0:
 		if row[0] == "festa":
 			_wear("")
-			_say("VESTIDO DE FESTA")
 			return
 		if row[0] == "luz":
 			Settings.light = posmod(Settings.light + (move.x if move.x != 0 else 1), Outfit.LIGHTS.size())
@@ -380,6 +483,7 @@ var demo_gap: float = 0.0
 # --- desenho -------------------------------------------------------------------
 
 func draw() -> void:
+	hot.clear()
 	match screen:
 		"":
 			_draw_main()
@@ -392,242 +496,371 @@ func draw() -> void:
 		"salvos":
 			_draw_slots()
 		"ajuda":
-			h._draw_help()
+			_draw_help()
+	if ask != "":
+		_draw_ask()
+	_draw_party()
+
+## Botão que confirma e botão que volta, no aparelho de quem joga.
+func _ok_name() -> String:
+	return g.label("jump") if g.using_pad else "ENTER"
+
+func _back_name() -> String:
+	return g.label("special") if g.using_pad else "ESC"
 
 ## Moedas guardadas, com o ícone girando devagar.
-func _wallet(right: float, y: float, n: int, color: Color = Hud.GOLD) -> void:
+func _wallet(right: float, y: float, n: int, color: Color = Hud.GOLD, size: int = 1) -> void:
 	var text := str(n)
-	var w := PixelFont.width(text)
-	PixelFont.draw(h, Vector2(right - w, y), text, color)
-	_coin(Vector2(right - w - 24, y - 6))
+	var w := PixelFont.width(text, size)
+	PixelFont.draw(h, Vector2(right - w, y), text, color, size)
+	_coin(Vector2(right - w - 24, y - 6 + (size - 1) * 5))
 
 func _coin(at: Vector2) -> void:
 	h.draw_texture_rect_region(h.coin, Rect2(at, Vector2(24, 24)), Rect2((int(h.clock * 7.0) % 8) * 24, 0, 24, 24))
 
+func _mid(r: Rect2, y: float, text: String, color: Color, size: int = 1) -> void:
+	PixelFont.draw(h, r.position + Vector2(floorf((r.size.x - PixelFont.width(text, size)) * 0.5), y), text, color, size)
+
+func _pulse() -> float:
+	return 0.5 + 0.5 * sin(h.clock * 3.0)
+
+## Botão grande de ação: desenho, texto e a tecla que faz aquilo.
+func _action(r: Rect2, what: String, picture: String, text: String, key: String, fill: Color, live: bool = true) -> void:
+	if live:
+		h.draw_rect(r.grow(5), Color(1.0, 0.85, 0.45, 0.10 + 0.14 * _pulse()))
+	Moldura.panel(h, r, fill, Moldura.GOLD if live else SOFT)
+	var x := r.position.x + 6
+	if key != "":
+		x += Moldura.key(h, Vector2(x, r.position.y + (r.size.y - 16) * 0.5), key, g.using_pad) + 2
+	if picture != "":
+		Moldura.sign(h, picture, Vector2(x + 11, r.position.y + r.size.y * 0.5))
+		x += 24
+	PixelFont.draw(h, Vector2(x + 2, r.position.y + (r.size.y - 11) * 0.5), text, Hud.CREAM)
+	if what != "":
+		hot.append([r, what, 0])
+
+func _back_button(at: Vector2) -> void:
+	var w := PixelFont.width(_back_name()) + 12.0
+	var r := Rect2(at, Vector2(maxf(w, 20.0) + 52, 18))
+	Moldura.panel(h, r, Color("43324c"), SOFT)
+	var kw := Moldura.key(h, at + Vector2(3, 1), _back_name(), g.using_pad)
+	PixelFont.draw(h, at + Vector2(kw + 8, 4), "VOLTAR", Hud.CREAM)
+	hot.append([r, "back", 0])
+
+## O que dá para comprar agora: "weapons" ou "outfits".
+func can_buy(what: String) -> bool:
+	return g.cheapest(what) <= int(Save.data["wallet"])
+
 func _draw_main() -> void:
-	h._dim(0.55)
+	h._dim(0.4)
 	var bob := roundf(sin(h.clock * 2.0) * 2.0)
-	h.draw_texture(h.logo, Vector2(90, 6 + bob))
-	PixelFont.centered(h, 115, "ISIS E MARIA FLOR CONTRA OS ZUMBIS FOFINHOS", Color("ffd0e2"))
-	h._box(Rect2(176, 131, 128, 112), PANEL, Hud.CREAM)
+	h.draw_texture(h.logo, Vector2(90, 4 + bob))
 	for i in MAIN.size():
-		var y := 134 + i * 15.5
-		y = floorf(y)
-		var on := i == main_i
-		if on:
-			h.draw_rect(Rect2(180, y, 120, 14), Hud.PINK)
-		PixelFont.draw(h, Vector2(200, y), MAIN[i], Hud.GOLD if on else Hud.CREAM)
-	_wallet(474, 10, int(Save.data["wallet"]))
-	PixelFont.centered(h, 251, "%s ESCOLHE   %s: PAUSA E VOLUME" % [g.label("attack"), g.label("pause")], SOFT)
+		var on := i == main_i and ask == ""
+		var r: Rect2
+		if i < BIG:
+			r = [Rect2(104, 122, 82, 84), Rect2(195, 114, 90, 96), Rect2(294, 122, 82, 84)][i]
+			if on:
+				r.position.y -= 2.0 + roundf(sin(bump_t / 0.16 * PI) * 4.0)
+				Moldura.frame(h, r, h.clock, LILAC, i == 1)
+			else:
+				Moldura.panel(h, r, Color("3a2a50"), SOFT)
+			var c := r.position + Vector2(r.size.x * 0.5, 38 if i != 1 else 42)
+			if i == 0:
+				h.draw_texture_rect_region(Moldura.tex("armas"), Rect2((c - Vector2(32, 32)).round(), Vector2(64, 64)), Rect2(Armas.ORDER.find(Save.data["weapon"]) * 64, 0, 64, 64))
+			else:
+				Moldura.icon(h, "jogar" if i == 1 else "roupas", c)
+			_mid(r, r.size.y - 16 if i != 1 else r.size.y - 25, MAIN[i], Hud.GOLD if on else Hud.CREAM, 2 if i == 1 else 1)
+			# Presente pulando: já dá para comprar alguma coisa ali.
+			if i != 1 and can_buy("weapons" if i == 0 else "outfits"):
+				Moldura.sign(h, "presente", Vector2(r.end.x - 6, r.position.y + 6 - absf(sin(h.clock * 3.0)) * 4.0))
+		else:
+			r = Rect2(117 + (i - BIG) * 64, 222, 54, 42)
+			Moldura.panel(h, r, LILAC if on else Color("3a2a50"), Moldura.GOLD if on else SOFT)
+			Moldura.icon(h, ["salvos", "ajuda", "opcoes", "sair"][i - BIG], r.position + Vector2(27, 15 - (1 if on else 0)), true)
+			_mid(r, 31, MAIN[i], Hud.GOLD if on else Hud.CREAM)
+		hot.append([r, "main", i])
+	_draw_goal_card(Rect2(388, 8, 84, 44))
+
+## Próximo presente: o que está mais perto de ser comprado e quanto falta para encher a barra.
+func _draw_goal_card(r: Rect2) -> void:
+	Moldura.panel(h, r, Moldura.NIGHT, Moldura.GOLD)
+	_wallet(r.end.x - 8, r.position.y + 5, int(Save.data["wallet"]), Hud.GOLD, 2)
+	var price: int = mini(g.cheapest("weapons"), g.cheapest("outfits"))
+	if price < 9999:
+		Moldura.sign(h, "presente", Vector2(r.position.x + 13, r.end.y - 11))
+		Moldura.fill_bar(h, Rect2(r.position.x + 27, r.end.y - 13, r.size.x - 35, 5), float(Save.data["wallet"]) / price)
 
 func _side_panel(title: String) -> void:
-	h.draw_rect(Rect2(X0 + 2, 0, Hud.W, Hud.H), Color(Hud.INK, 0.92))
-	h.draw_rect(Rect2(X0, 0, 2, Hud.H), Hud.CREAM)
-	PixelFont.draw(h, Vector2(X0 + 14, 6), title, Hud.GOLD, 2)
-	_wallet(472, 12, int(Save.data["wallet"]))
+	h.draw_rect(Rect2(0, 0, Hud.W, Hud.H), Color(Hud.INK, 0.25))
+	Moldura.frame(h, Rect2(X0 + 8, 12, 250, 248), h.clock, Moldura.NIGHT)
+	PixelFont.draw(h, Vector2(X0 + 22, 14), title, Hud.GOLD, 2)
+	_wallet(462, 14, int(Save.data["wallet"]), Hud.GOLD, 2)
+	_back_button(Vector2(8, 8))
 
-func _foot(hint: String) -> void:
-	if ask != "":
-		var q := "APAGAR ESTE JOGO SALVO?" if ask == "apagar" else "COMPRAR?"
-		var r := Rect2(150, 88, 180, 44)
-		if ask == "comprar":
-			var price: int = Armas.INFO[Armas.ORDER[arm_i]]["price"] if screen == "armas" else _outfit()[2]
-			q = "COMPRAR POR %d MOEDAS?" % price
-			r = Rect2(X0 + 34, 170, 200, 44)
-		h._box(r, Hud.PINK, Hud.GOLD)
-		_mid(r, 5, q, Hud.CREAM)
-		_mid(r, 24, "%s: SIM   %s: NÃO" % [g.label("attack"), g.label("strong")], Hud.GOLD)
-	elif note_t > 0.0:
-		PixelFont.draw(h, Vector2(X0 + 14, 254), note, Hud.GOLD)
+## Cartão da loja: fundo, preço com a barra enchendo, e a marca do que já é dela.
+func _card(r: Rect2, on: bool, mine: bool, using: bool, price: int) -> void:
+	var rich := int(Save.data["wallet"]) >= price
+	if on:
+		h.draw_rect(r.grow(4), Color(1.0, 0.85, 0.45, 0.2 + 0.2 * _pulse()))
+	Moldura.panel(h, r, LILAC if on else (Color("3c4a62") if mine else Color("3a2a50")), Moldura.GOLD if on else (Hud.TEAL if using else Color("7a6494")))
+
+func _card_state(r: Rect2, mine: bool, using: bool, price: int) -> void:
+	var rich := int(Save.data["wallet"]) >= price
+	if using:
+		Moldura.sign(h, "certo", r.position + Vector2(r.size.x - 9, 9))
+	elif not mine:
+		h.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 14), Vector2(r.size.x, 14)), Color(Hud.INK, 0.78))
+		var w := PixelFont.width(str(price))
+		PixelFont.draw(h, r.position + Vector2(r.size.x - w - 3, r.size.y - 15), str(price), Hud.GOLD if rich else Hud.CREAM)
+		h.draw_texture_rect_region(h.coin, Rect2(r.position + Vector2(r.size.x - w - 24, r.size.y - 20), Vector2(24, 24)), Rect2(0, 0, 24, 24))
+		Moldura.fill_bar(h, Rect2(r.position + Vector2(1, r.size.y - 3), Vector2(r.size.x - 2, 2)), float(Save.data["wallet"]) / price)
+		if rich:
+			Moldura.sign(h, "presente", r.position + Vector2(r.size.x - 8, 7 - absf(sin(h.clock * 3.0 + r.position.x)) * 3.0))
+
+## O botão grande embaixo da prévia: usar, tirar, comprar ou quanto falta.
+func _buy_button(mine: bool, using: bool, price: int, wear: String, off: String) -> void:
+	var r := Rect2(14, 232, 184, 28)
+	var need := price - int(Save.data["wallet"])
+	if using and off == "":
+		Moldura.panel(h, r, Color("2f5a58"), Hud.TEAL)
+		Moldura.sign(h, "certo", r.position + Vector2(50, 14))
+		PixelFont.draw(h, r.position + Vector2(66, 9), "USANDO", Hud.CREAM)
+	elif using:
+		_action(r, "ok", "", off, _ok_name(), Color("43324c"))
+	elif mine:
+		_action(r, "ok", "certo", wear, _ok_name(), Color("2f7a68"))
+	elif need <= 0:
+		_action(r, "ok", "presente", "COMPRAR", _ok_name(), Hud.PINK)
+		_wallet(r.end.x - 6, r.position.y + 9, price)
 	else:
-		PixelFont.draw(h, Vector2(X0 + 14, 254), hint, SOFT)
-
-func _mid(r: Rect2, y: float, text: String, color: Color) -> void:
-	PixelFont.draw(h, r.position + Vector2(floorf((r.size.x - PixelFont.width(text)) * 0.5), y), text, color)
+		Moldura.panel(h, r, Moldura.NIGHT, Color("7a6494"))
+		Moldura.sign(h, "cadeado", r.position + Vector2(14, 14))
+		PixelFont.draw(h, r.position + Vector2(30, 4), "FALTAM %d MOEDAS" % need, Hud.CREAM)
+		Moldura.fill_bar(h, Rect2(r.position + Vector2(30, 18), Vector2(144, 5)), float(Save.data["wallet"]) / price)
 
 func _draw_arms() -> void:
 	_side_panel("ARMAS")
 	for i in Armas.ORDER.size():
 		var kind: String = Armas.ORDER[i]
-		var info: Dictionary = Armas.INFO[kind]
-		var y := 30.0 + i * 17
+		var price: int = Armas.INFO[kind]["price"]
+		var r := Rect2(X0 + 18 + (i % ARM_COLS) * 60, 40 + (i / ARM_COLS) * 58, 52, 50)
 		var on := i == arm_i
 		var mine: bool = kind in Save.data["weapons"]
-		if on:
-			h.draw_rect(Rect2(X0 + 8, y, 254, 17), Color("5a3a78"))
-		PixelFont.draw(h, Vector2(X0 + 14, y + 3), info["name"], Hud.GOLD if on else (Hud.CREAM if mine else SOFT))
-		if Save.data["weapon"] == kind:
-			_right(y + 3, "USANDO", Hud.TEAL)
-		elif mine:
-			_right(y + 3, "É SUA", SOFT)
-		else:
-			_wallet(470, y + 3, info["price"], Hud.GOLD if int(Save.data["wallet"]) >= int(info["price"]) else Hud.CORAL)
+		_card(r, on, mine, Save.data["weapon"] == kind, price)
+		h.draw_texture_rect_region(Moldura.tex("armas"), Rect2(r.position + Vector2(1, 0), Vector2(50, 48)), Rect2(i * 64 + 7, 6, 50, 48))
+		_card_state(r, mine, Save.data["weapon"] == kind, price)
+		hot.append([r, "arm", i])
 	var now: Dictionary = Armas.INFO[Armas.ORDER[arm_i]]
-	PixelFont.draw(h, Vector2(X0 + 14, 154), now["text"], Color("ffd0e2"))
+	PixelFont.draw(h, Vector2(X0 + 18, 154), now["name"], Hud.GOLD)
 	var combos: Array = now["combos"]
 	for i in combos.size():
-		var y := 171.0 + i * 16
-		var x := X0 + 14
+		var y := 170.0 + i * 17
+		var x := X0 + 18
 		if i == demo_c:
-			h.draw_rect(Rect2(X0 + 8, y - 1, 254, 15), Color("43324c"))
+			h.draw_rect(Rect2(X0 + 14, y - 1, 238, 17), LILAC)
 		for c in str(combos[i][0]):
-			_key(Vector2(x, y), c == "F")
-			x += 15
-		PixelFont.draw(h, Vector2(X0 + 64, y + 1), combos[i][1], Hud.GOLD if i == demo_c else Hud.CREAM)
-	_key(Vector2(8, 8), false)
-	PixelFont.draw(h, Vector2(24, 9), g.label("attack") + " MÉDIO", Hud.CREAM)
-	_key(Vector2(8, 24), true)
-	PixelFont.draw(h, Vector2(24, 25), g.label("strong") + " FORTE", Hud.CREAM)
-	h._box(Rect2(138, 8, 66, 66), Color("5a3a78"), Hud.GOLD)
-	h.draw_texture_rect_region(icons, Rect2(139, 9, 64, 64), Rect2(arm_i * 64, 0, 64, 64))
-	_foot("%s: USAR OU COMPRAR   %s: VOLTAR" % [g.label("attack"), g.label("strong")])
-
-func _right(y: float, text: String, color: Color) -> void:
-	PixelFont.draw(h, Vector2(470 - PixelFont.width(text), y), text, color)
-
-## Botão desenhado: rosa é o médio, laranja é o forte.
-func _key(at: Vector2, strong: bool) -> void:
-	h.draw_rect(Rect2(at, Vector2(13, 13)), Hud.INK)
-	h.draw_rect(Rect2(at + Vector2(1, 1), Vector2(11, 11)), Color("e08a2e") if strong else Hud.PINK)
-	h.draw_rect(Rect2(at + Vector2(1, 1), Vector2(11, 2)), Color("ffc07a") if strong else Color("f08ab4"))
-	PixelFont.draw(h, at + Vector2(4, 1), "F" if strong else "M", Hud.CREAM)
+			x += Moldura.key(h, Vector2(x, y), g.label("strong" if c == "F" else "attack"), g.using_pad) + 1
+		PixelFont.draw(h, Vector2(X0 + 86, y + 2), combos[i][1], Hud.GOLD if i == demo_c else Hud.CREAM)
+	var id: String = Armas.ORDER[arm_i]
+	_buy_button(id in Save.data["weapons"], Save.data["weapon"] == id, now["price"], "USAR ESTA", "")
 
 func _draw_outfits() -> void:
 	_side_panel("ROUPAS")
+	Moldura.key(h, Vector2(X0 + 12, 37), g.label("toy_prev"), g.using_pad)
+	Moldura.key(h, Vector2(X0 + 239, 37), g.label("toy_next"), g.using_pad)
 	for i in TABS.size():
-		var r := Rect2(X0 + 14 + i * 82, 28, 78, 15)
-		h.draw_rect(r, Hud.PINK if i == tab else Color("43324c"))
-		PixelFont.draw(h, Vector2(r.position.x + 39 - PixelFont.width(TABS[i]) / 2, 30), TABS[i], Hud.GOLD if i == tab else SOFT)
+		var r := Rect2(X0 + 34 + i * 68, 38, 64, 14)
+		Moldura.panel(h, r, Hud.PINK if i == tab else Color("43324c"), Moldura.GOLD if i == tab else Color("7a6494"))
+		_mid(r, 2, TABS[i], Hud.CREAM if i == tab else SOFT)
+		hot.append([r, "tab", i])
 	if tab == 2:
 		_draw_neon()
-		_foot("%s: TROCAR   %s: VOLTAR" % [g.label("attack"), g.label("strong")])
 		return
 	for i in Loja.HALF:
 		var o: Array = Loja.OUTFITS[tab * Loja.HALF + i]
-		var at := Vector2(X0 + 14 + (i % COLS) * 50, 49 + (i / COLS) * 57)
-		var on := i == out_i
+		var r := Rect2(X0 + 17 + (i % COLS) * 49, 60 + (i / COLS) * 60, 42, 53)
 		var mine: bool = o[0] in Save.data["outfits"]
 		var worn: bool = Save.data["outfit"] == o[0]
-		h.draw_rect(Rect2(at - Vector2(2, 2), Vector2(50, 57)), Hud.GOLD if on else (Hud.TEAL if worn else Hud.INK))
-		h.draw_rect(Rect2(at, Vector2(46, 53)), Color("5a3a78") if on else (Color("3a3560") if tab == 1 else Color("4a3558")))
+		_card(r, i == out_i, mine, worn, o[2])
 		var n := tab * Loja.HALF + i + 1
-		h.draw_texture_rect_region(vitrine, Rect2(at, Vector2(46, 53)), Rect2((n % 8) * 46, (n / 8) * 53, 46, 53))
-		if worn:
-			_tag(at, "USANDO", Hud.TEAL)
-		elif not mine:
-			_tag(at, str(o[2]), Hud.GOLD if int(Save.data["wallet"]) >= int(o[2]) else Hud.CORAL)
+		h.draw_texture_rect_region(vitrine, r, Rect2((n % 8) * 46 + 2, (n / 8) * 53, 42, 53))
+		_card_state(r, mine, worn, o[2])
+		hot.append([r, "out", i])
 	var now := _outfit()
-	PixelFont.draw(h, Vector2(X0 + 14, 224), now[1], Hud.GOLD, 2)
-	if now[0] in Save.data["outfits"]:
-		_right(240, "É DELA", Hud.TEAL)
-	else:
-		_wallet(470, 240, now[2])
-	_foot("%s: VESTIR OU COMPRAR   %s: VOLTAR" % [g.label("attack"), g.label("strong")])
-
-func _tag(at: Vector2, text: String, color: Color) -> void:
-	var w := PixelFont.width(text) + 5.0
-	h.draw_rect(Rect2(at + Vector2(46 - w, 42), Vector2(w, 11)), Color(Hud.INK, 0.9))
-	PixelFont.draw(h, at + Vector2(49 - w, 41), text, color, 1, false)
+	_mid(Rect2(X0 + 8, 242, 250, 14), 1, now[1], Hud.GOLD)
+	_buy_button(now[0] in Save.data["outfits"], Save.data["outfit"] == now[0], now[2], "VESTIR", "TIRAR A ROUPA")
 
 func _draw_neon() -> void:
 	var rows := _neon_rows()
-	var y := 48
+	var y := 59
 	var last := ""
 	for i in rows.size():
 		var row: Array = rows[i]
 		var who: String = row[0]
 		if Outfit.PARTS.has(who) and who != last:
-			PixelFont.draw(h, Vector2(X0 + 14, y), Outfit.NAMES[who], Hud.TEAL)
+			PixelFont.draw(h, Vector2(X0 + 18, y), Outfit.NAMES[who], Hud.TEAL)
 			y += 13
 		last = who
 		var on := i == neon_i
 		var color := Hud.GOLD if on else Hud.CREAM
 		if on:
-			h.draw_rect(Rect2(X0 + 10, y - 1, 250, 13), Color("5a3a78"))
+			h.draw_rect(Rect2(X0 + 14, y - 1, 238, 13), LILAC)
 		var x := X0 + 28
 		if who == "festa":
-			PixelFont.draw(h, Vector2(x, y), "USAR O VESTIDO DE FESTA", color)
+			PixelFont.draw(h, Vector2(x, y), "VESTIDO DE FESTA", color)
 			if Save.data["outfit"] == "":
-				_right(y, "USANDO", Hud.TEAL)
+				Moldura.sign(h, "certo", Vector2(452, y + 5))
 		elif who == "luz":
 			PixelFont.draw(h, Vector2(x, y), "COR DA LUZ", color)
-			h.draw_rect(Rect2(392, y + 1, 12, 10), Hud.INK)
-			h.draw_rect(Rect2(393, y + 2, 10, 8), Outfit.light())
-			PixelFont.draw(h, Vector2(410, y), str(Outfit.LIGHTS[Settings.light][0]), color)
+			for k in Outfit.LIGHTS.size():
+				h.draw_rect(Rect2(380 + k * 16, y, 12, 11), Hud.CREAM if k == Settings.light else Hud.INK)
+				h.draw_rect(Rect2(382 + k * 16, y + 2, 8, 7), Outfit.LIGHTS[k][1])
 		elif row[1] < 0:
-			PixelFont.draw(h, Vector2(x, y), "TUDO NEON OU TUDO NORMAL", color)
+			PixelFont.draw(h, Vector2(x, y), "TUDO DE UMA VEZ", color)
 		else:
 			PixelFont.draw(h, Vector2(x, y), str(Outfit.PARTS[who][row[1]]), color)
 			var neon := Outfit.is_on(who, row[1])
-			PixelFont.draw(h, Vector2(410, y), "NEON" if neon else "NORMAL", Outfit.light() if neon else SOFT)
+			# Chavinha: para a direita é neon.
+			h.draw_rect(Rect2(428, y + 1, 26, 10), Hud.INK)
+			h.draw_rect(Rect2(429, y + 2, 24, 8), Outfit.light().darkened(0.3) if neon else Color("4a3a66"))
+			h.draw_rect(Rect2(443 if neon else 430, y + 2, 9, 8), Hud.CREAM)
+		hot.append([Rect2(X0 + 14, y - 1, 238, 13), "neon", i])
 		y += 13
+	_action(Rect2(14, 232, 184, 28), "ok", "certo", "TROCAR", _ok_name(), Color("2f7a68"))
 
 func _draw_map() -> void:
-	h._dim(0.82)
-	PixelFont.centered(h, 8, "ONDE COMEÇAR?", Hud.GOLD, 2)
-	_wallet(474, 12, int(Save.data["wallet"]))
+	h._dim(0.6)
+	Moldura.frame(h, Rect2(16, 14, 448, 242), h.clock)
+	PixelFont.centered(h, 17, "ONDE VAMOS JOGAR?", Hud.GOLD, 2)
+	_back_button(Vector2(26, 20))
 	var open := int(Save.data["places"])
-	for i in Caminho.LIST.size():
+	for i in Caminho.LIST.size() - 1:
+		# O caminho entre os lugares: pontinhos dourados até onde ela já chegou.
 		var at := _spot(i)
-		# O caminho entre os lugares: pontinhos claros até onde ela já chegou.
-		if i + 1 < Caminho.LIST.size():
-			var to := _spot(i + 1)
-			var lit := Hud.GOLD if i + 1 < open else Color("5a4a6c")
-			if i % COLS < COLS - 1:
-				for k in 2:
-					h.draw_rect(Rect2(at + Vector2(83 + k * 4, 22), Vector2(2, 2)), lit)
-			else:
-				for k in 4:
-					h.draw_rect(Rect2(at + Vector2(39, 50 + k * 5), Vector2(2, 2)), lit)
-	for i in Caminho.LIST.size():
-		var at := _spot(i)
-		var on := i == map_i
-		h.draw_rect(Rect2(at - Vector2(3, 3), Vector2(86, 52)), Hud.INK)
-		h.draw_rect(Rect2(at - Vector2(2, 2), Vector2(84, 50)), Hud.GOLD if on else (Hud.CREAM if i < open else Color("5a4a6c")))
-		if i < open:
-			h.draw_texture_rect_region(thumbs, Rect2(at, Vector2(80, 46)), Rect2(i * 80, 0, 80, 46), Color.WHITE if on else Color(0.8, 0.78, 0.86))
+		var lit := Hud.GOLD if i + 1 < open else Color("5a4a6c")
+		if i % COLS < COLS - 1:
+			for k in 2:
+				h.draw_rect(Rect2(at + Vector2(81 + k * 4, 22), Vector2(2, 2)), lit)
 		else:
-			h.draw_rect(Rect2(at, Vector2(80, 46)), PANEL)
-			PixelFont.draw(h, at + Vector2(35, 13), "?", Color("7a6a8c"), 2)
+			for k in 3:
+				h.draw_rect(Rect2(at + Vector2(39, 51 + k * 5), Vector2(3, 3)), lit)
+	for i in Caminho.LIST.size():
+		var r := Rect2(_spot(i), Vector2(78, 45))
+		var on := i == map_i
+		if on:
+			h.draw_rect(r.grow(5), Color(1.0, 0.85, 0.45, 0.2 + 0.25 * _pulse()))
+		Moldura.panel(h, r, Moldura.NIGHT, Moldura.GOLD if on else (Hud.CREAM if i < open else Color("5a4a6c")))
+		if i < open:
+			h.draw_texture_rect_region(thumbs, r, Rect2(i * 80 + 1, 0, 78, 45), Color.WHITE if on else Color(0.8, 0.78, 0.86))
+		else:
+			Moldura.sign(h, "cadeado", r.get_center(), Color.WHITE if on else Color(0.7, 0.66, 0.8))
 		if resumes(i):
-			h.draw_texture_rect_region(h.portraits, Rect2(at + Vector2(57, 23), Vector2(24, 24)), Rect2(48, 0, 48, 48))
+			h.draw_texture_rect_region(h.portraits, Rect2(r.end - Vector2(24, 24), Vector2(24, 24)), Rect2(48, 0, 48, 48))
+		hot.append([r, "map", i])
 	var known := map_i < open
-	PixelFont.centered(h, 180, str(Caminho.LIST[map_i][0]) if known else "???", Hud.GOLD if known else SOFT, 2)
-	var what := "CONTINUAR DAQUI, COM TUDO QUE ELA TINHA" if resumes(map_i) else "PARTIDA NOVA A PARTIR DAQUI"
-	if not known:
-		what = "CHEGUE LÁ JOGANDO PARA ABRIR"
-	PixelFont.centered(h, 206, what, Hud.TEAL if resumes(map_i) else Hud.CREAM)
+	PixelFont.centered(h, 172, str(Caminho.LIST[map_i][0]) if known else "SURPRESA!", Hud.GOLD if known else SOFT, 2)
+	if known:
+		var again := resumes(map_i)
+		var text := "CONTINUAR" if again else "JOGAR DAQUI"
+		_action(Rect2(160, 200, 160, 28), "ok", "coracao" if again else "seta", text, _ok_name(), Color("2f7a68") if again else Hud.PINK)
+	else:
+		PixelFont.centered(h, 206, "JOGUE ATÉ CHEGAR LÁ PARA ABRIR", Hud.CREAM)
 	if int(Save.data["best"]) > 0:
-		PixelFont.centered(h, 224, "RECORDE %06d   FASE VENCIDA %dX" % [int(Save.data["best"]), int(Save.data["clears"])], Color("ffd0e2"))
-	PixelFont.centered(h, 250, "%s: JOGAR   %s: VOLTAR" % [g.label("attack"), g.label("strong")], SOFT)
+		Moldura.sign(h, "estrela", Vector2(196, 243))
+		PixelFont.draw(h, Vector2(212, 238), "RECORDE %06d" % int(Save.data["best"]), Color("ffd0e2"))
 
-## Os lugares vão em ziguezague: a segunda fileira volta da direita para a esquerda no desenho do caminho.
 func _spot(i: int) -> Vector2:
-	return Vector2(24 + (i % COLS) * 88, 40 + (i / COLS) * 72)
+	return Vector2(31 + (i % COLS) * 85, 46 + (i / COLS) * 65)
 
 func _draw_slots() -> void:
-	h._dim(0.82)
-	PixelFont.centered(h, 12, "JOGO SALVO", Hud.GOLD, 2)
+	h._dim(0.6)
+	Moldura.frame(h, Rect2(60, 14, 360, 242), h.clock)
+	PixelFont.centered(h, 17, "JOGOS SALVOS", Hud.GOLD, 2)
+	_back_button(Vector2(68, 20))
 	for i in Save.SLOTS:
 		var d: Dictionary = slots[i]
-		var r := Rect2(80, 44 + i * 62, 320, 52)
-		h._box(r, Color("5a3a78") if i == slot_i else PANEL, Hud.GOLD if i == slot_i else Hud.CREAM)
-		PixelFont.draw(h, r.position + Vector2(10, 14), str(i + 1), Hud.GOLD, 2)
+		var r := Rect2(74, 48 + i * 60, 332, 50)
+		var on := i == slot_i
+		if on:
+			h.draw_rect(r.grow(5), Color(1.0, 0.85, 0.45, 0.12 + 0.16 * _pulse()))
+		Moldura.panel(h, r, LILAC if on else Color("3a2a50"), Moldura.GOLD if on else SOFT)
+		PixelFont.draw(h, r.position + Vector2(9, 14), str(i + 1), Hud.GOLD, 2)
 		if d.is_empty():
-			PixelFont.draw(h, r.position + Vector2(40, 20), "VAZIO: COMEÇAR UM JOGO NOVO", SOFT)
+			Moldura.sign(h, "estrela", r.position + Vector2(56, 25))
+			PixelFont.draw(h, r.position + Vector2(80, 19), "JOGO NOVO", Hud.CREAM)
+			hot.append([r, "slot", i])
 			continue
 		var n := Loja.row(d["outfit"])
-		h.draw_texture_rect_region(vitrine, Rect2(r.position + Vector2(32, 0), Vector2(46, 52)), Rect2((n % 8) * 46, (n / 8) * 53, 46, 52))
-		var at := int(d["run"].get("at", 0))
-		PixelFont.draw(h, r.position + Vector2(88, 5), str(Caminho.LIST[at][0]), Hud.CREAM)
-		PixelFont.draw(h, r.position + Vector2(88, 20), "%d ARMAS   %d ROUPAS" % [d["weapons"].size(), d["outfits"].size()], Color("ffd0e2"))
-		PixelFont.draw(h, r.position + Vector2(88, 35), "FASE VENCIDA %dX   %d:%02d H" % [int(d["clears"]), int(d["time"]) / 3600, int(d["time"]) / 60 % 60], SOFT)
-		var w := PixelFont.width(str(int(d["wallet"])))
-		PixelFont.draw(h, r.position + Vector2(310 - w, 5), str(int(d["wallet"])), Hud.GOLD)
-		_coin(r.position + Vector2(289 - w, -1))
+		h.draw_texture_rect_region(vitrine, Rect2(r.position + Vector2(30, 0), Vector2(46, 50)), Rect2((n % 8) * 46, (n / 8) * 53, 46, 50))
+		PixelFont.draw(h, r.position + Vector2(84, 4), str(Caminho.LIST[int(d["run"].get("at", 0))][0]), Hud.CREAM)
+		# Um coraçãozinho por lugar aberto: dá para ver o progresso sem ler.
+		for k in Caminho.LIST.size():
+			h.draw_rect(Rect2(r.position + Vector2(84 + k * 13, 20), Vector2(10, 6)), Hud.INK)
+			h.draw_rect(Rect2(r.position + Vector2(85 + k * 13, 21), Vector2(8, 4)), Hud.GOLD if k < int(d["places"]) else Color("4a3a66"))
+		PixelFont.draw(h, r.position + Vector2(84, 33), "%d ARMAS  %d ROUPAS" % [d["weapons"].size(), d["outfits"].size() - 1], Color("ffd0e2"))
+		_wallet(r.end.x - 8, r.position.y + 4, int(d["wallet"]))
 		if i == Save.slot:
-			PixelFont.draw(h, r.position + Vector2(310 - PixelFont.width("ABERTO"), 35), "ABERTO", Hud.TEAL)
-	PixelFont.centered(h, 234, note if note_t > 0.0 else "O JOGO SALVA SOZINHO NOS PONTOS E NAS COMPRAS", Hud.GOLD if note_t > 0.0 else Hud.CREAM)
-	PixelFont.centered(h, 251, "%s: USAR   %s: APAGAR   %s: VOLTAR" % [g.label("attack"), g.label("toy"), g.label("strong")], SOFT)
+			Moldura.sign(h, "certo", r.position + Vector2(r.size.x - 14, 37))
+		hot.append([r, "slot", i])
+	if slots[slot_i].is_empty():
+		_action(Rect2(170, 228, 140, 24), "ok", "seta", "COMEÇAR", _ok_name(), Color("2f7a68"))
+	else:
+		_action(Rect2(100, 228, 140, 24), "ok", "certo", "USAR ESTE", _ok_name(), Color("2f7a68"))
+		var r := Rect2(280, 231, 100, 18)
+		Moldura.panel(h, r, Color("43324c"), SOFT)
+		var kw := Moldura.key(h, r.position + Vector2(3, 1), g.label("toy"), g.using_pad)
+		PixelFont.draw(h, r.position + Vector2(kw + 8, 4), "APAGAR", SOFT)
+		hot.append([r, "erase", 0])
+
+func _draw_help() -> void:
+	h._dim(0.6)
+	Moldura.frame(h, Rect2(60, 14, 360, 242), h.clock)
+	PixelFont.centered(h, 17, "COMO JOGAR", Hud.GOLD, 2)
+	_back_button(Vector2(68, 20))
+	h._draw_controls(50)
+
+## Pergunta grande: o que é, e dois botões bem diferentes.
+func _draw_ask() -> void:
+	hot.clear()
+	h._dim(0.55)
+	var r := Rect2(130, 62, 220, 146)
+	Moldura.frame(h, r, h.clock)
+	var c := r.position + Vector2(110, 58)
+	var yes := "SIM"
+	if ask == "comprar":
+		var price: int = Armas.INFO[Armas.ORDER[arm_i]]["price"] if screen == "armas" else _outfit()[2]
+		_mid(r, 6, str(Armas.INFO[Armas.ORDER[arm_i]]["name"]) if screen == "armas" else str(_outfit()[1]), Hud.GOLD)
+		if screen == "armas":
+			h.draw_texture_rect_region(Moldura.tex("armas"), Rect2(c - Vector2(32, 32), Vector2(64, 64)), Rect2(arm_i * 64, 0, 64, 64))
+		else:
+			var n := tab * Loja.HALF + out_i + 1
+			h.draw_texture_rect_region(vitrine, Rect2(c - Vector2(23, 30), Vector2(46, 53)), Rect2((n % 8) * 46, (n / 8) * 53, 46, 53))
+		_wallet(c.x + 14, r.position.y + 91, price)
+		yes = "SIM!"
+	elif ask == "sair":
+		_mid(r, 6, "JÁ VAI?", Hud.GOLD, 2)
+		Moldura.icon(h, "sair", c)
+		_mid(r, 92, "SEU JOGO FICA SALVO", Hud.CREAM)
+	else:
+		_mid(r, 6, "APAGAR TUDO?", Hud.CORAL, 2)
+		Moldura.icon(h, "salvos", c)
+		_mid(r, 92, "SEGURE O BOTÃO PARA APAGAR", Hud.CREAM)
+		yes = "SEGURE"
+	_action(Rect2(r.position + Vector2(8, 114), Vector2(98, 24)), "ok", "certo" if ask != "apagar" else "", yes, _ok_name(), Color("2f7a68") if ask != "apagar" else Color("7a2c3c"), ask != "apagar")
 	if ask == "apagar":
-		_foot("")
+		Moldura.fill_bar(h, Rect2(r.position + Vector2(10, 134), Vector2(94, 3)), hold_t / HOLD)
+	_action(Rect2(r.position + Vector2(116, 114), Vector2(96, 24)), "back", "errado", "NÃO", _back_name(), Color("43324c"), false)
+
+func _draw_party() -> void:
+	if party_t <= 0.0:
+		return
+	for c in party:
+		var turn: float = absf(sin(c["t"] * 4.0))
+		h.draw_rect(Rect2(Vector2(c["x"] + sin(c["t"] * 2.0) * 8.0, c["y"]).round(), Vector2(5, 1.0 + roundf(4.0 * turn))), c["c"])
+	var k := smoothstep(0.0, 0.25, 2.2 - party_t)
+	var r := Rect2(24, 118.0 - roundf(8.0 * k), 164, 30)
+	Moldura.panel(h, r, Hud.PINK, Moldura.GOLD)
+	Moldura.sign(h, "estrela", r.position + Vector2(14, 15))
+	Moldura.sign(h, "estrela", r.position + Vector2(150, 15))
+	_mid(r, 5, "É SUA!", Hud.CREAM, 2)

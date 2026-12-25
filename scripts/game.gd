@@ -190,6 +190,7 @@ func _ready() -> void:
 	magias = Magias.new(self)
 	_build_pipe()
 	audio.play_music("tema_menu")
+	show_stage("menu")
 	_update_camera(1.0)
 
 const KEYS := {
@@ -800,6 +801,7 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 
 func start_game() -> void:
 	if mode == Mode.TITLE:
+		show_stage("jogo")
 		_roll_events()
 		_start_talk(Stage.INTRO, _begin_play)
 
@@ -814,25 +816,25 @@ func wear_saved() -> void:
 	player.equip(Save.data["weapon"])
 	dress()
 
-## Nas telas da loja elas vêm para a frente, em tamanho grande: "roupas", "armas" ou "" para voltar ao menu.
+## Nas telas da loja elas vêm para a frente, em tamanho grande: "roupas", "armas", "menu" ou "jogo".
 func show_stage(what: String) -> void:
 	for s in shots:
 		s["node"].queue_free()
 	shots.clear()
-	var big := {"roupas": 2.4, "armas": 1.6}
-	player.grow = big.get(what, 1.0)
-	flor.grow = 2.4 if what == "roupas" else 1.0
+	# No menu elas ficam uma de cada lado dos botões; "jogo" é o lugar de começar a fase.
+	player.grow = {"roupas": 2.4, "armas": 1.6, "menu": 1.5}.get(what, 1.0)
+	flor.grow = {"roupas": 2.4, "menu": 1.6}.get(what, 1.0)
 	flor.visible = what != "armas"
-	player.world_x = {"roupas": 44.0, "armas": 58.0}.get(what, 64.0)
-	player.world_z = {"roupas": 6.0, "armas": 14.0}.get(what, 24.0)
+	player.world_x = {"roupas": 44.0, "armas": 54.0, "menu": 32.0}.get(what, 64.0)
+	player.world_z = {"roupas": 13.0, "armas": 20.0, "menu": 18.0}.get(what, 24.0)
 	player.height = 0.0
 	player.vy = 0.0
 	player.vel = Vector2.ZERO
 	player.facing = 1
 	player.set_state(Actor.State.IDLE, "idle")
-	flor.world_x = 104.0 if what == "roupas" else 34.0
-	flor.world_z = 4.0 if what == "roupas" else 32.0
-	flor.facing = -1 if what == "roupas" else 1
+	flor.world_x = {"roupas": 104.0, "menu": 288.0}.get(what, 34.0)
+	flor.world_z = {"roupas": 11.0, "menu": 18.0}.get(what, 32.0)
+	flor.facing = -1 if what in ["roupas", "menu"] else 1
 	if what != "armas":
 		player.wear_outfit(Save.data["outfit"])
 	player.equip(Save.data["weapon"])
@@ -844,9 +846,9 @@ func _tick_shop(delta: float) -> void:
 	player.tick(delta, hud.telas.demo_pad(delta))
 	# Volta para o lugar dela quando o golpe acaba.
 	if player.state != Actor.State.ATTACK:
-		player.world_x = lerpf(player.world_x, 58.0, minf(1.0, delta * 8.0))
+		player.world_x = lerpf(player.world_x, 54.0, minf(1.0, delta * 8.0))
 	player.world_x = clampf(player.world_x, 30.0, 96.0)
-	player.world_z = lerpf(player.world_z, 14.0, minf(1.0, delta * 8.0))
+	player.world_z = lerpf(player.world_z, 20.0, minf(1.0, delta * 8.0))
 	player.facing = 1 if player.state != Actor.State.ATTACK else player.facing
 	_tick_shots(delta)
 	player.sync_view()
@@ -867,6 +869,7 @@ func start_from(i: int, resume: bool) -> void:
 	if i == 0:
 		start_game()
 	else:
+		show_stage("jogo")
 		_roll_events()
 		Caminho.start_at(self, i)
 		_set_mode(Mode.PLAY)
@@ -936,8 +939,27 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud != null:
 		save_now()
 
+## Menor preço entre o que ela ainda não tem; 9999 quando já tem tudo.
+func cheapest(what: String) -> int:
+	var low := 9999
+	if what == "weapons":
+		for k: String in Armas.ORDER:
+			if not k in Save.data["weapons"]:
+				low = mini(low, int(Armas.INFO[k]["price"]))
+	else:
+		for o: Array in Loja.OUTFITS:
+			if not o[0] in Save.data["outfits"]:
+				low = mini(low, int(o[2]))
+	return low
+
 func earn(n: int) -> void:
+	var before: int = Save.data["wallet"]
 	Save.earn(n)
+	for what in ["outfits", "weapons"]:
+		var price := cheapest(what)
+		if before < price and before + n >= price:
+			_show_banner("JÁ DÁ PARA COMPRAR UMA %s!" % ("ROUPA" if what == "outfits" else "ARMA"))
+			audio.sfx("pega", 0.0)
 	for i in n:
 		coin_count += 1
 		if coin_count % Stage.COINS_FOR_LIFE == 0:
@@ -947,6 +969,8 @@ func earn(n: int) -> void:
 	coin_pop = 0.25
 
 func _begin_play() -> void:
+	if mode == Mode.TITLE:
+		show_stage("jogo")
 	audio.say("isis", "v_isis_inicio")
 	_set_mode(Mode.PLAY)
 	go_timer = 2.0
@@ -965,7 +989,7 @@ func _idle_all(delta: float) -> void:
 		player.vel = Vector2.ZERO
 		player.play("idle")
 	player.sync_view()
-	if hud.telas.screen == "roupas":
+	if mode == Mode.TITLE:
 		flor.anim_t += delta
 		flor.play("idle")
 	else:

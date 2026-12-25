@@ -220,5 +220,47 @@
   "rows": 7,
   "w": 96,
   "h": 96
+ },
+ "ui_icones": {
+  "cols": 6,
+  "rows": 1,
+  "w": 64,
+  "h": 64
+ },
+ "ui_sinais": {
+  "cols": 8,
+  "rows": 1,
+  "w": 26,
+  "h": 26
+ },
+ "ui_canto": {
+  "cols": 1,
+  "rows": 1,
+  "w": 36,
+  "h": 34
+ },
+ "ui_barra": {
+  "cols": 1,
+  "rows": 1,
+  "w": 24,
+  "h": 12
+ },
+ "ui_barra_v": {
+  "cols": 1,
+  "rows": 1,
+  "w": 12,
+  "h": 24
+ },
+ "ui_lampada": {
+  "cols": 3,
+  "rows": 1,
+  "w": 12,
+  "h": 12
+ },
+ "ui_icones_p": {
+  "cols": 6,
+  "rows": 1,
+  "w": 32,
+  "h": 32
  }
 }

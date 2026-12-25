@@ -1,6 +1,7 @@
 extends SceneTree
 ## Fotos do menu principal, da loja e dos pontos de salvamento, para conferir à mão.
-## xvfb-run godot --rendering-driver opengl3 -s tests/foto_menu.gd -- --pasta=/tmp/fotos [--pontos] [--armas]
+## xvfb-run godot --rendering-driver opengl3 -s tests/foto_menu.gd -- --pasta=/tmp/fotos [--pontos] [--armas] [--paineis]
+## --paineis: painéis durante a fase, pausa, opções e fim de jogo.
 ## --pontos: começa a partida em cada ponto do mapa. --armas: vários quadros de cada combo na loja.
 
 var dir := "/tmp"
@@ -42,6 +43,8 @@ func _run() -> void:
 		await _points()
 	elif "--armas" in args:
 		await _combos()
+	elif "--paineis" in args:
+		await _panels()
 	else:
 		await _menus()
 	print("FOTOS_OK")
@@ -51,15 +54,15 @@ func _menus() -> void:
 	var game := _open()
 	var t: Telas = game.hud.telas
 	await _shot("menu")
-	t.main_i = 0
+	t.main_i = 1
 	Save.data["run"] = {"at": 3}
 	_press(game, "attack")
 	await _shot("mapa")
 	_press(game, "strong")
-	t.main_i = 1
+	t.main_i = 0
 	_press(game, "attack")
 	await _shot("armas", 70)
-	_press(game, "move_down")
+	_press(game, "move_right")
 	_press(game, "attack")
 	await _shot("armas_comprar")
 	_press(game, "strong")
@@ -76,6 +79,15 @@ func _menus() -> void:
 	_press(game, "toy_next")
 	await _shot("roupas_neon", 20)
 	_press(game, "strong")
+	Save.data["wallet"] = 500
+	t.main_i = 2
+	_press(game, "attack")
+	_press(game, "move_right")
+	_press(game, "attack")
+	await _shot("roupas_comprar", 20)
+	_press(game, "attack")
+	await _shot("roupas_festa", 40)
+	_press(game, "strong")
 	t.main_i = 3
 	_press(game, "attack")
 	await _shot("salvos")
@@ -88,7 +100,7 @@ func _menus() -> void:
 func _combos() -> void:
 	var game := _open()
 	var t: Telas = game.hud.telas
-	t.main_i = 1
+	t.main_i = 0
 	_press(game, "attack")
 	for k in Armas.ORDER.size():
 		t.arm_i = k
@@ -117,3 +129,25 @@ func _points() -> void:
 		await _shot("ponto_%d_b" % i, 100)
 		game.queue_free()
 		await process_frame
+
+func _panels() -> void:
+	var game := _open()
+	await _shot("p_nada")
+	paused = true
+	game.hud.open_menu()
+	await _shot("p_opcoes")
+	paused = false
+	game.start_from(3, false)
+	await _shot("p_fase", 90)
+	game.player.meter = Player.METER_MAX
+	game.earn(30)
+	await _shot("p_especial", 30)
+	paused = true
+	game.hud.open_menu()
+	await _shot("p_pausa")
+	paused = false
+	game.mode = game.Mode.OVER
+	await _shot("p_fim")
+	game.mode = game.Mode.CLEAR
+	game.mode_t = 12.0
+	await _shot("p_placar")
