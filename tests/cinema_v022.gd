@@ -29,7 +29,7 @@ func run()->void:
 	var legacy:=false
 	if DisplayServer.get_name()!="headless" and not args.is_empty() and not legacy:
 		var dir:=args[0].get_file()
-		out=ProjectSettings.globalize_path("res://../provas_v023/"+dir)
+		out=ProjectSettings.globalize_path("res://../provas_v024/"+dir)
 		if not dir.is_valid_filename() or DirAccess.dir_exists_absolute(out) or DirAccess.make_dir_recursive_absolute(out)!=OK:
 			quit(1)
 			return
@@ -94,7 +94,7 @@ func run()->void:
 				check(index==frame,"quadro %d/%d"%[index,frame])
 				check(PixelFont.width(c.FALAS[id][int(i>=180)][1],2)<=396,"legenda")
 				seen[index]=seen.get(index,0)+1
-				if (not calm and i in [8,36,120,128,138,177,180,222,256,309,350]) or (calm and i in [60,150,240,330]):
+				if (not calm and i in [8,36,120,128,138,177,180,218,222,256,309,350]) or (calm and i in [60,150,240,330]):
 					await capture("%d_%03d_%s"%[id,i,"fixa" if calm else "normal"])
 				if i==150:
 					# A simulação é acelerada, sem três segundos de relógio de áudio.
@@ -142,7 +142,7 @@ func run()->void:
 		root.push_input(e,true)
 		c.tick(1.0/60)
 		check(not c.visible and c.pages.is_empty(),"pular")
-	print("CINEMA_V023 quadros=",covered," capturas=",sampled," falhas=",bad)
+	print("CINEMA_V024 quadros=",covered," capturas=",sampled," falhas=",bad)
 	g.queue_free()
 	await process_frame
 	quit(int(bad>0))

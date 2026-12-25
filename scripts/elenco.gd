@@ -2,7 +2,10 @@ extends Node2D
 ## As posições vêm da projeção da câmera Blender em pixels nativos.
 ## Reaproveita as folhas da dupla, inclusive as máscaras da loja de neon.
 const LOOK:=preload("res://scripts/figurino_flor.gd")
-const TRACKS:="res://assets/sonhos/v023/planos.json"
+const TRACKS:="res://assets/sonhos/v024/planos.json"
+const BAND:=preload("res://scripts/lenco.gd")
+const LIGHTS:="res://assets/sonhos/v024/luzes.json"
+var lights:Array=[]
 var shots:Array=[]
 var bodies:={}
 var costume:=""
@@ -14,6 +17,10 @@ func prepare()->bool:
 		var data=JSON.parse_string(FileAccess.get_file_as_string(TRACKS))
 		if data is Array and data.size()==4:
 			shots=data
+	if lights.is_empty() and FileAccess.file_exists(LIGHTS):
+		var info=JSON.parse_string(FileAccess.get_file_as_string(LIGHTS))
+		if info is Array and info.size()==4:
+			lights=info
 	costume=Save.data.get("outfit","")
 	look=LOOK.index()
 	scarf=clampi(int(Save.data.get("scarf",0)),0,3)
@@ -39,11 +46,10 @@ func _material(key:String,mask:String)->ShaderMaterial:
 	mat.set_shader_parameter("glow",Outfit.light())
 	return mat
 
-func _body(key:String,id:String,hd:bool)->Sprite2D:
+func _body(key:String,id:String,steps:bool)->Sprite2D:
 	var body:=Sprite2D.new()
 	body.centered=false
-	var path:="res://assets/close/" if hd else Sheets.DIR
-	var unit:=2 if hd else 1
+	var path:="res://assets/close/"
 	var columns:=8
 	var rows:=7
 	if key=="coracao":
@@ -52,29 +58,38 @@ func _body(key:String,id:String,hd:bool)->Sprite2D:
 		columns=2
 		rows=1
 	elif key=="isis":
-		body.offset=Vector2(-72,-106)*unit
+		body.offset=Vector2(-144,-212)
 		if not costume.is_empty():
-			path+="roupas/isis_"+costume
-			columns=4 if hd else 16
-			rows=4 if hd else 51
+			if steps:
+				path+="passos24/isis_"+costume
+				body.offset.x=-120
+				columns=5
+			else:
+				path+="roupas/isis_"+costume
+				columns=4
+			rows=4
+			body.material=ShaderMaterial.new()
+			body.material.shader=preload("res://scripts/filme_roupa.gdshader")
 		else:
 			path+="isis"
 			body.material=_material("isis",path+"_pecas.png")
 		body.texture=load(path+".png")
-		if body.material==null:
-			body.material=ShaderMaterial.new()
-			body.material.shader=preload("res://scripts/filme_roupa.gdshader")
 	else:
-		body.offset=Vector2(-32,-50)*unit
-		if key=="flor":
-			rows=4 if hd else 8
-		body.texture=load(path+key+".png") if hd else LOOK.sheet("_vida" if key=="flor_vida" else "")
-		body.material=_material("flor",path+key+"_pecas.png")
+		var life:=key=="flor_vida"
+		body.offset=Vector2(-64,-100)
+		rows=7 if life else 4
+		path+=("figurinos/"+LOOK.ITEMS[look]+("_vida" if life else "")) if look>0 else key
+		body.texture=load(path+".png")
+		body.material=_material("flor",path+"_pecas.png")
 		if scarf>0:
-			var band:=Node2D.new()
-			band.scale=Vector2.ONE*unit
+			var band:=Sprite2D.new()
+			band.texture=BAND.sheet(life)
+			band.hframes=8
+			band.vframes=7 if life else 8
+			band.centered=false
+			band.offset=body.offset
+			band.self_modulate=BAND.TONES[scarf]
 			body.add_child(band)
-			band.draw.connect(_scarf.bind(band,body,key))
 	body.hframes=columns
 	body.vframes=rows
 	body.texture_filter=TEXTURE_FILTER_LINEAR if key!="coracao" else TEXTURE_FILTER_NEAREST
@@ -82,46 +97,28 @@ func _body(key:String,id:String,hd:bool)->Sprite2D:
 	bodies[id]=body
 	return body
 
-func _scarf(band:Node2D,body:Sprite2D,key:String)->void:
-	var ink:Color=[Color.WHITE,Color("fb6274"),Color("76e8d4"),Color("ffcd50")][scarf]
-	var y:=-14
-	var x:=1
-	if key=="flor_vida":
-		if body.frame in range(40,48):
-			y=-6
-			x=-3
-		elif body.frame>=48:
-			y=-14
-			x=-1
-		elif body.frame<8:
-			y-=int([0,-1,3,5,2,-1,0,0][body.frame])
-	elif body.frame in range(23,27):
-		y=-15
-	elif body.frame in range(27,32):
-		y=-18
-	var rim:=Color("491f4c")
-	var fold:=ink.darkened(.28)
-	band.draw_set_transform(Vector2(x,y),0,Vector2.ONE*.5)
-	# Lenço com bainha, dobra, nó e duas pontas.
-	for part in [[-10,1,18,5,rim],[-7,2,16,5,rim],[-9,1,17,3,ink],[-6,4,13,2,fold],
-		[-16,1,8,5,rim],[-20,0,6,4,rim],[-19,1,7,2,fold],[-15,2,6,3,ink],
-		[-15,5,5,5,rim],[-18,8,6,4,rim],[-17,9,5,2,fold],[-14,5,3,5,ink],
-		[-11,2,5,5,rim],[-10,3,3,3,ink],[-9,3,2,1,Hud.CREAM],[4,2,3,1,Hud.CREAM]]:
-		band.draw_rect(Rect2(part[0],part[1],part[2],part[3]),part[4])
-
 func display(id:int,frame:int)->void:
 	for sprite in bodies.values():
 		sprite.visible=false
+	var beam:Array=lights[id][frame] if lights.size()==4 else []
 	for track in shots[id][frame]:
 		var key:String=track[0]
 		var idx:=int(track[1])
-		var hd:bool=(costume.is_empty() or idx<16) if key=="isis" else (key!="coracao" and look==0)
-		var source:=key+("_hd" if hd else "")
-		var node:Sprite2D=bodies[source] if bodies.has(source) else _body(key,source,hd)
+		var steps:=key=="isis" and not costume.is_empty() and idx>=16
+		var source:=key+("_passos" if steps else "_hd" if key!="coracao" else "")
+		var node:Sprite2D=bodies[source] if bodies.has(source) else _body(key,source,steps)
 		node.visible=true
-		node.frame=idx
+		node.frame=idx-(16 if idx<28 else 32) if steps else idx
 		if node.get_child_count()>0:
-			node.get_child(0).queue_redraw()
+			node.get_child(0).frame=idx
 		node.position=Vector2(track[2],track[3])
-		node.scale=Vector2(track[4],track[5])*(0.5 if hd else 1.0)
+		node.scale=Vector2(track[4],track[5])*(1.0 if key=="coracao" else .5)
+		if node.material and beam.size()==6:
+			# Luz em espaço de tela do Blender. Inverta a direção local
+			# quando a câmera projeta a personagem espelhada.
+			var ray:=Vector2(beam[0],beam[1])-node.position
+			ray.y+=(30 if key=="isis" else 19)*float(track[5])
+			ray.x*=signf(float(track[4]))
+			node.material.set_shader_parameter("ray",ray.normalized())
+			node.material.set_shader_parameter("rim",Vector3(beam[3],beam[4],beam[5])*clampf(float(beam[2]),0,1)*.27)
 		move_child(node,-1)

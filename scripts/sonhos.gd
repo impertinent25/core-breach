@@ -17,7 +17,7 @@ const FPS := 30
 const FRAMES := 6*FPS
 const REPLY := FRAMES/2
 const PAGE := 64
-const ATLAS := "res://assets/sonhos/v023/filme_%d_%d.png"
+const ATLAS := "res://assets/sonhos/v024/filme_%d_%d.png"
 # Câmera fixa: dois planos estáveis por fala, usando a mesma atuação.
 const STILLS := [[18,69,111,155],[27,79,114,160],[16,63,108,156],[14,66,106,158]]
 var seen := 0
