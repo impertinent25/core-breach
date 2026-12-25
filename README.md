@@ -32,7 +32,14 @@ Os capangas são chefes com três fases de vida, mostradas numa barra grande emb
 - Dona Manivela faz uma roda de engrenagens em volta da Isis (o meio é seguro, mas a última cai no centro); Capitão Canudo varre a arena com uma fileira de calda que tem um vão; os cacos da Madame Reflexo seguem a Isis; o Barão Algodão espalha tufos pela arena.
 - Na troca de fase o chefe para um instante e não leva dano.
 
-O jogo abre num menu com a logo: Jogar, Armas, Roupas, Jogo salvo, Como jogar, Opções e Sair.
+O jogo abre num menu com a logo e botões com desenho: Armas, Jogar e Roupas grandes, no meio, e Salvos, Ajuda, Opções e Sair embaixo.
+
+O menu e a loja foram pensados para uma criança usar sozinha:
+
+- Tudo funciona com controle, teclado e mouse, e cada dica mostra o botão de verdade do aparelho em uso.
+- Um presente azul marca o que já dá para comprar. O que falta aparece como uma barrinha que enche com as moedas, no cartão, no menu e no painel da fase.
+- Comprar abre uma pergunta com o desenho do que é, SIM e NÃO. A compra já sai vestida ou na mão.
+- Apagar um jogo salvo exige segurar o botão, e sair pergunta antes.
 
 ## Progresso, moedas e loja
 
@@ -124,8 +131,8 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 - `scripts/`: regras do jogo. `stage.gd` tem as ondas, as caixas e as falas; `actor.gd` é a base de quem luta.
 - `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
 - `scripts/outfit.gd` e `flash.gdshader`: a roupa de neon. Cada folha de personagem tem uma irmã `_pecas.png` que diz a que peça cada pixel pertence.
-- `scripts/save.gd`, `caminho.gd`, `loja.gd` e `telas.gd`: jogo salvo, pontos do mapa, preços e telas do menu. `armas.gd` tem os golpes de cada arma e `magias.gd`, os efeitos que elas soltam.
-- `tests/`: `test_loja.gd` confere jogo salvo, compras, combos e o começo em cada ponto; `foto_menu.gd` fotografa o menu e a loja (`--pontos`, cada ponto do mapa; `--armas`, os combos) e `foto_eventos.gd`, as brigas de capanga com o fundo transformado; `foto_cenas.gd`, cada lugar da fase; `foto_final.gd`, a cena da janela; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
+- `scripts/save.gd`, `caminho.gd`, `loja.gd` e `telas.gd`: jogo salvo, pontos do mapa, preços e telas do menu. `moldura.gd` desenha a moldura com luzinhas, os painéis e os botões. `armas.gd` tem os golpes de cada arma e `magias.gd`, os efeitos que elas soltam.
+- `tests/`: `test_loja.gd` confere jogo salvo, compras, combos e o começo em cada ponto; `foto_menu.gd` fotografa o menu e a loja (`--pontos`, cada ponto do mapa; `--armas`, os combos; `--paineis`, pausa e painéis da fase) e `foto_eventos.gd`, as brigas de capanga com o fundo transformado; `foto_cenas.gd`, cada lugar da fase; `foto_final.gd`, a cena da janela; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
 
 A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
 
@@ -158,6 +165,7 @@ python3 sheets32.py --roupa=todas   # a Isis com as 30 roupas (horas; o que já 
 python3 sheets32.py --costas        # só os pontos da arma nas costas
 python3 armas32.py       # armas nas costas, ícones e efeitos da loja
 python3 gen_sons_armas.py # sons das armas da loja
+python3 ui32.py          # moldura, luzinhas e botões dos menus
 python3 loja32.py        # retratos da loja e quadrinhos do mapa
 python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
