@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 
 # --- pausa: volume e controle ---------------------------------------------
 
-const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO", "VOLTAR AO MENU", "SAIR DO JOGO"]
+const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO", "DIFICULDADE", "CÂMERA", "VOLTAR AO MENU", "SAIR DO JOGO"]
 ## Ordem em que a configuração pede os botões, com o nome mostrado na tela.
 const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", "PULAR"], ["toy", "BRINQUEDO"], ["special", "ESPECIAL"], ["run", "ESQUIVAR E CORRER"], ["pause", "PAUSA"]]
 
@@ -179,12 +179,16 @@ func _menu_ok() -> void:
 			Settings.save()
 			game.audio.sfx("pega", 0.0)
 		6:
+			Settings.relaxed = not Settings.relaxed
+		7:
+			Settings.still_camera = not Settings.still_camera
+		8:
 			if game.mode == 0:
 				_close_menu()
 			else:
 				Settings.save()
 				game.back_to_menu()
-		7:
+		9:
 			Settings.save()
 			game.save_now()
 			get_tree().quit()
@@ -239,30 +243,34 @@ func _draw_menu() -> void:
 		return
 	var title: bool = game.mode == 0
 	PixelFont.centered(self, 23, "OPÇÕES" if title else "PAUSA", GOLD, 2)
-	var y := 47.0
+	var y := 43.0
 	for i in _rows():
 		var on := i == menu_i
-		var big: bool = i == 0 or i == 6
-		var row := Rect2(124, y, 232, 30 if big else 18)
+		var big: bool = i == 0 or i == 8
+		var row := Rect2(124, y, 232, 24 if big else 17)
 		Moldura.panel(self, row, Color("5a3a78") if on else Color("3a2a50"), Moldura.GOLD if on else Color("7a6494"))
 		menu_hot.append([row, i])
 		var mid := y + floorf(row.size.y * 0.5)
 		if i == 0:
 			Moldura.sign(self, "certo" if title else "seta", Vector2(146, mid))
-		elif i == 6:
+		elif i == 8:
 			Moldura.icon(self, "salvos", Vector2(146, mid), true)
 		var text := "PRONTO" if title and i == 0 else str(MENU[i])
+		if i == 6:
+			text += "    " + ("TRANQUILA" if Settings.relaxed else "NORMAL")
+		if i == 7:
+			text += "    " + ("SEM TREMOR" if Settings.still_camera else "DINÂMICA")
 		PixelFont.draw(self, Vector2(168 if big else 132, mid - 6), text, GOLD if on else CREAM)
 		if i >= 1 and i <= 3:
 			var level: int = [Settings.music, Settings.sfx, Settings.voice][i - 1]
 			for k in Settings.STEPS:
 				var tall := 4.0 + k
 				draw_rect(Rect2(VOLUME_X + k * 9, y + 15 - tall, 7, tall), (GOLD if on else TEAL) if k < level else Color("5a4a6c"))
-		y += row.size.y + 4
+		y += row.size.y + 2
 	var pads := Input.get_connected_joypads()
 	var who := "SEM CONTROLE LIGADO" if pads.is_empty() else Input.get_joy_name(pads[0]).to_upper().left(34)
 	if title:
-		PixelFont.centered(self, 206, who, TEAL)
+		PixelFont.centered(self, 219, who, TEAL)
 
 ## Pisca devagar de propósito: nada de piscadas rápidas na tela.
 func _blink(rate: float = 2.0) -> bool:

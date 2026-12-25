@@ -32,7 +32,7 @@ var coming: String = ""
 var slots: Array[Dictionary] = []
 var vitrine: Texture2D
 var icons: Texture2D
-var thumbs: Texture2D
+var cards: Array[Texture2D] = []
 var demo_t: float = 0.0
 var demo_c: int = 0
 var demo_k: int = 0
@@ -42,7 +42,8 @@ func _init(hud: Hud) -> void:
 	g = hud.game
 	vitrine = Sheets.texture("vitrine")
 	icons = Sheets.texture("armas")
-	thumbs = Sheets.texture("mapa_fase")
+	for i in Caminho.LIST.size():
+		cards.append(load("res://assets/album_v001/%d.png" % i))
 
 ## Áreas clicáveis do quadro desenhado agora: [retângulo, o que é, qual].
 var hot: Array = []
@@ -128,7 +129,16 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 		return true
 	match screen:
 		"":
-			_main(ok, move)
+			if extra:
+				screen = "album"
+				map_i = 0
+			else:
+				_main(ok, move)
+		"album":
+			if back:
+				screen = ""
+			else:
+				map_i = posmod(map_i + move.x + move.y + int(ok) + turn, int(Save.data["places"]))
 		"mapa":
 			_map(ok, back, move)
 		"armas":
@@ -162,6 +172,8 @@ func _mouse(event: InputEventMouse) -> bool:
 			continue
 		var n: int = spot[2]
 		match what:
+			"album":
+				return click and act(false,false,Vector2i.ZERO,0,true)
 			"ok":
 				clicking = click
 				return click and act(true, false)
@@ -182,6 +194,7 @@ func _mouse(event: InputEventMouse) -> bool:
 				if map_i != n:
 					map_i = n
 					_beep()
+				return click
 			"slot":
 				if slot_i != n:
 					slot_i = n
@@ -222,11 +235,8 @@ func _main(ok: bool, move: Vector2i) -> void:
 	_beep(true)
 	match MAIN[main_i]:
 		"JOGAR":
-			if Save.fresh():
-				g.start_game()
-			else:
-				screen = "mapa"
-				map_i = int(Save.data["run"].get("at", 0))
+			screen = "mapa"
+			map_i = int(Save.data["run"].get("at", 0))
 		"ARMAS":
 			screen = "armas"
 			arm_i = Armas.ORDER.find(Save.data["weapon"])
@@ -262,7 +272,11 @@ func _map(ok: bool, back: bool, move: Vector2i) -> void:
 		screen = ""
 		_beep()
 	elif move != Vector2i.ZERO:
-		var to := map_i + move.x + move.y * COLS
+		var to := map_i + move.x * (1 if map_i < 5 else -1)
+		if move.y != 0:
+			to = 9 - map_i if (move.y < 0) == (map_i < 5) else map_i
+		elif (to < 5) != (map_i < 5):
+			to = map_i
 		if to >= 0 and to < Caminho.LIST.size():
 			map_i = to
 			_beep()
@@ -272,7 +286,10 @@ func _map(ok: bool, back: bool, move: Vector2i) -> void:
 		else:
 			_beep(true)
 			screen = ""
-			g.start_from(map_i, resumes(map_i))
+			if Save.fresh():
+				g.start_game()
+			else:
+				g.start_from(map_i, resumes(map_i))
 
 ## Escolher o último ponto salvo continua a partida; qualquer outro lugar começa uma nova dali.
 func resumes(i: int) -> bool:
@@ -478,6 +495,8 @@ func draw() -> void:
 	match screen:
 		"":
 			_draw_main()
+		"album":
+			_draw_album()
 		"mapa":
 			_draw_map()
 		"armas":
@@ -526,7 +545,7 @@ func _action(r: Rect2, what: String, picture: String, text: String, key: String,
 	if picture != "":
 		Moldura.sign(h, picture, Vector2(x + 11, r.position.y + r.size.y * 0.5))
 		x += 24
-	PixelFont.draw(h, Vector2(x + 2, r.position.y + (r.size.y - 11) * 0.5), text, Hud.CREAM)
+	PixelFont.draw(h, Vector2(x + 2, floorf(r.position.y + (r.size.y - 11) * 0.5)), text, Hud.CREAM)
 	if what != "":
 		hot.append([r, what, 0])
 
@@ -544,6 +563,9 @@ func can_buy(what: String) -> bool:
 
 func _draw_main() -> void:
 	h._dim(0.4)
+	Moldura.panel(h,Rect2(8,224,94,36), LILAC, Hud.GOLD)
+	PixelFont.draw(h,Vector2(15,236),"ÁLBUM  " + g.label("toy"),Hud.CREAM)
+	hot.append([Rect2(8,224,94,36),"album",0])
 	var bob := roundf(sin(h.clock * 2.0) * 2.0)
 	h.draw_texture(h.logo, Vector2(90, 4 + bob))
 	for i in MAIN.size():
@@ -720,49 +742,33 @@ func _draw_neon() -> void:
 		y += 13
 	_action(Rect2(14, 232, 184, 28), "ok", "certo", "TROCAR", _ok_name(), Color("2f7a68"))
 
+const POINTS := [Vector2(50,162),Vector2(136,162),Vector2(222,162),Vector2(308,162),Vector2(394,162),Vector2(394,82),Vector2(308,82),Vector2(222,82),Vector2(136,82),Vector2(50,82)]
 func _draw_map() -> void:
-	h._dim(0.6)
-	Moldura.frame(h, Rect2(16, 14, 448, 242), h.clock)
-	PixelFont.centered(h, 17, "ONDE VAMOS JOGAR?", Hud.GOLD, 2)
-	_back_button(Vector2(26, 20))
-	var open := int(Save.data["places"])
-	for i in Caminho.LIST.size() - 1:
-		# O caminho entre os lugares: pontinhos dourados até onde ela já chegou.
-		var at := _spot(i)
-		var lit := Hud.GOLD if i + 1 < open else Color("5a4a6c")
-		if i % COLS < COLS - 1:
-			for k in 2:
-				h.draw_rect(Rect2(at + Vector2(81 + k * 4, 22), Vector2(2, 2)), lit)
-		else:
-			for k in 3:
-				h.draw_rect(Rect2(at + Vector2(39, 51 + k * 5), Vector2(3, 3)), lit)
-	for i in Caminho.LIST.size():
-		var r := Rect2(_spot(i), Vector2(78, 45))
-		var on := i == map_i
-		if on:
-			h.draw_rect(r.grow(5), Color(1.0, 0.85, 0.45, 0.2 + 0.25 * _pulse()))
-		Moldura.panel(h, r, Moldura.NIGHT, Moldura.GOLD if on else (Hud.CREAM if i < open else Color("5a4a6c")))
-		if i < open:
-			h.draw_texture_rect_region(thumbs, r, Rect2(i * 80 + 1, 0, 78, 45), Color.WHITE if on else Color(0.8, 0.78, 0.86))
-		else:
-			Moldura.sign(h, "cadeado", r.get_center(), Color.WHITE if on else Color(0.7, 0.66, 0.8))
-		if resumes(i):
-			h.draw_texture_rect_region(h.portraits, Rect2(r.end - Vector2(24, 24), Vector2(24, 24)), Rect2(48, 0, 48, 48))
-		hot.append([r, "map", i])
-	var known := map_i < open
-	PixelFont.centered(h, 172, str(Caminho.LIST[map_i][0]) if known else "SURPRESA!", Hud.GOLD if known else SOFT, 2)
-	if known:
-		var again := resumes(map_i)
-		var text := "CONTINUAR" if again else "JOGAR DAQUI"
-		_action(Rect2(160, 200, 160, 28), "ok", "coracao" if again else "seta", text, _ok_name(), Color("2f7a68") if again else Hud.PINK)
+	h.draw_rect(Rect2(0,0,480,270), Moldura.NIGHT)
+	var opened := int(Save.data["places"])
+	preload("res://scripts/parque.gd").draw(h, POINTS, map_i, opened)
+	PixelFont.centered(h, 9, "PARQUE LUA DOCE", Hud.GOLD, 2)
+	_back_button(Vector2(8, 7))
+	for i in POINTS.size():
+		hot.append([Rect2(POINTS[i]-Vector2(40,38),Vector2(80,76)), "map", i])
+	Moldura.panel(h,Rect2(8,220,464,44),LILAC, Hud.GOLD)
+	PixelFont.draw(h,Vector2(20,226),"PARADA %02d / 10" % (map_i+1),Hud.GOLD)
+	PixelFont.draw(h,Vector2(20,243),str(Caminho.LIST[map_i][0]),Hud.CREAM)
+	if map_i < opened:
+		_action(Rect2(292,228,168,28),"ok","seta","CONTINUAR" if resumes(map_i) else "JOGAR",_ok_name(),Color("2f7a68"))
 	else:
-		PixelFont.centered(h, 206, "JOGUE ATÉ CHEGAR LÁ PARA ABRIR", Hud.CREAM)
-	if int(Save.data["best"]) > 0:
-		Moldura.sign(h, "estrela", Vector2(196, 243))
-		PixelFont.draw(h, Vector2(212, 238), "RECORDE %06d" % int(Save.data["best"]), Color("ffd0e2"))
+		PixelFont.draw(h,Vector2(306,236),"CONCLUA A ANTERIOR",Hud.CREAM)
 
-func _spot(i: int) -> Vector2:
-	return Vector2(31 + (i % COLS) * 85, 46 + (i / COLS) * 65)
+const NOTES := ["O FARO DA FLOR NOS TROUXE ATÉ AQUI.", "A MANIVELA VOLTOU A GIRAR!", "DOIS CORAÇÕES NO MESMO CAVALO.", "A CALDA CHEGOU ATÉ O NARIZ.", "QUAL DE NÓS É O REFLEXO?", "ACHAMOS UMA CANÇÃO ESQUECIDA.", "O TREM TINHA FOME!", "UM PULO DE CADA VEZ.", "O BARÃO MORA NAS NUVENS.", "JUNTAS, ATÉ O CORAÇÃO."]
+func _draw_album() -> void:
+	h.draw_texture(cards[map_i],Vector2.ZERO)
+	_back_button(Vector2(8,7))
+	Moldura.panel(h,Rect2(312,5,160,23),Moldura.NIGHT,Hud.GOLD)
+	PixelFont.draw(h,Vector2(327,11),"ÁLBUM   %02d / 10" % (map_i+1),Hud.CREAM)
+	Moldura.panel(h,Rect2(6,228,468,39),Moldura.NIGHT,Hud.GOLD)
+	PixelFont.draw(h,Vector2(15,233),Caminho.LIST[map_i][0],Hud.GOLD)
+	PixelFont.draw(h,Vector2(15,248),NOTES[map_i],Hud.CREAM)
+	_action(Rect2(322,234,144,27),"ok","seta","PRÓXIMA",_ok_name(),LILAC)
 
 func _draw_slots() -> void:
 	h._dim(0.6)

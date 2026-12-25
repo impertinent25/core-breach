@@ -27,6 +27,7 @@ static func width(text: String, size: int = 1) -> int:
 static func draw(ci: CanvasItem, pos: Vector2, text: String, color: Color, size: int = 1, shade: bool = true) -> void:
 	if _pos.is_empty():
 		_load()
+	pos = pos.round()
 	if shade:
 		_draw_run(ci, pos + Vector2(size, size), text, Color("1b1420", color.a), size)
 	_draw_run(ci, pos, text, color, size)

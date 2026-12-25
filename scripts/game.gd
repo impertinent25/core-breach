@@ -174,6 +174,8 @@ func _ready() -> void:
 	flor = Companion.new()
 	flor.setup(34.0, 32.0)
 	world.add_child(flor)
+	preload("res://scripts/afeto.gd").install(self, world, player, flor)
+	layer.add_child(preload("res://scripts/toque.gd").new(self))
 	wear_saved()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
@@ -584,6 +586,7 @@ func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) 
 		disc.polygon = pts
 		disc.color = ring[1]
 		sh.add_child(disc)
+	preload("res://scripts/afeto.gd").danger(sh)
 	world.add_child(sh)
 	var d := Sprite2D.new()
 	match what:
@@ -774,9 +777,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().paused = true
 		hud.open_menu()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_F11:
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		if full:
+			var usable := DisplayServer.screen_get_usable_rect()
+			var factor := clampi(mini(usable.size.x / 480, (usable.size.y - 48) / 270), 1, 4)
+			get_window().size = Vector2i(480, 270) * factor
+			get_window().move_to_center()
 
 func _set_mode(m: Mode) -> void:
 	mode = m
@@ -921,6 +929,9 @@ func _tick_save(delta: float) -> void:
 	var at := Caminho.reached(self)
 	if at > point and point >= 0:
 		point = at
+		if Settings.relaxed:
+			player.hp = player.max_hp
+			lives = maxi(3, lives)
 		_snapshot()
 		Save.store()
 		_show_banner("PROGRESSO SALVO: " + str(Caminho.LIST[at][0]))
@@ -1362,7 +1373,7 @@ func _move_kind(m: Dictionary) -> String:
 	return {"bite": "mordida", "pounce": "bote", "special": "especial", "dash": "ar"}.get(a, {"s": "forte", "p": "arma"}.get(a[0], "medio"))
 
 func _hurt_player(from_x: float, m: Dictionary) -> void:
-	player.take_hit(from_x, m["dmg"], m["knock"], m["lift"])
+	player.take_hit(from_x, ceili(float(m["dmg"]) * 0.5) if Settings.relaxed else m["dmg"], m["knock"], m["lift"])
 	hits = 0
 	_impact(player.world_x, player.feet_y() - player.height - 26.0, player.z_index, m.get("heavy", false), m["sound"])
 	if player.is_flor():
@@ -2105,6 +2116,8 @@ func _update_camera(delta: float) -> void:
 	shake = maxf(shake - delta * 14.0, 0.0)
 	# O tremor é curto e só mexe para baixo, para nunca mostrar a borda do cenário.
 	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
+	if Settings.still_camera:
+		jolt = Vector2.ZERO
 	var cam := Sheets.snap(Vector2(cam_x, cam_y))
 	# Quando a torre inclina, o mundo entorta em volta do meio da tela; o céu fica no lugar.
 	var tilt := torre.lean if torre != null else 0.0

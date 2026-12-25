@@ -17,6 +17,8 @@ static var pad: Dictionary = {}
 static var outfit: Dictionary = {}
 static var light: int = 0
 ## Último espaço de jogo salvo usado (ver Save).
+static var relaxed := false
+static var still_camera := false
 static var slot: int = 0
 
 static func load_all() -> void:
@@ -34,6 +36,8 @@ static func load_all() -> void:
 	if worn is Dictionary:
 		outfit = worn
 	light = int(f.get_value("roupa", "luz", 0))
+	relaxed = f.get_value("jogo","tranquilo",false)
+	still_camera = f.get_value("jogo","camera",false)
 	slot = clampi(int(f.get_value("jogo", "espaco", 0)), 0, Save.SLOTS - 1)
 
 static func save() -> void:
@@ -46,6 +50,8 @@ static func save() -> void:
 	f.set_value("roupa", "pecas", outfit)
 	f.set_value("roupa", "luz", light)
 	f.set_value("jogo", "espaco", slot)
+	f.set_value("jogo","tranquilo",relaxed)
+	f.set_value("jogo","camera",still_camera)
 	f.save(PATH)
 
 ## Volume em decibéis: cada passo muda pouco no alto e mais perto do zero, como o ouvido espera.
