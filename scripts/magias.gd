@@ -235,10 +235,12 @@ func guard() -> void:
 		return
 	for e in g.enemies:
 		if e.pattern != null and e.pattern.guard(e,p):
+			g.contatos.spawn(e.pattern.guard_at,p.facing,p.move,true)
 			g._stars(p.world_x+p.facing*34,p.feet_y()-p.height-22,p.z_index+2,2)
 	for s in g.enemy_shots.duplicate():
 		var ahead: float = (s["x"] - p.world_x) * p.facing
 		if ahead > -6.0 and ahead < 62.0 and absf(s["z"] - p.world_z) < 24.0:
+			g.contatos.spawn(Vector2(s["x"],g._ground_y(s["z"],s["g"])-s["h"]),p.facing,p.move,true)
 			g._stars(s["x"], g._ground_y(s["z"], s["g"]) - s["h"], (s["node"] as Node2D).z_index, 2)
 			s["node"].queue_free()
 			g.enemy_shots.erase(s)

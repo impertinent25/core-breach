@@ -65,6 +65,7 @@ var pass_run: float = 0.0
 var flood: Polygon2D
 var clouds: Polygon2D
 var enemy_shots: Array = []
+var contatos := preload("res://scripts/impacto_carga.gd").new()
 var hits_timer: float = 0.0
 var last_enemy: Actor = null
 var last_enemy_t: float = 0.0
@@ -187,6 +188,7 @@ func _ready() -> void:
 	layer.add_child(controls)
 	layer.add_child(preload("res://scripts/aventura.gd").new(self,controls))
 	preload("res://scripts/carga_fx.gd").install(self,world,player)
+	world.add_child(contatos)
 	layer.add_child(cinema)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
@@ -1503,7 +1505,9 @@ func _player_hits(e: Enemy) -> void:
 		Colecao.bonus(self,"lapis")
 		m = m.duplicate()
 		m["dmg"] += Colecao.power("lapis",point)
+	var hp_before := e.hp
 	e.take_hit(player.world_x, coracao.judge(e, _move_kind(m), espelho.judge(e, _move_kind(m), m["dmg"])), m["knock"], m["lift"], m.get("kill", ""))
+	var first_fx := fx.size()
 	_impact(x, y, e.z_index, heavy, m["sound"])
 	if player.is_special():
 		hitstop = 0.03
@@ -1516,6 +1520,12 @@ func _player_hits(e: Enemy) -> void:
 			e.stun(float(m["stun"]))
 			e.vx = -signf(e.world_x - player.world_x) * sqrt(1200.0 * gap)
 	_drops(x, y, e.z_index, 3 if heavy else 1)
+	if m.has("charged"):
+		# Mantém a sequência aleatória, o orçamento de efeitos e o tempo de impacto.
+		# Substitui só a imagem da pancada. Os efeitos da derrota ficam intactos.
+		for i in range(first_fx,fx.size()):
+			fx[i].node.hide()
+		contatos.hit(player,e,hp_before)
 
 ## Família do golpe, para a Madame Reflexo saber o que copiar.
 func _move_kind(m: Dictionary) -> String:
@@ -2236,6 +2246,7 @@ func _puff(x: float, y: float, z: int, stars: int) -> void:
 	_stars(x, y, z, stars)
 
 func _tick_fx(delta: float) -> void:
+	contatos.advance(delta,mode==Mode.PLAY)
 	for f in fx.duplicate():
 		f["t"] += delta
 		var node: Sprite2D = f["node"]

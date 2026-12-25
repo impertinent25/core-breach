@@ -24,6 +24,8 @@ var duration: Vector3
 var age := -1.0
 var distance := 0.0
 var side := 1
+var guard_at := Vector2.ZERO
+var deflected := false
 var spent := false
 var origin := 0.0
 var points: Array[Vector3] = []
@@ -49,6 +51,7 @@ func start(e: Enemy) -> void:
 	origin = e.world_x
 	distance = clampf((e.target_x-origin)*side, 12.0, 115.0)
 	spent = false
+	deflected = false
 	phase = 0
 	part = 0.0
 	age = -1.0
@@ -125,6 +128,8 @@ func guard(e: Enemy,p: Player) -> bool:
 	for q in points:
 		var ahead := (e.world_x+q.x-p.world_x)*p.facing
 		if ahead > -6 and ahead < 62 and absf(e.world_z+q.y-p.world_z)<24:
+			deflected = p.move.has("charged")
+			guard_at = Vector2(e.world_x+q.x,e.feet_y()-q.y*Actor.DEPTH-e.height-q.z)
 			spent = true
 			return true
 	return false
@@ -211,6 +216,8 @@ func _draw() -> void:
 				for i in 4:
 					var angle := i*PI*0.5+k*2
 					bead(port+Vector2(cos(angle),sin(angle))*(28-k*18),4,c)
+	if deflected:
+		return
 	for q in points:
 		var floor_at := Vector2(q.x,-q.y*Actor.DEPTH)*Sheets.PX
 		var p := floor_at-Vector2(0,(e.height+q.z)*Sheets.PX)
