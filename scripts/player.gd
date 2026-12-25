@@ -81,7 +81,8 @@ const TOYS := {
 }
 ## Cada combo começa por um caminho sorteado, diferente do anterior. Apertar o golpe médio
 ## segue o caminho médio; apertar o forte segue o caminho forte. Todos fecham num golpe final.
-const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"]]
+const Chutes := preload("res://scripts/chutes.gd")
+const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"], ["m1","rasteira","m3","m4"], ["m2","m6","crescente","m4"], ["rasteira","m1","m5","m4"]]
 const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 ## Quantos brinquedos diferentes cabem na mochila.
 const BAG_MAX := 9
@@ -249,17 +250,44 @@ func _hold_strong(delta: float, pad: Dictionary, dir: Vector2) -> bool:
 	hold_frame(Cargas.DATA[_held_kind].pose)
 	return true
 
+var _scarf: Node2D
+
+func _draw_scarf() -> void:
+	var id := clampi(int(Save.data.get("scarf",0)),0,3)
+	if id==0 or not is_flor() or anim not in ["idle","walk","run"]:
+		return
+	var ink: Color = [Color.WHITE,Color("fb6274"),Color("76e8d4"),Color("ffcd50")][id]
+	var giant := sheet=="loba"
+	var step := body.frame%8
+	var bob := float([0,-2,-3,-2,0,-2,-3,-2][step]) if anim!="idle" else 0.0
+	var y := (-35.0 if giant else -13.0)+bob*(3.0 if giant else 1.0)
+	var unit := 2.15 if giant else 1.0
+	var side := -1.0 if body.flip_h else 1.0
+	_scarf.draw_set_transform(Vector2((19.0 if giant else 0.0)*side,y)*Sheets.ART,0,Vector2(side,1)*Sheets.ART*unit)
+	_scarf.draw_rect(Rect2(-6,0,12,4),Color("491f4c"))
+	_scarf.draw_rect(Rect2(-5,1,10,2),ink)
+	_scarf.draw_rect(Rect2(-10,2,6,3),ink)
+	_scarf.draw_rect(Rect2(-12,4,4,2),ink)
+	_scarf.draw_rect(Rect2(2,1,2,2),Color("fff7d0"))
+
 func setup(x: float, z: float) -> void:
 	max_hp = 16
 	build("isis", x, z)
 	back = Sheets.sprite("costas")
 	back.scale = Vector2.ONE
 	body.add_child(back)
+	_scarf=Node2D.new()
+	add_child(_scarf)
+	_scarf.draw.connect(_draw_scarf)
 
 ## Veste uma roupa da loja; "" volta para a de sempre.
 func wear_outfit(name: String) -> void:
 	Sheets.dressed = name
-	body.texture = Sheets.texture(sheet)
+	if sheet=="isis" and Chutes.DATA.has(anim):
+		Chutes.dress(self,true)
+		_sync_close()
+		return
+	body.texture = preload("res://scripts/figurino_flor.gd").sheet("") if sheet=="flor" else Sheets.texture(sheet)
 	Outfit.apply(self)
 	_sync_close()
 
@@ -277,6 +305,9 @@ func is_special() -> bool:
 
 func sync_view() -> void:
 	super.sync_view()
+	if _scarf:
+		_scarf.visible=is_flor()
+		if _scarf.visible: _scarf.queue_redraw()
 	if back == null:
 		return
 	var spots: Array = _info.get("costas", [])
@@ -308,7 +339,7 @@ func become(who: String) -> void:
 	flor_chain = 0
 	sheet = who
 	_info = Sheets.meta(who)
-	body.texture = Sheets.texture(who)
+	body.texture = preload("res://scripts/figurino_flor.gd").sheet("") if who=="flor" else Sheets.texture(who)
 	body.frame = 0
 	body.hframes = int(_info["cols"])
 	body.vframes = int(_info["rows"])
@@ -323,6 +354,8 @@ func become(who: String) -> void:
 	set_state(State.IDLE, "idle")
 
 func play(p_anim: String, restart: bool = false) -> void:
+	if sheet=="isis" and not _info.is_empty() and has_anim("voadora") != Chutes.DATA.has(p_anim):
+		Chutes.dress(self,Chutes.DATA.has(p_anim))
 	super.play(p_anim if _info.is_empty() or has_anim(p_anim) else FLOR_POSE.get(p_anim, "idle"), restart)
 
 func wake_invuln() -> float:
@@ -817,6 +850,14 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		var strong := _take("strong")
 		if not strong:
 			_take("attack")
+		if not strong and absf(dir.y)>0.55:
+			_face(dir)
+			toy_in_use=toy
+			vel=Vector2.ZERO
+			var first := "rasteira" if dir.y>0 else "crescente"
+			var path := [first,"p2","p3"] if toy=="lapis" else [first,"w1","w2"]
+			_branch(path,0,toy)
+			return
 		_use_toy(dir, strong)
 		return
 	if _take("attack"):
@@ -825,10 +866,12 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		if running and absf(vel.x) > 95.0:
 			at_m = 1
 			start_move(MOVES["dash"])
+		elif absf(dir.y) > 0.55:
+			_branch(Chutes.path(arsenal,dir.y>0),0)
 		elif fancy():
 			start_move(Armas.get_move(arsenal, "x1"))
 		else:
-			start_move(MOVES[_next_in_route(false)])
+			start_move(_named(_next_in_route(false)))
 		return
 	if _take("strong"):
 		_face(dir)
@@ -944,6 +987,14 @@ func _fall(delta: float, dir: Vector2) -> void:
 		set_state(State.IDLE, "land")
 		landed.emit(self)
 
+func _named(id: String) -> Dictionary:
+	return Chutes.DATA[id] if Chutes.DATA.has(id) else MOVES[id]
+
+func _branch(path: Array, index: int, gear: String="") -> void:
+	var id: String = path[index]
+	var src := Armas.get_move(arsenal,id) if gear=="" and fancy() and not Chutes.DATA.has(id) else _named(id)
+	start_move(src.merged({"path":path,"index":index,"gear":gear}))
+
 func _tick_attack(delta: float, dir: Vector2) -> void:
 	var f := frame_index()
 	if move.get("pound", false):
@@ -962,6 +1013,27 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 			landed.emit(self)
 		return
 	if move.get("air", false):
+		# A gravidade continua atuando. O impulso de contato só pode ocorrer uma vez.
+		if anim in ["airkick","tesoura"] and f>=3 and height>3.0:
+			if _take("strong"):
+				_face(dir)
+				pound_hang = 0.13
+				vy = 50.0
+				vel.x *= 0.3
+				start_move(Armas.get_move(arsenal,"pd") if fancy() else MOVES["pound"])
+				return
+			if _take("attack"):
+				_face(dir)
+				if anim=="airkick":
+					if hit_confirm:
+						vy=maxf(vy,38.0)
+					vel.x=facing*85.0
+					start_move(Chutes.DATA.tesoura)
+				else:
+					vel.x=facing*137.0
+					vy=minf(vy,-70.0)
+					start_move(Chutes.DATA.voadora)
+				return
 		_fall(delta, dir * 0.5)
 		return
 	_tick_extras(delta, dir, f)
@@ -976,6 +1048,21 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 		toy_fired.emit(toy_in_use)
 	var can := f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))
 	if can and buf != "":
+		if move.has("path") and buf in ["attack","strong"]:
+			var n := int(move.index)+1
+			if n<move.path.size() and (move.gear=="" or (toy==move.gear and armed())):
+				_face(dir)
+				if _take("strong"):
+					if move.gear!="":
+						_use_toy(dir,true)
+					else:
+						start_move(Armas.get_move(arsenal,"f2") if fancy() else MOVES["s2"])
+				else:
+					buf=""
+					_branch(move.path,n,move.gear)
+				return
+			# Arremate sem reiniciar a sequência.
+			buf=""
 		var nx := ""
 		if buf == "toy" or (armed() and toy == toy_in_use and buf in ["attack", "strong"]):
 			# Espada e pistola emendam os próprios golpes com qualquer botão de golpe.
@@ -998,7 +1085,7 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 		if nx != "":
 			buf = ""
 			_face(dir)
-			start_move(MOVES[nx])
+			start_move(_named(nx))
 			return
 		if buf == "jump" and hit_confirm and move.get("jump_cancel", false):
 			# Depois de jogar o zumbi para o alto, dá para pular atrás dele.

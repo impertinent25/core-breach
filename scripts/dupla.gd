@@ -66,7 +66,7 @@ func new_move() -> void:
 	var m := p.move
 	var regular: bool = not p.is_flor() and not p.riding and not p.armed() and not m.has("charged") \
 		and not m.get("special",false) and not m.get("air",false) and p.height<=0 \
-		and (p.anim in ["m1","m2","m3","m4","m5","m6","m7","s1","s2","s3"] or (p.fancy() and p.anim.contains("_")))
+		and (p.anim in ["m1","m2","m3","m4","m5","m6","m7","rasteira","crescente","s1","s2","s3"] or (p.fancy() and p.anim.contains("_")))
 	if not regular:
 		reset_chain()
 		if m.get("special",false):

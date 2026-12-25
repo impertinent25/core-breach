@@ -152,6 +152,9 @@ func _input(event: InputEvent) -> void:
 			tap.button_index=MOUSE_BUTTON_LEFT
 			tap.pressed=event.pressed and not event.canceled
 			event=tap
+	if game.trilhas.faro.field(game,event):
+		get_viewport().set_input_as_handled()
+		return
 	if game.missoes.input(self,event):
 		get_viewport().set_input_as_handled()
 		queue_redraw()

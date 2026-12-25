@@ -39,6 +39,18 @@ static func apply(actor: Actor) -> void:
 	var who := "isis" if actor.sheet == "loba" else actor.sheet
 	if not PARTS.has(who) or actor.mat == null:
 		return
+	actor.mat.set_shader_parameter("mounted",actor.sheet=="loba")
+	if actor.sheet=="loba":
+		const Looks := preload("res://scripts/figurino_flor.gd")
+		var item: String = Looks.ITEMS[Looks.index()]
+		var path := "res://assets/montaria/%s.png"%["natural" if item=="" else item]
+		actor.mat.set_shader_parameter("mount_cloth",load(path))
+		var accents := Vector4.ZERO
+		for j in 4:
+			accents[j]=1.0 if is_on("flor",j) else 0.0
+		actor.mat.set_shader_parameter("mount_lights",accents)
+	else:
+		actor.mat.set_shader_parameter("mount_cloth",null)
 	var neon := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	var edge := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
 	# O neon é da roupa clássica; com roupa da loja ele descansa.

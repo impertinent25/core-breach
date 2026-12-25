@@ -417,6 +417,8 @@ func _back(z: float, h: float) -> float:
 
 func _reflect_sheet(sheet: String, anim: String, t: float, flip: bool, x: float, y: float, grow: float, m: ShaderMaterial, order: int) -> void:
 	var info := Sheets.meta(sheet)
+	if sheet=="isis" and Player.Chutes.DATA.has(anim):
+		info = Player.Chutes.info()
 	var a: Dictionary = info["anims"][anim]
 	var i := int(t * float(a["fps"]))
 	i = i % int(a["n"]) if a["loop"] else mini(i, int(a["n"]) - 1)

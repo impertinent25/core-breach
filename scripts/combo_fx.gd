@@ -142,6 +142,12 @@ func _process(_dt: float) -> void:
 	if visible:queue_redraw()
 
 func _draw() -> void:
+	if visible and Player.Chutes.DATA.has(tag):
+		var i := Player.Chutes.DATA.keys().find(tag)
+		var phase := clampi(int(6.0*(game.clock-start)/maxf(.001,until-start)),0,5)
+		draw_set_transform(Vector2.ZERO,0,Vector2(side,1))
+		draw_texture_rect_region(preload("res://assets/chutes/tracos.png"),Rect2(-16,-64,96,80),Rect2(96*phase,80*i,96,80))
+		return
 	if not visible or not frames.has(row):
 		return
 	var k := clampi(int(6.0*(game.clock-start)/maxf(.001,until-start)),0,5)

@@ -114,6 +114,9 @@ func _input(event: InputEvent) -> void:
 		return
 	enabled = true
 	_safe()
+	if event is InputEventScreenTouch and game.mode==PLAY and _hit(event.position)=="" and game.trilhas.faro.field(game,event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventScreenTouch:
 		if event.canceled or not event.pressed:
 			if event.canceled and fingers.has(event.index) and _hit(fingers[event.index]) == "strong":

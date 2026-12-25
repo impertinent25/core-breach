@@ -8,6 +8,10 @@ uniform float wake_tick = 0.0;
 uniform vec3 wake_dye : source_color;
 uniform vec3 wake_line : source_color;
 
+// O passe da loba é independente da roupa de quem monta.
+uniform bool mounted = false;
+uniform sampler2D mount_cloth : source_color, filter_nearest, repeat_disable;
+uniform vec4 mount_lights = vec4(0.0);
 uniform float flash = 0.0;
 // O vermelho desta folha guarda o número da peça de cada pixel, vezes 40.
 uniform sampler2D parts : filter_nearest, hint_default_black;
@@ -44,11 +48,26 @@ void fragment() {
 		piece = texture(parts, UV).r;
 	}
 	int p = int(floor(piece * 255.0 / 40.0 + 0.5));
-	if (p > 0 && p < 6 && neon[p] > 0.5) {
+	float enabled = neon[clamp(p,0,5)];
+	float cutoff = edge[clamp(p,0,5)];
+	if (mounted) {
+		vec4 pass_color = texture(mount_cloth, UV);
+		int slot = int(floor(pass_color.a * 255.0 / 40.0 + 0.5));
+		if (slot >= 5) {
+			COLOR = vec4(pass_color.rgb, 1.0) * tint;
+			p = 0;
+			enabled = 0.0;
+		} else if (slot > 0) {
+			enabled = mount_lights[slot-1];
+			cutoff = slot==2 ? 0.7 : (slot==3 ? 0.9 : 0.62);
+			p = 0;
+		}
+	}
+	if (enabled > 0.5) {
 		float lum = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
 		// Tecido escuro azulado; os tons mais claros do desenho viram os fios de luz.
 		vec3 cloth = mix(vec3(0.05, 0.05, 0.13), vec3(0.16, 0.2, 0.38), smoothstep(0.25, 0.75, lum));
-		float line = smoothstep(edge[p], edge[p] + 0.06, lum);
+		float line = smoothstep(cutoff, cutoff + 0.06, lum);
 		COLOR.rgb = mix(cloth, glow * pulse, line);
 	}
 	if (wake > 0.0 && p > 0 && p < 6) {

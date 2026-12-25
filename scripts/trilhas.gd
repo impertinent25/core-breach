@@ -18,6 +18,7 @@ const FLOOR_Y := 224.0
 const SPEED := 186.0
 const PASS := Rect2(4,4,69,23)
 const ACTION := Rect2(371,4,104,24)
+var faro:=preload("res://scripts/faro.gd").new()
 var active := false
 var place := -1
 var age := 0.0
@@ -79,6 +80,7 @@ func open(g,id:int) -> void:
 	g.hud.queue_redraw()
 
 func close(g) -> void:
+	faro.reset(g)
 	active=false
 	costumes.clear()
 	g.hud.queue_redraw()
@@ -113,6 +115,8 @@ func input(g,e:InputEvent) -> void:
 	if e.is_action_pressed("pause") or e.is_action_pressed("special"):
 		close(g)
 		return
+	if faro.choose(g,e):
+		return
 	if e.is_action_pressed("jump") or e.is_action_pressed("attack"):
 		jump=true
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
@@ -141,7 +145,7 @@ func action(g) -> void:
 		open(g,place)
 
 func step(g,delta:float,pad:Dictionary) -> void:
-	if not active:
+	if not active or faro.wait_for_input(g,delta):
 		return
 	var old:=platform
 	var old_x:=foot.x
@@ -201,6 +205,7 @@ func step(g,delta:float,pad:Dictionary) -> void:
 		foot=ROUTES[place][3]
 		entered=true
 		platform=3
+		faro.gate(self)
 		g.audio.sfx("energia")
 	if platform==4:
 		found(g,2)
@@ -223,6 +228,8 @@ func found(g,i:int) -> void:
 		return
 	dots |= 1<<i
 	collect(g,place*3+i)
+	if dots==7:
+		faro.chest()
 
 func button(t,r:Rect2,id:int) -> void:
 	t._action(r,"","","Trilha" if id<10 else "Mirante",t.g.label("toy") if id<10 else t.g.label("run"),Color("386470"))
@@ -406,6 +413,8 @@ func draw(h,g) -> void:
 	w=Moldura.key(h,Vector2(370,246),g.label("jump"),g.using_pad)
 	_mid(h,roundi(419+w/2),248,"Pular")
 
+	faro.overlay(h,g)
+
 func location(k:int) -> Vector2:
 	return location_at(k,age)
 
@@ -415,15 +424,10 @@ func location_at(k:int,at_time:float) -> Vector2:
 		p.x+=roundf(sin(at_time*2.0)*10.0)
 	return p
 
-func cue_tick(g,delta:float) -> void:
-	if visited!=g.point:
-		visited=g.point
-		cue=7.0
-	if g.banner_t<=0:
-		cue=maxf(0,cue-delta)
+func cue_tick(g,_delta:float) -> void:
+	visited=g.point
+	faro.refresh(g)
+	cue=1.0 if faro.route>=0 else 0.0
 
 func cue_draw(h,g) -> void:
-	if cue<=0 or g.point<0 or g.banner_t>0 or g.get_tree().paused or g.locked or g.trilho.active or not g.enemies.is_empty():
-		return
-	Moldura.panel(h,Rect2(146,244,188,21),Moldura.NIGHT,Hud.TEAL)
-	PixelFont.centered(h,249,"Flor achou uma trilha!  Pausa",Hud.CREAM)
+	faro.prompt(h,g)
