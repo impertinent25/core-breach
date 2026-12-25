@@ -119,6 +119,7 @@ var belt: float = 0.0
 var chevrons: Array[Polygon2D] = []
 var runners: Array[Dictionary] = []
 var specials: int = 0
+var segunda := preload("res://scripts/segunda_fase.gd").new()
 var night: Sprite2D
 var night_top: Polygon2D
 var indoor: Array[CanvasItem] = []
@@ -203,6 +204,7 @@ func _ready() -> void:
 	traje_fx.install(world,player)
 	despertar = preload("res://scripts/despertar.gd").install(self,world,player)
 	especiais.install(self,world)
+	segunda.install(self)
 	layer.add_child(cinema)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
@@ -596,6 +598,9 @@ func _on_phase_up(e: Enemy) -> void:
 
 ## Especial do chefe: marca o chão com aviso e, depois de um tempo, alguma coisa cai ali. Cada chefe tem um desenho.
 func _on_boss_special(e: Enemy) -> void:
+	if e.phase==1:
+		segunda.start(e)
+		return
 	var px := player.world_x
 	var pz := player.world_z
 	var lo := cam_x + 20.0
@@ -886,6 +891,7 @@ func _reset_costume() -> void:
 		despertar.reset()
 
 func _set_mode(m: Mode) -> void:
+	segunda.reset()
 	_reset_costume()
 	dupla.cancel()
 	if mode == Mode.PLAY:
@@ -1279,6 +1285,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_tick_runners(delta)
 	_tick_special_show(delta)
 	especiais.step(delta)
+	segunda.step(delta)
 	_bury()
 	_tick_waves()
 	_view_all()

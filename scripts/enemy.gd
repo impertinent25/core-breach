@@ -191,7 +191,7 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 				winding = false
 				casting = 0.0
 				combo_left = 0
-				special_cd = 2.5
+				special_cd = 0.0 if phase==1 else 2.5
 				speed *= 1.12
 				set_state(State.ATTACK, "windup")
 				phase_up.emit(self)
@@ -531,7 +531,7 @@ func _think(delta: float, target: Player) -> void:
 	facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
-	if info.get("boss", false) and not fake and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
+	if info.get("boss", false) and not fake and phase >= 1 and special_cd <= 0.0 and not target.is_busy() and (phase>=2 or (in_view and not target.gone)):
 		casting = CAST
 		walk_v = Vector2.ZERO
 		set_state(State.ATTACK, "windup")

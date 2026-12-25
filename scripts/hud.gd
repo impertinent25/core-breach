@@ -624,12 +624,15 @@ func _draw_boss(e: Enemy) -> void:
 	var note_c := CREAM
 	if e.phase_t > 0.0:
 		note = "FICOU MAIS BRAVO!" if e.phase == 1 else "ÚLTIMA FASE!"
+	elif e.phase==1 and game.segunda.style>=0 and game.segunda.chief==e:
+		note = game.segunda.TIPS[game.segunda.style] if Settings.attack_tips else game.segunda.NAMES[game.segunda.style]
+		note_c = game.segunda.COLORS[game.segunda.style]
 	elif e.casting > 0.0:
 		note = "SOBE NO PUDIM!" if e.kind == "canudo" else "CUIDADO COM O CHÃO!"
 	elif e.copy != "":
 		note = "COPIOU! MUDE DE GOLPE"
 		note_c = CORAL
-	elif e.stun_t > 0.0 and e.state == Actor.State.STUN and e.phase >= 2:
+	elif e.stun_t > 0.0 and e.state == Actor.State.STUN and e.phase >= 1:
 		note = "CANSOU: BATE AGORA!"
 		note_c = TEAL
 	Moldura.panel(self, Rect2(x0 - 6, y - 17, w + 12, 32), Color("2b2036"), Moldura.GOLD)
