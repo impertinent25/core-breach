@@ -2,14 +2,14 @@ extends Node2D
 ## O último nó do CanvasLayer recebe o toque antes dos controles de jogo.
 ## Não pausa SceneTree. O jogo mantém o modo e o callback da conversa.
 const FALAS := [
-	[["ISIS", "FLOR, MINHA PELÚCIA... FICA COMIGO?"],
-	 ["MARIA FLOR", "AU! (SOU A GUARDIÃ DOS SEUS SONHOS!)"]],
-	[["ISIS", "QUATRO SOMBRAS NO PARQUE..."],
-	 ["MARIA FLOR", "GRRR! (A MÁQUINA PRENDEU OS QUATRO!)"]],
-	[["ISIS", "ESSAS FRUTAS SÃO TODAS SUAS!"],
+	[["ISIS", "FLOR, FICA ATÉ AMANHECER?"],
+	 ["MARIA FLOR", "AU! (EU CUIDO DE VOCÊ.)"]],
+	[["ISIS", "A MÁQUINA PRENDEU OS QUATRO!"],
+	 ["MARIA FLOR", "GRRR! (VAMOS SOLTAR TODOS!)"]],
+	[["ISIS", "EU DIVIDO COM VOCÊ, FLOR!"],
 	 ["MARIA FLOR", "AUUU! (JUNTAS SOMOS GIGANTES!)"]],
-	[["ISIS", "JÁ É DIA. TCHAU, PARQUE!"],
-	 ["ISIS", "FLOR, AGORA EU CUIDO DE VOCÊ."]]
+	[["ISIS", "AMANHECEU... VOCÊ FICOU!"],
+	 ["ISIS", "AGORA EU CUIDO DE VOCÊ, FLOR."]]
 ]
 signal input_device(is_pad: bool)
 
@@ -22,7 +22,27 @@ var skip := false
 var cell := 0
 var sheet: Texture2D
 
+var film := Sprite2D.new()
+var grade := ShaderMaterial.new()
+
+func _paint() -> void:
+	var calm := Settings.still_camera
+	var sec := float(cell)/47.0
+	film.frame = cell
+	grade.set_shader_parameter("shot",shot)
+	grade.set_shader_parameter("phase",3 if calm else cell%12)
+	grade.set_shader_parameter("ramp",0.55 if calm else smoothstep(0.28,0.84,sec))
+	grade.set_shader_parameter("cut",1.0 if calm else 0.50+0.50*minf(smoothstep(0,0.08,sec),1.0-smoothstep(0.93,1.0,sec)))
+
 func _ready() -> void:
+	grade.shader=preload("res://scripts/luz.gdshader")
+	grade.set_shader_parameter("film_light",preload("res://assets/sonhos/luz.png"))
+	film.centered=false
+	film.hframes=8
+	film.vframes=6
+	film.material=grade
+	film.show_behind_parent=true
+	add_child(film)
 	visible = false
 	texture_filter = TEXTURE_FILTER_NEAREST
 
@@ -37,6 +57,8 @@ func show_once(id: int) -> void:
 	shot = id
 	skip = false
 	cell = 0
+	film.texture=sheet
+	_paint()
 	visible = true
 	queue_redraw()
 
@@ -46,9 +68,11 @@ func tick(delta: float) -> void:
 	if skip or next >= FRAMES:
 		visible = false
 		sheet = null
+		film.texture=null
 		queue_redraw()
 	elif cell != next:
 		cell = next
+		_paint()
 		queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -72,8 +96,6 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	if sheet == null:
 		return
-	var source := Rect2(cell%8*480, floori(cell/8.0)*270, 480, 270)
-	draw_texture_rect_region(sheet, Rect2(0,0,480,270), source)
 	var line: Array = FALAS[shot][int(cell >= 24)]
 	draw_rect(Rect2(0,229,480,41), Moldura.NIGHT)
 	draw_rect(Rect2(0,229,480,1), Hud.INK)
