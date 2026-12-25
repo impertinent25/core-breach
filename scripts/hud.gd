@@ -197,8 +197,7 @@ func _menu_ok() -> void:
 				game.back_to_menu()
 		10:
 			Settings.save()
-			game.save_now()
-			get_tree().quit()
+			game.request_exit()
 
 func _turn(step: int) -> void:
 	if menu_i == 1:

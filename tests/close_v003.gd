@@ -9,7 +9,7 @@ func shot(id: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var im := root.get_texture().get_image()
-	var path := ProjectSettings.globalize_path("res://../provas_v003/"+OS.get_cmdline_user_args()[0]+"_"+id+".png")
+	var path := ProjectSettings.globalize_path("res://../provas_v004/"+OS.get_cmdline_user_args()[0]+"_"+id+".png")
 	assert(im.save_png(path)==OK)
 	print(id, " ", im.get_size())
 
@@ -30,7 +30,8 @@ func run() -> void:
 	await shot("neon")
 	g.player.wear_outfit("fada")
 	g.player.sync_view()
-	assert(g.player.mat.get_shader_parameter("close_grid") == Vector2.ZERO)
+	assert(g.player.mat.get_shader_parameter("close_grid") == Vector2(16,51))
+	assert(g.player.mat.get_shader_parameter("close_color").resource_path.ends_with("/close/roupas/isis_fada.png"))
 	assert(g.player.body.texture.resource_path.ends_with("isis_fada.png"))
 	await shot("fada")
 	Outfit.set_all("isis",false)

@@ -165,6 +165,7 @@ func wear_outfit(name: String) -> void:
 	Sheets.dressed = name
 	body.texture = Sheets.texture(sheet)
 	Outfit.apply(self)
+	_sync_close()
 
 func equip(kind: String) -> void:
 	arsenal = kind if Armas.INFO.has(kind) else "martelo"

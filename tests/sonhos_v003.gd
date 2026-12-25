@@ -35,6 +35,7 @@ func check_frame(id: int) -> void:
 		e.pressed = false
 		root.push_input(e,true)
 	elif id == 1:
+		g.using_pad = true
 		var e := InputEventKey.new()
 		e.keycode = KEY_J
 		e.physical_keycode = KEY_J
@@ -48,6 +49,8 @@ func check_frame(id: int) -> void:
 	await physics_frame
 	await physics_frame
 	assert(not g.cinema.visible and not paused)
+	if id == 1:
+		assert(not g.using_pad and g.label("attack")=="J")
 	g._film(id)
 	assert(not g.cinema.visible)
 	print("FILME_OK ", id)

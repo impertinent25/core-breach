@@ -265,6 +265,7 @@ func _main(ok: bool, move: Vector2i) -> void:
 			tab = worn / Loja.HALF
 			out_i = worn % Loja.HALF
 			g.show_stage("roupas")
+			wait_t = 0.12 if Save.data["outfit"] == "" else -1.0
 		"SALVOS":
 			screen = "salvos"
 			slot_i = Save.slot
@@ -384,8 +385,7 @@ func _confirm() -> void:
 	var what := ask
 	ask = ""
 	if what == "sair":
-		g.save_now()
-		h.get_tree().quit()
+		g.request_exit()
 	elif what == "apagar":
 		Save.erase(slot_i)
 		_read_slots()

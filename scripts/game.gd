@@ -133,6 +133,7 @@ var hud: Hud
 var cinema := preload("res://scripts/sonhos.gd").new()
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.load_all()
 	Save.use(Settings.slot)
@@ -186,6 +187,7 @@ func _ready() -> void:
 	layer.add_child(controls)
 	layer.add_child(preload("res://scripts/aventura.gd").new(self,controls))
 	layer.add_child(cinema)
+	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
@@ -877,18 +879,21 @@ func show_stage(what: String) -> void:
 		s["node"].queue_free()
 	shots.clear()
 	# No menu elas ficam uma de cada lado dos botões; "jogo" é o lugar de começar a fase.
-	player.grow = {"roupas": 2.4, "armas": 1.6, "menu": 1.5}.get(what, 1.0)
-	flor.grow = {"roupas": 2.4, "menu": 1.6}.get(what, 1.0)
+	# Asas à esquerda, chapéu no topo e pés acima do botão de compra.
+	# Limites medidos nas 16 poses de repouso de cada traje.
+	var costume: bool = Save.data["outfit"] != ""
+	player.grow = {"roupas": 1.88, "armas": 1.6, "menu": 1.2 if costume else 1.5}.get(what, 1.0)
+	flor.grow = {"roupas": 1.7, "menu": 1.6}.get(what, 1.0)
 	flor.visible = what != "armas"
-	player.world_x = {"roupas": 44.0, "armas": 54.0, "menu": 32.0}.get(what, 64.0)
-	player.world_z = {"roupas": 13.0, "armas": 20.0, "menu": 18.0}.get(what, 24.0)
+	player.world_x = {"roupas": 59.0, "armas": 54.0, "menu": 38.0 if costume else 32.0}.get(what, 64.0)
+	player.world_z = {"roupas": 36.0, "armas": 20.0, "menu": 34.0}.get(what, 24.0)
 	player.height = 0.0
 	player.vy = 0.0
 	player.vel = Vector2.ZERO
 	player.facing = 1
 	player.set_state(Actor.State.IDLE, "idle")
-	flor.world_x = {"roupas": 104.0, "menu": 288.0}.get(what, 34.0)
-	flor.world_z = {"roupas": 11.0, "menu": 18.0}.get(what, 32.0)
+	flor.world_x = {"roupas": 117.0, "menu": 288.0}.get(what, 34.0)
+	flor.world_z = {"roupas": 33.0, "menu": 34.0}.get(what, 32.0)
 	flor.facing = -1 if what in ["roupas", "menu"] else 1
 	if what != "armas":
 		player.wear_outfit(Save.data["outfit"])
@@ -1021,9 +1026,26 @@ func back_to_menu() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene.call_deferred()
 
+func request_exit() -> void:
+	if is_queued_for_deletion():
+		return
+	save_now()
+	# O mixer libera os canais de forma assíncrona. Remova a cena primeiro e
+	# mantenha a árvore ativa por mais alguns ciclos, mesmo durante a pausa.
+	var tree := get_tree()
+	queue_free()
+	_finish_exit(tree)
+
+static func _finish_exit(tree: SceneTree) -> void:
+	# A troca de cena pode consumir o tempo de um quadro inteiro.
+	await tree.process_frame
+	await tree.process_frame
+	await tree.create_timer(0.18, true, false, true).timeout
+	tree.quit()
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud != null:
-		save_now()
+		request_exit()
 
 ## Menor preço entre o que ela ainda não tem; 9999 quando já tem tudo.
 func cheapest(what: String) -> int:

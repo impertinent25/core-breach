@@ -11,6 +11,8 @@ const FALAS := [
 	[["ISIS", "JÁ É DIA. TCHAU, PARQUE!"],
 	 ["ISIS", "FLOR, AGORA EU CUIDO DE VOCÊ."]]
 ]
+signal input_device(is_pad: bool)
+
 const FPS := 8
 const FRAMES := 48
 var seen := 0
@@ -62,6 +64,9 @@ func _input(event: InputEvent) -> void:
 			skip = true
 	elif event.is_action_pressed("attack") or event.is_action_pressed("jump") or event.is_action_pressed("pause"):
 		skip = true
+		# Este evento é consumido aqui. A próxima dica precisa saber quem pulou.
+		if event is InputEventKey or event is InputEventJoypadButton:
+			input_device.emit(event is InputEventJoypadButton)
 	get_viewport().set_input_as_handled()
 
 func _draw() -> void:

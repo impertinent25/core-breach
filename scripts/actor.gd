@@ -69,34 +69,56 @@ var _close_name := ""
 var _close_frame := -1
 
 ## Preserva body.frame, o ponto de apoio, o encaixe da arma e as colisões.
-## Trajes próprios usam a folha escolhida e filtragem só quando ampliados.
+## Cada roupa tem apenas as 16 poses ampliadas do provador. Mantém só
+## a seleção ativa em memória durante os golpes da loja de armas.
+var _look_path := ""
+var _look_color: Texture2D
+var _look_parts: Texture2D
+
 func _sync_close() -> void:
 	var zoom := grow > 1.1
 	var source := ""
-	if sheet == "loba" and Sheets.dressed == "":
+	var look := ""
+	if sheet == "loba" and Sheets.dressed.is_empty():
 		source = sheet
-	elif zoom and (sheet == "flor" or Sheets.dressed == ""):
-		if sheet == "isis" and body.frame <= 50:
-			source = sheet
-		if sheet == "flor" and body.frame <= 31:
-			source = sheet
+	elif zoom and sheet == "flor" and body.frame <= 31:
+		source = sheet
+	elif zoom and sheet == "isis":
+		if Sheets.dressed.is_empty():
+			if body.frame <= 50:
+				source = sheet
+		else:
+			look = "roupas/isis_" + Sheets.dressed
+	if _look_path != look:
+		_look_path = look
+		_look_color = null
+		_look_parts = null
+		if not look.is_empty():
+			var base := "res://assets/close/" + look
+			if ResourceLoader.exists(base+".png") and ResourceLoader.exists(base+"_pecas.png"):
+				_look_color = load(base+".png")
+				_look_parts = load(base+"_pecas.png")
+	var dressed := _look_color != null and anim == "idle" and body.frame < 16
+	if dressed:
+		source = look
 	if source != _close_name:
 		_close_frame = -1
 		_close_name = source
 		if source.is_empty():
-			mat.set_shader_parameter("close_grid",Vector2.ZERO)
-			mat.set_shader_parameter("close_color",null)
-			mat.set_shader_parameter("close_parts",null)
+			mat.set_shader_parameter("close_grid", Vector2.ZERO)
+			mat.set_shader_parameter("close_color", null)
+			mat.set_shader_parameter("close_parts", null)
 		else:
 			var path := "res://assets/close/" + source
-			mat.set_shader_parameter("close_color",load(path+".png"))
-			mat.set_shader_parameter("close_parts",load(path+"_pecas.png"))
-			mat.set_shader_parameter("close_grid",Vector2(body.hframes,body.vframes))
+			mat.set_shader_parameter("close_color", _look_color if dressed else load(path+".png"))
+			mat.set_shader_parameter("close_parts", _look_parts if dressed else load(path+"_pecas.png"))
+			mat.set_shader_parameter("close_grid", Vector2(body.hframes,body.vframes))
 	body.texture_filter = TEXTURE_FILTER_LINEAR if zoom and source.is_empty() else TEXTURE_FILTER_NEAREST
 	if not source.is_empty() and _close_frame != body.frame:
 		_close_frame = body.frame
-		var rows := 4.0 if sheet=="flor" else 7.0
-		mat.set_shader_parameter("close_rect",Vector4((body.frame%8)/8.0,floorf(body.frame/8.0)/rows,1.0/8.0,1.0/rows))
+		var cols := 4 if dressed else 8
+		var rows := 4.0 if dressed or sheet=="flor" else 7.0
+		mat.set_shader_parameter("close_rect",Vector4(float(body.frame%cols)/cols,floorf(float(body.frame)/cols)/rows,1.0/cols,1.0/rows))
 
 func build(p_sheet: String, x: float, z: float) -> void:
 	sheet = p_sheet

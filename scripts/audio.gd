@@ -87,10 +87,13 @@ func apply_volume() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vozes"), Settings.db(Settings.voice))
 
 func _exit_tree() -> void:
-	music.stop()
-	old.stop()
-	for p in voices:
-		p.stop()
+	if fade != null:
+		fade.kill()
+	for player in get_children():
+		if player is AudioStreamPlayer:
+			player.stop()
+			player.stream = null
+	cache.clear()
 
 ## Procura primeiro um arquivo do jogador na pasta "sons"; se não houver, usa o som que vem no jogo.
 func stream(sound: String) -> AudioStream:
@@ -204,6 +207,9 @@ func _swap(s: AudioStream) -> void:
 	fade.tween_property(old, "volume_db", SILENT, FADE)
 	fade.tween_callback(old.stop).set_delay(FADE)
 	if s == null:
+		# A troca anterior pode ter sido interrompida antes de liberar este canal.
+		music.stop()
+		music.stream = null
 		return
 	music.stream = s
 	music.volume_db = -30.0
