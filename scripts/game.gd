@@ -67,6 +67,7 @@ var flood: Polygon2D
 var clouds: Polygon2D
 var enemy_shots: Array = []
 var despertar
+var amizade := preload("res://scripts/amizade_especial.gd").new()
 var especiais := preload("res://scripts/especiais.gd").new()
 var traje_fx := preload("res://scripts/traje_fx.gd").new()
 var itens_fx := preload("res://scripts/itens_fx.gd").new()
@@ -193,6 +194,7 @@ func _ready() -> void:
 	mundo_vivo.iniciar(self)
 	preload("res://scripts/parque_vivo.gd").install(self,world)
 	dupla.install(self)
+	amizade.install(self,layer)
 	preload("res://scripts/afeto.gd").install(self, world, player, flor)
 	var controls = preload("res://scripts/toque.gd").new(self)
 	layer.add_child(controls)
@@ -885,6 +887,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_window().move_to_center()
 
 func _reset_costume() -> void:
+	amizade.cancel()
 	traje_fx.reset()
 	especiais.reset()
 	if despertar != null:
@@ -1285,6 +1288,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_tick_runners(delta)
 	_tick_special_show(delta)
 	especiais.step(delta)
+	amizade.step(delta)
 	segunda.step(delta)
 	_bury()
 	_tick_waves()
@@ -1672,6 +1676,7 @@ func _on_isis_attack(a: Actor) -> void:
 		audio.say("isis", "v_isis_vacina", 0.9)
 	if a.move.get("onda", false) or (spec and int(a.move["from"]) < 99):
 		especiais.reset()
+		amizade.begin()
 	if spec and int(a.move["from"]) < 99:
 		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
 		flor.howl(player)
