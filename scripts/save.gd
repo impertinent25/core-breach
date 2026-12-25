@@ -13,7 +13,7 @@ static var dirty: bool = false
 
 static func blank() -> Dictionary:
 	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
-		"found": {}, "secrets": [], "luzes": [], "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
+		"found": {}, "secrets": [], "luzes": [], "jobs": [0,0,0,0,0,0], "jobs_mask": 0, "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
 static var base: String = "user://jogo"
@@ -98,6 +98,10 @@ static func _clean(d: Dictionary) -> Dictionary:
 			out.secrets.append(place)
 	if not out.run.is_empty():
 		out.run.stars = out.luzes.size()
+	if d.get("jobs") is Array:
+		for i in mini(6,d.jobs.size()):
+			out.jobs[i]=clampi(int(_num(d.jobs[i])),0,[6,3,8,5,3,3][i])
+	out.jobs_mask=clampi(int(_num(d.get("jobs_mask"))),0,7)
 	return out
 
 static func _num(v: Variant) -> float:

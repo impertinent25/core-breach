@@ -140,6 +140,10 @@ func _menu_mouse(event: InputEventMouse) -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if game.missoes.input(self,event):
+		get_viewport().set_input_as_handled()
+		queue_redraw()
+		return
 	if game.trilhas.active:
 		game.trilhas.input(game,event)
 		get_viewport().set_input_as_handled()
@@ -395,6 +399,8 @@ func _draw() -> void:
 			Moldura.sign(self, "estrela", Vector2(x, r.position.y + 9.0), Color(1, 1, 1, k))
 		PixelFont.centered(self, r.position.y + 3.0, game.banner, Color(CREAM, k))
 
+
+	game.missoes.draw(self)
 
 ## Lista de comandos com os botões desenhados, a partir da altura y.
 func _draw_controls(y: float) -> void:

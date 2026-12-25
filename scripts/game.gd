@@ -137,6 +137,7 @@ var front: Sprite2D
 var string: Line2D
 var audio: GameAudio
 var hud: Hud
+var missoes := preload("res://scripts/missoes.gd").new()
 var trilhas := preload("res://scripts/trilhas.gd").new()
 
 var cinema := preload("res://scripts/sonhos.gd").new()
@@ -857,6 +858,7 @@ func _physics_process(delta: float) -> void:
 			if mode == Mode.PLAY:
 				_tick_save(delta)
 				trilhas.cue_tick(self,delta)
+				missoes.audit(self,delta)
 		Mode.CLEAR:
 			_idle_all(delta)
 			if confirm and mode_t > 1.2 and mode_t < Hud.REVEAL:
@@ -1677,6 +1679,7 @@ func _on_isis_attack(a: Actor) -> void:
 	if a.move.get("onda", false) or (spec and int(a.move["from"]) < 99):
 		especiais.reset()
 		amizade.begin()
+		missoes.special(player.special_card)
 	if spec and int(a.move["from"]) < 99:
 		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
 		flor.howl(player)
@@ -2298,6 +2301,7 @@ func _pick(it: Dictionary) -> void:
 		audio.sfx("fruta", 0.12)
 		if player.meter == Player.METER_MAX and before < Player.METER_MAX:
 			audio.sfx("energia", 0.0)
+			missoes.report(1,missoes.progress(1)+1)
 			_show_banner("ENERGIA DAS FRUTAS CHEIA!")
 		return
 	score += 200
