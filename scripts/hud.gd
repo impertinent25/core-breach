@@ -281,7 +281,7 @@ func _draw_menu() -> void:
 		if title and i == 8:
 			text = "VOZ EXTRA    " + ("LIGADA" if Settings.extra_voice else "DESLIGADA")
 		elif title and i == 9:
-			text = "OUVIR EXEMPLO"
+			text = "OUVIR EXEMPLO   %d/%d" % [game.audio.sample_index + 1, game.audio.extras.size()]
 			if not Settings.extra_voice:
 				text = "LIGUE A VOZ EXTRA"
 			elif Settings.voice == 0:

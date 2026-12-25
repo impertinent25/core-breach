@@ -51,22 +51,84 @@ var extras: Array[String] = []
 var sample_index := 0
 var next_extra := 0.0
 
+## Um único aviso pode esperar pelo fim de uma frase. O desfecho tem prioridade.
+const VOICE_GAP := 0.16
+const MUSIC_UNDER_VOICE := -4.5
+var speech_bank: Dictionary = {}
+var pending_speech: AudioStream
+var speech_gap := 0.0
+var speech_mix := 0.0
+var previewing := false
+var preview_next := false
+
+func _warm_voices() -> void:
+	for key in extras:
+		speech_bank[key] = load(EXTRA_DIR + key + ".wav")
+	for key in ["v_isis_inicio","v_isis_vida_baixa"]:
+		if ResourceLoader.exists(DIR + key + ".wav"):
+			stream(key)
+
 func stop_preview() -> void:
-	var p: AudioStreamPlayer = speakers["isis"]
-	if p.stream != null and p.stream.resource_path.begins_with(EXTRA_DIR):
-		p.stop()
+	preview_next = false
+	if previewing:
+		speakers["isis"].stop()
+		speech_gap = 0.0
+		previewing = false
 
 func preview() -> void:
 	if extras.is_empty() or not Settings.extra_voice or Settings.voice == 0:
 		return
 	var p: AudioStreamPlayer = speakers["isis"]
-	if p.playing:
+	if p.playing or (previewing and speech_gap > 0.0):
+		preview_next = previewing
 		return
-	p.stream = load(EXTRA_DIR + extras[sample_index] + ".wav")
+	var key := extras[sample_index % extras.size()]
+	var clip: AudioStream = speech_bank.get(key)
+	if clip == null:
+		clip = load(EXTRA_DIR + key + ".wav")
+	previewing = true
+	preview_next = false
+	sample_index = (sample_index + 1) % extras.size()
+	_speak(clip)
+
+func _speak(clip: AudioStream) -> void:
+	var p: AudioStreamPlayer = speakers["isis"]
+	p.stream_paused = false
+	p.stream = clip
 	p.pitch_scale = 1.0
 	p.play()
-	sample_index = (sample_index + 1) % extras.size()
+	speech_gap = VOICE_GAP
 
+func _music_level() -> void:
+	var base := Settings.db(Settings.music)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), base + MUSIC_UNDER_VOICE * speech_mix if Settings.music > 0 else base)
+
+func _process(delta: float) -> void:
+	var p: AudioStreamPlayer = speakers["isis"]
+	var q: AudioStreamPlayer = speakers["dupla"]
+	var hold := get_tree().paused and not previewing
+	if p.stream_paused != hold:
+		p.stream_paused = hold
+	if not hold:
+		if p.playing or q.playing:
+			speech_gap = VOICE_GAP
+		else:
+			speech_gap = maxf(0.0, speech_gap - delta)
+			if speech_gap == 0.0:
+				if pending_speech != null:
+					_speak(pending_speech)
+					pending_speech = null
+				elif preview_next:
+					preview()
+				else:
+					previewing = false
+	# A música não volta a subir na pausa curta entre duas frases.
+	var linked := speech_mix > 0.0 and (preview_next or pending_speech != null)
+	var speaking := not hold and (p.playing or linked) and Settings.voice > 0
+	var level := move_toward(speech_mix, 1.0 if speaking else 0.0, delta / (0.085 if speaking else 0.38))
+	if level != speech_mix:
+		speech_mix = level
+		_music_level()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -97,6 +159,7 @@ func _ready() -> void:
 		speakers[who] = p
 	if FileAccess.file_exists(DIR + "sons.json"):
 		variants = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sons.json"))
+	_warm_voices()
 	apply_volume()
 
 ## Música e efeitos em canais separados, e um limitador no fim para a soma nunca estourar.
@@ -119,11 +182,23 @@ func apply_volume() -> void:
 	for bus: String in ["Musica","Efeitos","Vozes"]:
 		var level: int = {"Musica":Settings.music,"Efeitos":Settings.sfx,"Vozes":Settings.voice}[bus]
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(bus),level == 0)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), Settings.db(Settings.music))
+	if Settings.voice == 0:
+		speakers["isis"].stop()
+		speakers["dupla"].stop()
+		pending_speech = null
+		preview_next = false
+		previewing = false
+		speech_gap = 0.0
+		speech_mix = 0.0
+	_music_level()
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx) + (SFX_BUS_DB if Settings.sfx > 0 else 0.0))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vozes"), Settings.db(Settings.voice))
 
 func _exit_tree() -> void:
+	pending_speech = null
+	speech_bank.clear()
+	speech_mix = 0.0
+	_music_level()
 	if fade != null:
 		fade.kill()
 	for player in get_children():
@@ -215,17 +290,32 @@ func say(who: String, group: String, chance: float = 1.0, rest: float = 0.0, mus
 	if (p.playing and not must) or now < float(quiet_until.get(group, 0.0)) or randf() > chance:
 		return
 	var s := pick(group)
-	if s == null and group in extras and Settings.extra_voice and Settings.voice > 0:
-		if group != "v_isis_vitoria" and (p.playing or now < next_extra):
+	var extra := s == null and group in extras and Settings.extra_voice
+	if extra:
+		if group != "v_isis_vitoria" and now < next_extra:
 			return
-		s = load(EXTRA_DIR + group + ".wav")
-		next_extra = now + 2.5
+		s = speech_bank.get(group)
+		if s == null:
+			s = load(EXTRA_DIR + group + ".wav")
 		rest = maxf(rest, 10.0)
 	if s == null:
 		return
+	if who == "isis" and (extra or s.resource_path.begins_with(DIR + "v_")):
+		if Settings.voice == 0:
+			return
+		if p.playing or speakers["dupla"].playing or speech_gap > 0.0 or pending_speech != null:
+			if (not must and group != "v_isis_inicio") or (pending_speech != null and group != "v_isis_vitoria"):
+				return
+			pending_speech = s
+		else:
+			_speak(s)
+		if extra:
+			next_extra = now + 3.5
+		quiet_until[group] = now + rest
+		return
 	quiet_until[group] = now + rest
 	p.stream = s
-	p.pitch_scale = 1.0 if s.resource_path.begins_with(DIR + "v_") or s.resource_path.begins_with(EXTRA_DIR) else randf_range(0.97, 1.03)
+	p.pitch_scale = 1.0 if s.resource_path.begins_with(DIR + "v_") else randf_range(0.97, 1.03)
 	p.play()
 
 ## A vitória pertence ao canal de música e cede lugar ao tema ao terminar.
@@ -307,7 +397,7 @@ func react(speaker: String, line: String) -> void:
 		return
 	var p: AudioStreamPlayer = speakers["dupla"]
 	var now := Time.get_ticks_msec()
-	if now < next_reply_ms or p.playing or Settings.voice == 0:
+	if now < next_reply_ms or p.playing or Settings.voice == 0 or speakers["isis"].playing or pending_speech != null:
 		return
 	var flor := speaker == "MARIA FLOR"
 	var key := "flor" if flor else "isis"
