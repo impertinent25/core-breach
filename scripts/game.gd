@@ -949,7 +949,7 @@ func save_now() -> void:
 func back_to_menu() -> void:
 	save_now()
 	get_tree().paused = false
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene.call_deferred()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud != null:
