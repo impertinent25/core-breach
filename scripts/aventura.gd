@@ -7,6 +7,7 @@ var scarf: Node2D
 func _init(game, controls) -> void:
 	g = game
 	touch = controls
+	g.world.add_child(preload("res://scripts/sinalizacao.gd").new(g))
 	scarf = Node2D.new()
 	g.flor.add_child(scarf)
 	scarf.draw.connect(_scarf)
