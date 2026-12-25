@@ -278,16 +278,16 @@ func _button(a: String) -> void:
 	if a == "toy":
 		accent = Colecao.color(game.player.toy)
 	var ready: bool = a=="special" and game.player.meter >= game.player.METER_MAX
-	draw_circle(p,r,Color("21172f56") if not held else Color(accent,0.56),true,-1,true)
-	_ring(p,r,Color("100e2285"),2.1)
-	_ring(p,r,accent if held or ready else Color(WHITE,0.71),1.0)
+	draw_circle(p,r,Color("21172f1e") if not held else Color(accent,0.56),true,-1,true)
+	_ring(p,r,Color("100e2285" if held or ready else "100e2240"),2.1)
+	_ring(p,r,accent if held or ready else Color(WHITE,0.44),1.0)
 	if ACCENT.has(a) or a == "toy":
-		draw_arc(p,r-2.5,-2.54,-0.60,28,accent,1.25,true)
+		draw_arc(p,r-2.5,-2.54,-0.60,28,accent if held or ready else Color(accent,0.6),1.25,true)
 	if held or ready:
 		_ring(p,r+2.2,Color(accent,0.76),1.1)
 	if a == "toy":
 		var player: Player = game.player
-		draw_circle(p,r-2,Color("2119397f"),true,-1,true)
+		draw_circle(p,r-2,Color("21193925"),true,-1,true)
 		draw_set_transform(p-Vector2(0,3),0,Vector2.ONE*0.85)
 		game.hud._item_icon(player.toy,Vector2.ZERO,false,self)
 		draw_set_transform(Vector2.ZERO)
@@ -308,17 +308,17 @@ func _draw() -> void:
 	if not enabled or game.mode != PLAY or get_tree().paused:
 		return
 	var p := _pad()
-	draw_circle(p,39*SIZE,Color("21192f42"),true,-1,true)
-	_ring(p,39*SIZE,SHADE,1.9)
-	_ring(p,39*SIZE,Color("fff6ed99"),1.0)
+	draw_circle(p,39*SIZE,Color("21192f17"),true,-1,true)
+	_ring(p,39*SIZE,Color("120e2750"),1.9)
+	_ring(p,39*SIZE,Color("fff6ed63"),1.0)
 	for i in 4:
 		draw_set_transform(p,i*PI/2,Vector2.ONE*SIZE)
 		_stroke(self,[-4,-29,0,-33,4,-29],Color("fff7eead"),1.7)
 	draw_set_transform(Vector2.ZERO)
 	var knob := p+direction*SIZE
-	draw_circle(knob,16*SIZE,Color("f7f8ff43") if stick==-1 else Color("a4eaff8c"),true,-1,true)
-	_ring(knob,16*SIZE,SHADE,1.9)
-	_ring(knob,16*SIZE,Color("ffffffcd"),1.0)
+	draw_circle(knob,16*SIZE,Color("f7f8ff17") if stick==-1 else Color("a4eaff8c"),true,-1,true)
+	_ring(knob,16*SIZE,Color("120e2760") if stick==-1 else SHADE,1.9)
+	_ring(knob,16*SIZE,Color("ffffff7a" if stick==-1 else "ffffffcd"),1.0)
 	for a: String in BUTTONS:
 		if _available(a):
 			_button(a)
