@@ -8,6 +8,7 @@ var target: Enemy
 var snaps := {}
 var air := false
 var low := false
+var physical_dir:=Vector2.ZERO
 var k_finish := false
 var t := 0
 var wanted := 0
@@ -25,7 +26,7 @@ func pad() -> Dictionary:
 		d.jump=true
 	elif seen.is_empty():
 		if not air:
-			d.dir=Vector2.DOWN if low else Vector2.UP
+			d.dir=physical_dir
 		if not air or p.height>3:
 			d.attack=true
 	elif p.state==Actor.State.ATTACK and p.frame_index()>=2 and p.buf.is_empty() and seen.size()<wanted:
@@ -59,6 +60,17 @@ func run() -> void:
 			root.add_child(g)
 			g.set_physics_process(false)
 			g._begin_play()
+			if not air:
+				var key:=InputEventKey.new()
+				key.physical_keycode=KEY_DOWN if low else KEY_UP
+				key.pressed=true
+				Input.parse_input_event(key.duplicate())
+				Input.flush_buffered_events()
+				physical_dir=g._input_state().dir
+				check(physical_dir.y==(-1.0 if low else 1.0),"eixo físico")
+				key.pressed=false
+				Input.parse_input_event(key.duplicate())
+				Input.flush_buffered_events()
 			g.bot=pad
 			g.locked=true
 			g.wave=99
@@ -131,6 +143,8 @@ func run() -> void:
 							check(p.body.texture!=null and p.body.frame%6==i,"roupa "+look[0])
 					p.set_state(Actor.State.IDLE,"idle")
 				p.wear_outfit("")
+			if not air and not seen.is_empty():
+				check((seen[0]=="rasteira")==low,"sentido do chute")
 			g.queue_free()
 			await process_frame
 	print("FALHAS ",failures)

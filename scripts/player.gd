@@ -854,7 +854,8 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 			_face(dir)
 			toy_in_use=toy
 			vel=Vector2.ZERO
-			var first := "rasteira" if dir.y>0 else "crescente"
+			# A profundidade do jogo cresce para o fundo. Baixo corresponde a Z negativo.
+			var first := "rasteira" if dir.y<0 else "crescente"
 			var path := [first,"p2","p3"] if toy=="lapis" else [first,"w1","w2"]
 			_branch(path,0,toy)
 			return
@@ -867,7 +868,7 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 			at_m = 1
 			start_move(MOVES["dash"])
 		elif absf(dir.y) > 0.55:
-			_branch(Chutes.path(arsenal,dir.y>0),0)
+			_branch(Chutes.path(arsenal,dir.y<0),0)
 		elif fancy():
 			start_move(Armas.get_move(arsenal, "x1"))
 		else:

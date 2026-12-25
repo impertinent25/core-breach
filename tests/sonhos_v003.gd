@@ -12,10 +12,10 @@ func fresh() -> void:
 
 func check_frame(id: int) -> void:
 	assert(g.cinema.visible and g.cinema.shot == id)
-	assert(g.cinema.sheet.get_size() == Vector2(3840,2160 if g.cinema.pages.size()==2 else 1620))
+	assert(g.cinema.sheet.get_size() == Vector2(3840,2160 if g.cinema.pages.size()==3 else 1620))
 	var before: float = g.play_time
 	var elapsed: float = g.mode_t
-	for n in [30,88]:
+	for n in [45,132]:
 		while g.cinema.cell < n:
 			await physics_frame
 		if DisplayServer.get_name() != "headless" and OS.get_cmdline_user_args().size():

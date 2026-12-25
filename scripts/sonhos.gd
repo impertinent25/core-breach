@@ -13,13 +13,13 @@ const FALAS := [
 ]
 signal input_device(is_pad: bool)
 
-const FPS := 20
+const FPS := 30
 const FRAMES := 6*FPS
 const REPLY := FRAMES/2
 const PAGE := 64
-const ATLAS := "res://assets/sonhos/filme_%d_%d.png"
+const ATLAS := "res://assets/sonhos/v023/filme_%d_%d.png"
 # Câmera fixa: dois planos estáveis por fala, usando a mesma atuação.
-const STILLS := [[12,46,74,103],[18,53,76,107],[11,42,72,104],[9,44,71,105]]
+const STILLS := [[18,69,111,155],[27,79,114,160],[16,63,108,156],[14,66,106,158]]
 var seen := 0
 var shot := -1
 var time := 0.0
@@ -30,18 +30,24 @@ var pages: Array[Texture2D] = []
 var shortcut: String = "J"
 var use_pad := false
 var film := Sprite2D.new()
+var cast:=preload("res://scripts/elenco.gd").new()
+var iris:=Polygon2D.new()
+var rim:=PackedVector2Array()
 
 func _ready() -> void:
 	film.centered=false
 	film.hframes=8
-	film.show_behind_parent=true
-	add_child(film)
+	iris.show_behind_parent=true
+	add_child(iris)
+	iris.add_child(film)
+	iris.add_child(cast)
 	visible=false
 	texture_filter=TEXTURE_FILTER_NEAREST
 	visibility_changed.connect(_release_hidden)
 
 func _release_hidden()->void:
 	if not visible:
+		cast.clear()
 		film.texture=null
 		sheet=null
 		pages.clear()
@@ -56,7 +62,7 @@ func warm(id:int) -> void:
 		return
 	discard()
 	queued=id
-	for i in 2:
+	for i in 3:
 		var path:=ATLAS%[id,i]
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
 			waiting.append(path)
@@ -73,10 +79,9 @@ func _exit_tree() -> void:
 func _prepare(id:int)->bool:
 	if queued!=id:
 		discard()
-	# Carregar as duas metades antes de iniciar o relógio evita ler arquivos
-	# na virada de página. No máximo 2 x 3840 x 2160 x RGBA8 durante o filme.
+	# Três páginas somente da cena atual. O segundo plano antecipa as leituras.
 	pages.clear()
-	for i in 2:
+	for i in 3:
 		var path:=ATLAS%[id,i]
 		if not ResourceLoader.exists(path):
 			break
@@ -90,24 +95,31 @@ func _prepare(id:int)->bool:
 			break
 		pages.append(tex)
 	discard()
-	if pages.size()==2:
+	if pages.size()==3 and cast.prepare() and cast.shots[id].size()==FRAMES:
 		film.vframes=8
 		return true
-	# Pacote incompleto ainda pode mostrar a cena anterior inteira.
 	pages.clear()
-	var previous:="res://assets/sonhos/sonho_%d.png"%id
-	if ResourceLoader.exists(previous):
-		var legacy:=load(previous) as Texture2D
-		if legacy and legacy.get_size()==Vector2(3840,1620):
-			pages.append(legacy)
-			film.vframes=6
-			return true
 	return false
+
+func _aperture()->void:
+	rim.clear()
+	var phase:=minf(time,6.0-time)
+	if Settings.still_camera or phase>=0.38:
+		iris.clip_children=CanvasItem.CLIP_CHILDREN_DISABLED
+		iris.polygon=PackedVector2Array()
+		return
+	var radius:=lerpf(8,540,smoothstep(0.0,0.38,phase))
+	for i in 10:
+		var a:=-PI*0.5+i*TAU/10.0
+		rim.append(Vector2(240,135)+Vector2.from_angle(a)*radius*(1.0 if i%2==0 else 0.54))
+	iris.polygon=rim
+	iris.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+	rim.append(rim[0])
 
 func _paint()->void:
 	var frame:int=STILLS[shot][cell/(FRAMES/4)] if Settings.still_camera else cell
-	if pages.size()==1:
-		frame=frame*48/FRAMES
+	cast.display(shot,frame)
+	_aperture()
 	var tile:=pages[frame/PAGE]
 	if tile!=sheet:
 		sheet=tile
@@ -132,7 +144,7 @@ func tick(delta: float) -> void:
 	if not visible:
 		return
 	time += delta
-	# 60 Hz / 20 fps = três passos iguais, inclusive nas fronteiras exatas.
+	# 60 Hz / 30 fps = dois passos iguais, inclusive nas fronteiras exatas.
 	var next := floori(time*FPS+0.000001)
 	if skip or next>=FRAMES:
 		hide()
@@ -162,6 +174,13 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	if sheet == null:
 		return
+	if not rim.is_empty():
+		draw_polyline(rim,Hud.INK,8.0)
+		draw_polyline(rim,Hud.PINK,6.0)
+		draw_polyline(rim,Hud.GOLD,3.0)
+		draw_polyline(rim,Hud.CREAM,1.0)
+		if time<0.22 or time>5.78:
+			return
 	var line: Array = FALAS[shot][int(cell >= REPLY)]
 	const BAND:=240
 	draw_rect(Rect2(0,BAND,480,270-BAND),Moldura.NIGHT)

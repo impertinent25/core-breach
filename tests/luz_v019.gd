@@ -15,7 +15,7 @@ func run() -> void:
 		scene.show_once(i)
 		for k in scene.FRAMES:
 			assert(scene.visible and scene.cell==k)
-			var f:int=scene.STILLS[i][k/30] if Settings.still_camera else k
+			var f:int=scene.STILLS[i][k/45] if Settings.still_camera else k
 			if scene.pages.size()==1:
 				f=f*48/scene.FRAMES
 			assert(scene.film.frame==f%64 and scene.film.texture==scene.pages[f/64])
@@ -28,5 +28,5 @@ func run() -> void:
 			scene.tick(1.0/scene.FPS)
 		assert(not scene.visible and scene.film.texture==null)
 	assert(scene.seen==15)
-	print("LUZ_V019 4 filmes e 480 passos OK")
+	print("LUZ_V019 4 filmes e 720 passos OK")
 	quit()
