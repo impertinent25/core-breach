@@ -144,7 +144,13 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 		"colecao":
 			if back:
 				screen = ""
-			elif ok or extra:
+			elif extra or move.x!=0:
+				var n := preload("res://scripts/figurino_flor.gd").limit(int(Save.data.places))+1
+				Save.data.flor_look=posmod(int(Save.data.flor_look)+(-1 if move.x<0 else 1),n)
+				preload("res://scripts/figurino_flor.gd").apply(g)
+				Save.store()
+				_beep()
+			elif ok:
 				var available := mini(3,int(Save.data["places"])/2)
 				Save.data["scarf"] = (int(Save.data["scarf"])+1) % (available+1)
 				Save.store()
@@ -817,10 +823,17 @@ func _draw_collection() -> void:
 			preload("res://scripts/raridade_fx.gd").badge(h,p+Vector2(122,15),kind,25)
 		var amount := "MAX" if Colecao.rank(kind)==4 else "%d/5" % (Colecao.count(kind)%5)
 		PixelFont.draw(h,p+Vector2(6,22),Colecao.label(kind)+"  "+amount if known else "PROCURE NAS CAIXAS",ink)
-	PixelFont.centered(h,195,"ESCUDO   +   FRUTA   +   CURA   +   BOLHAS",Hud.TEAL)
 	var scarf: String = ["ORIGINAL","CEREJA","MENTA","SOL"][Save.data["scarf"]]
-	_action(Rect2(94,214,292,31),"ok","coracao","LENÇO DA FLOR   "+scarf,_ok_name(),LILAC)
-	PixelFont.centered(h,251,"LIBERE LENÇOS NAS PARADAS 02, 04 E 06",Hud.CREAM)
+	const Wardrobe := preload("res://scripts/figurino_flor.gd")
+	var selected := Wardrobe.index()
+	var available := Wardrobe.limit(int(Save.data.places))
+	_action(Rect2(12,210,188,30),"ok","","LENÇO  "+scarf,_ok_name(),LILAC)
+	_action(Rect2(266,210,199,30),"erase","","TRAJE  "+Wardrobe.NAMES[selected],g.label("toy"),Color("285272"))
+	var f := 0 if Settings.still_camera else int(h.clock*8.0)%8
+	h.draw_texture_rect_region(Wardrobe.sheet(""),Rect2(200,191,66,60),Rect2(66*f,0,66,60))
+	PixelFont.draw(h,Vector2(13,249),"LENÇOS   02  04  06",Hud.CREAM)
+	var hint := "5 TRAJES DA FLOR" if available==5 else "NOVO TRAJE NA PARADA %02d"%Wardrobe.PLACES[available+1]
+	PixelFont.draw(h,Vector2(267,249),hint,Hud.TEAL)
 
 func _draw_album() -> void:
 	h.draw_texture(cards[map_i],Vector2.ZERO)

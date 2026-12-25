@@ -13,7 +13,7 @@ static var dirty: bool = false
 
 static func blank() -> Dictionary:
 	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
-		"found": {}, "secrets": [], "luzes": [], "scarf": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
+		"found": {}, "secrets": [], "luzes": [], "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
 static var base: String = "user://jogo"
@@ -45,6 +45,7 @@ static func _clean(d: Dictionary) -> Dictionary:
 			var id := int(_num(value))
 			if id >= 0 and id < 10 and not id in out["secrets"]:
 				out["secrets"].append(id)
+	out["flor_look"] = clampi(int(_num(d.get("flor_look"))),0,preload("res://scripts/figurino_flor.gd").limit(int(out.places)))
 	out["scarf"] = clampi(int(_num(d.get("scarf"))),0,mini(3,out["places"]/2))
 	for k in ["weapons", "outfits"]:
 		var known: Array = Armas.ORDER if k == "weapons" else Loja.ids()

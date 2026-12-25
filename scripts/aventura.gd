@@ -12,7 +12,12 @@ func _init(game, controls) -> void:
 	g.flor.add_child(scarf)
 	scarf.draw.connect(_scarf)
 
+var _look := -1
 func _process(dt: float) -> void:
+	var current := int(Save.data.get("flor_look",0))
+	if _look!=current and is_instance_valid(g.flor):
+		_look=current
+		preload("res://scripts/figurino_flor.gd").apply(g)
 	_guide(dt)
 	queue_redraw()
 	if is_instance_valid(scarf):

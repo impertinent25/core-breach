@@ -81,7 +81,7 @@ func _sync_close() -> void:
 	var look := ""
 	if sheet == "loba" and Sheets.dressed.is_empty():
 		source = sheet
-	elif zoom and sheet == "flor" and body.frame <= 31:
+	elif zoom and sheet == "flor" and body.frame <= 31 and body.texture == preload("res://assets/sprites/flor.png"):
 		source = sheet
 	elif zoom and sheet == "isis":
 		if Sheets.dressed.is_empty():
