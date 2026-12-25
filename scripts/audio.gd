@@ -6,6 +6,15 @@ extends Node
 ## numa pasta "sons" ao lado do executável. A lista de nomes está no README.
 
 const DIR := "res://assets/audio/"
+const STUDIO := "res://assets/som_v005/"
+const TRACKS := {
+	"tema_menu":"menu", "area1_carrossel":"parque", "area2_calda":"calda",
+	"area3_espelhos":"espelhos", "area4_torre":"torre", "area_achados":"achados",
+	"musica_final":"trem", "chefe_base":"chefe_base", "chefe_camada2":"chefe_ritmo",
+	"chefe_camada3":"chefe_brilho", "vitoria":"vitoria"
+}
+const CLIPS := ["pulo","pouso","vento","vento_forte","soco","batida","marreta","final","escudo",
+	"menu","pega","moeda","estrela","magia","magia_forte","energia","bolha","cura","fruta","mordida"]
 const VOICES := 6
 const BOSS_LAYERS := ["chefe_base", "chefe_camada2", "chefe_camada3"]
 const TYPES := ["wav", "ogg", "mp3"]
@@ -13,9 +22,9 @@ const TYPES := ["wav", "ogg", "mp3"]
 const SAME_GAP := 0.07
 
 ## Volume da música e quanto dura a troca suave de um tema para outro.
-const MUSIC_DB := -16.5
+const MUSIC_DB := -5.5
 const SILENT := -50.0
-const FADE := 1.6
+const FADE := 0.88
 
 var music: AudioStreamPlayer
 ## O tema que está saindo.
@@ -54,7 +63,7 @@ func _ready() -> void:
 		p.volume_db = SFX_DB
 		add_child(p)
 		voices.append(p)
-	for who in ["isis", "outros", "locutor"]:
+	for who in ["isis", "outros", "locutor", "dupla"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Vozes"
 		p.volume_db = -6.0
@@ -112,6 +121,10 @@ func stream(sound: String) -> AudioStream:
 					"mp3":
 						s = AudioStreamMP3.load_from_file(path)
 	if s == null:
+		if TRACKS.has(sound):
+			s = load(STUDIO + TRACKS[sound] + ".ogg")
+		elif sound in CLIPS and not _own_file(sound + "1"):
+			s = load(STUDIO + sound + ".wav")
 		for type in ["wav", "ogg"]:
 			if s == null and ResourceLoader.exists(DIR + sound + "." + type):
 				s = load(DIR + sound + "." + type)
@@ -162,7 +175,7 @@ func sfx(sound: String, pitch_spread: float = 0.06, db: float = 0.0) -> void:
 	var p := voices[next_voice]
 	next_voice = (next_voice + 1) % VOICES
 	p.stream = s
-	p.volume_db = SFX_DB + db
+	p.volume_db = (-6.0 if sound in CLIPS else SFX_DB) + db
 	p.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
 	p.play()
 
@@ -180,6 +193,23 @@ func say(who: String, group: String, chance: float = 1.0, rest: float = 0.0, mus
 	p.stream = s
 	p.pitch_scale = randf_range(0.97, 1.03)
 	p.play()
+
+## A vitória pertence ao canal de música e cede lugar ao tema ao terminar.
+func victory() -> void:
+	if current == "vitoria":
+		return
+	current = "vitoria"
+	var win := stream(current)
+	if win == null:
+		play_music("tema_menu")
+		return
+	_swap(win)
+	music.volume_db = MUSIC_DB
+	music.finished.connect(_after_victory, CONNECT_ONE_SHOT)
+
+func _after_victory() -> void:
+	if current == "vitoria":
+		play_music("tema_menu")
 
 func play_music(track: String) -> void:
 	if track == current:
@@ -212,7 +242,7 @@ func _swap(s: AudioStream) -> void:
 		music.stream = null
 		return
 	music.stream = s
-	music.volume_db = -30.0
+	music.volume_db = MUSIC_DB if current == "vitoria" else -26.0
 	music.play()
 	fade.tween_property(music, "volume_db", MUSIC_DB, FADE * 0.75)
 
@@ -233,3 +263,39 @@ func boss_phase(phase: int) -> void:
 	if current != "chefe" or sync == null or phase >= BOSS_LAYERS.size():
 		return
 	create_tween().tween_method(func(db: float) -> void: sync.set_sync_stream_volume(phase, db), -30.0, 0.0, 2.0)
+
+## Uma reação curta por legenda. O canal compartilhado evita sobreposição ao pular falas.
+var next_reply_ms := 0
+var last_reply := {}
+
+func react(speaker: String, line: String) -> void:
+	if speaker != "ISIS" and speaker != "MARIA FLOR":
+		return
+	var p: AudioStreamPlayer = speakers["dupla"]
+	var now := Time.get_ticks_msec()
+	if now < next_reply_ms or p.playing or Settings.voice == 0:
+		return
+	var flor := speaker == "MARIA FLOR"
+	var key := "flor" if flor else "isis"
+	var index := 0
+	if "?" in line:
+		index = 1 if flor else 0
+	elif "..." in line or "TCHAU" in line or "CUIDO" in line:
+		index = 3
+	elif "GRRR" in line or "SUSTO" in line or "SOCORRO" in line:
+		index = 2
+	elif "!" in line:
+		index = (4 if "AU AU" in line or "AUUU" in line else 0) if flor else 1
+	else:
+		index = 3 if flor else 4
+	if last_reply.get(key,-1) == index:
+		index = (2 if index == 4 else 4)
+	var file := STUDIO + key + "_" + str(index) + ".wav"
+	if not cache.has(file):
+		cache[file] = load(file)
+	p.stream = cache[file]
+	p.volume_db = -9.5 if flor else -10.0
+	p.pitch_scale = 1.0
+	p.play()
+	last_reply[key] = index
+	next_reply_ms = now + 450

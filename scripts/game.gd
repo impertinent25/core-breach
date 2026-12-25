@@ -767,7 +767,11 @@ func _input_state() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	if cinema.visible:
+		var prev_cell := cinema.cell
 		cinema.tick(delta)
+		if cinema.visible and prev_cell < 24 and cinema.cell >= 24:
+			var reply: Array = cinema.FALAS[cinema.shot][1]
+			audio.react(reply[0],reply[1])
 		return
 	banner_age = 0.0 if banner_t > _banner_was else banner_age + delta
 	banner_t = maxf(banner_t - delta, 0.0)
@@ -838,8 +842,11 @@ func _start_talk(lines: Array, then: Callable) -> void:
 func _tick_talk(delta: float, confirm: bool) -> void:
 	var size: int = str(talk[talk_i][2]).length()
 	var before := int(talk_chars)
+	var speaker := str(talk[talk_i][1])
+	if talk_chars == 0.0 and delta > 0.0:
+		audio.react(speaker,str(talk[talk_i][2]))
 	talk_chars = minf(talk_chars + delta * 38.0, size)
-	if int(talk_chars) > before and int(talk_chars) % 2 == 0:
+	if speaker not in ["ISIS","MARIA FLOR"] and int(talk_chars) > before and int(talk_chars) % 2 == 0:
 		audio.sfx("fala", 0.2)
 	if confirm:
 		if talk_chars < size:
@@ -854,6 +861,9 @@ func _film(id: int) -> void:
 	if (cinema.seen & (1 << id)) == 0:
 		get_meta("touch_ui")._clear()
 		cinema.show_once(id)
+		if cinema.visible:
+			var first: Array = cinema.FALAS[id][0]
+			audio.react(first[0],first[1])
 
 func start_game() -> void:
 	if mode == Mode.TITLE:
@@ -1079,6 +1089,7 @@ func earn(n: int) -> void:
 func _begin_play() -> void:
 	if mode == Mode.TITLE:
 		show_stage("jogo")
+	_area_music()
 	audio.say("isis", "v_isis_inicio")
 	_set_mode(Mode.PLAY)
 	go_timer = 2.0
@@ -1395,9 +1406,8 @@ func _finish_stage() -> void:
 	Save.data["best"] = maxi(int(Save.data["best"]), score)
 	Save.data["run"] = {}
 	Save.store()
-	audio.sfx("vitoria", 0.0)
+	audio.victory()
 	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
-	audio.play_music("tema_menu")
 	_set_mode(Mode.CLEAR)
 	_film(3)
 
@@ -1585,7 +1595,7 @@ func _on_toy(kind: String) -> void:
 	if kind == "escudo":
 		player.invuln = maxf(player.invuln,3.0+power*0.5)
 		_pop_bubbles(player.world_x,player.feet_y()-12,player.z_index,8)
-		audio.sfx("bolha")
+		audio.sfx("escudo")
 		return
 	if kind == "suco":
 		player.hp = mini(player.max_hp,player.hp+4+power)
@@ -2108,7 +2118,7 @@ func _pick(it: Dictionary) -> void:
 	var kind: String = it["kind"]
 	if kind == "moeda":
 		earn(int(it["value"]))
-		audio.sfx("fruta", 0.08, COIN_DB)
+		audio.sfx("moeda", 0.08, COIN_DB)
 		return
 	if kind == "fruta":
 		var before := player.meter
@@ -2256,7 +2266,7 @@ func _update_camera(delta: float) -> void:
 	front.region_rect = Rect2(roundf(cam.x * Sheets.PX * 1.5), 0, 480, 96)
 	front.position.y = cam.y
 	# Os canos pendurados bem na frente são dos bastidores; nos outros lugares pareciam manchas.
-	front.self_modulate.a = 1.0 - smoothstep(2250.0, 2500.0, cam_x)
+	front.self_modulate.a = 0.0 if mode == Mode.TITLE else 1.0 - smoothstep(2250.0, 2500.0, cam_x)
 	# O céu quase não anda e desce só um pouco quando ela sobe.
 	night.region_rect = Rect2(roundf(cam.x * Sheets.PX * 0.06), 0, 480, 270)
 	night.position.y = roundf(cam.y * 0.1 * Sheets.PX) * Sheets.ART
@@ -2464,14 +2474,14 @@ func _sweep(list: Array[Dictionary], half: Vector2, fps: float, reach: float) ->
 			list.remove_at(i)
 	return got
 
-const COIN_DB := -8.0
+const COIN_DB := -3.0
 
 func _tick_course(delta: float) -> void:
 	coin_pop = maxf(coin_pop - delta, 0.0)
 	for d in _sweep(coins, Vector2(8, 8), 10.0, 14.0):
 		earn(1)
 		score += 30
-		audio.sfx("fruta", 0.08, COIN_DB)
+		audio.sfx("moeda", 0.08, COIN_DB)
 		if fx.size() < FX_BUDGET:
 			_add_fx("fx_star", d["at"].x, d["at"].y, 500, {"fps": 8.0, "life": 0.35, "vy": -40.0})
 	for d in _sweep(stars, Vector2(13, 12), 7.0, 17.0):
@@ -2483,7 +2493,7 @@ func _tick_course(delta: float) -> void:
 			Save.store()
 		earn(10)
 		score += 1000
-		audio.sfx("energia", 0.0)
+		audio.sfx("estrela", 0.0)
 		_strip("fx_ring", d["at"].x, d["at"].y + 8.0, 499, 10.0)
 		_stars(d["at"].x, d["at"].y, 500, 8)
 		_show_banner("ESTRELA DE LUZ %d DE %d" % [star_count, Stage.STAR_TOTAL])

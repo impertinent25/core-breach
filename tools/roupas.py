@@ -521,31 +521,8 @@ RAINBOW = (("#ff5a78", .5), ("#ffa03c", .5), ("#ffe050", .5), ("#6ad86a", .5), (
 
 
 def unicornio():
-    W = ("#fbf4ff", .6)
-    def sk(d, g):
-        for i, (r, z) in enumerate(((18.5, -9), (18, -6.6), (17, -4.2), (15.4, -1.6), (13, 1))):
-            d.frill(6.4, z, 6.6, r, M(RAINBOW[4 - i]), 11, .11, g["phase"] + i * .5, g["sway"])
-        ball(d, (0, 0, 6.2), (7.4, 7.6, 2.2), W)
-        for i in range(5):                                              # rabo de arco-íris
-            y = (i - 2) * 2.2
-            d.chain([(-6, y * .5, 4), (-15, y, 6 - i * .8), (-22, y * 1.3 - 2, -1 - i), (-24, y * 1.5 - 3, -9 - i)], [2, 3, 3, 1], M(RAINBOW[i]))
-    def ch(d, g):
-        ball(d, (4.6, 0, -4), (3.6, 5.4, 6), ("#ffd8ec", .7)); heart(d, (8.6, -.6, -4), 3, RAINBOW[0])
-    def hd(d, g):
-        hood(d, W)
-        h = g["hair"]
-        for i in range(7):                                              # crina
-            a = radians(62 + i * 24)
-            q = (-4.4 + 20.6 * cos(a), -1.5, 3.4 + 20 * sin(a))
-            d.cap(q, (q[0] - 5 - h * 5, -7 - (i % 2) * 3, q[2] + 1 - i * 1.4), 5.4, 3, M(RAINBOW[i % 6]))
-        pts = [(9 + 9 * t, 0, 19 + 15 * t) for t in (0, .25, .5, .75, 1)]
-        d.chain(pts, [3.8, 3.2, 2.5, 1.7, .6], M(GOLD2))
-        for t in (.2, .45, .7):
-            torus(d, (9 + 9 * t, 0, 19 + 15 * t), (3.3 - 2.5 * t, 3.3 - 2.5 * t, 3), ("#fff0a8", .3), R("Y", 31))
-        for s in (-1, 1):
-            ear(d, s * 11, W, ("#ff9cc8", .5), .8, -1, 19, 18)
-    return dict(top=W, sleeve=W, collar=W, hand=("#ff9cc8", .5), tights=("#ffd8ec", .6), shoe=("#ff7ab4", .4), shoe_w=GOLD2, style="", cap=False, locks=True, skirt=sk, chest=ch, head=hd,
-                leg=lambda d, l: [ball(d, (3.4 * cos(i * 1.26), 3.4 * sin(i * 1.26), 3), (2, 2, 2.6), W) for i in range(5)])
+    from unicornio_v005 import look
+    return look()
 
 
 def doutora():
@@ -1038,6 +1015,8 @@ ROUPAS = dict(NORMAIS + SOMBRIAS)
 
 def vestir(nome):
     """Troca a roupa do boneco. None volta ao vestido rosa."""
+    if '_restore_ramps' in gd.LOOK:
+        gd.LOOK['_restore_ramps']()
     gd.LOOK.clear()
     if nome:
         gd.LOOK.update(ROUPAS[nome]())
