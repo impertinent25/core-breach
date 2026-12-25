@@ -13,7 +13,7 @@ static var dirty: bool = false
 
 static func blank() -> Dictionary:
 	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
-		"places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
+		"found": {}, "secrets": [], "scarf": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
 static var base: String = "user://jogo"
@@ -36,6 +36,16 @@ static func _clean(d: Dictionary) -> Dictionary:
 		out[k] = maxi(int(_num(d.get(k))), 0)
 	out["time"] = maxf(_num(d.get("time")), 0.0)
 	out["places"] = clampi(int(_num(d.get("places"))), 1, Caminho.LIST.size())
+	if d.get("found") is Dictionary:
+		for kind in Player.TOYS:
+			if d["found"].has(kind):
+				out["found"][kind] = clampi(int(_num(d["found"][kind])),0,999999)
+	if d.get("secrets") is Array:
+		for value in d["secrets"]:
+			var id := int(_num(value))
+			if id >= 0 and id < 10 and not id in out["secrets"]:
+				out["secrets"].append(id)
+	out["scarf"] = clampi(int(_num(d.get("scarf"))),0,mini(3,out["places"]/2))
 	for k in ["weapons", "outfits"]:
 		var known: Array = Armas.ORDER if k == "weapons" else Loja.ids()
 		if d.get(k) is Array:
@@ -59,6 +69,10 @@ static func _clean(d: Dictionary) -> Dictionary:
 			for b in run["bag"]:
 				if b is Dictionary and Player.TOYS.has(b.get("kind")) and _num(b.get("uses")) > 0 and r["bag"].size() < Player.BAG_MAX:
 					r["bag"].append({"kind": b["kind"], "uses": int(b["uses"])})
+		r["selected"] = clampi(int(_num(run.get("selected",r["bag"].size()-1))),-1,r["bag"].size()-1)
+		for entry in r["bag"]:
+			if not out["found"].has(entry["kind"]):
+				out["found"][entry["kind"]] = 1
 		out["run"] = r
 	return out
 
@@ -79,20 +93,26 @@ static func use(i: int) -> void:
 	dirty = false
 
 ## Grava num arquivo novo e só então troca pelo antigo, que vira a cópia de segurança.
-static func store() -> void:
-	dirty = false
+static func store() -> bool:
+	dirty = true
 	if not on:
-		return
+		dirty = false
+		return true
 	var path := _path(slot)
 	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
 		push_warning("não consegui salvar o jogo: %s" % error_string(FileAccess.get_open_error()))
-		return
+		return false
 	f.store_string(JSON.stringify(data))
 	f.close()
-	if not _parse(path).is_empty():
-		DirAccess.rename_absolute(path, path + ".bak")
-	DirAccess.rename_absolute(path + ".tmp", path)
+	if _parse(path + ".tmp").is_empty():
+		return false
+	if not _parse(path).is_empty() and DirAccess.rename_absolute(path,path+".bak") != OK:
+		return false
+	if DirAccess.rename_absolute(path+".tmp",path) != OK:
+		return false
+	dirty = false
+	return true
 
 static func erase(i: int) -> void:
 	if on:

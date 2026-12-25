@@ -13,7 +13,7 @@ const TYPES := ["wav", "ogg", "mp3"]
 const SAME_GAP := 0.07
 
 ## Volume da música e quanto dura a troca suave de um tema para outro.
-const MUSIC_DB := -15.0
+const MUSIC_DB := -16.5
 const SILENT := -50.0
 const FADE := 1.6
 
@@ -79,6 +79,9 @@ func _setup_buses() -> void:
 		AudioServer.add_bus_effect(0, lim)
 
 func apply_volume() -> void:
+	for bus: String in ["Musica","Efeitos","Vozes"]:
+		var level: int = {"Musica":Settings.music,"Efeitos":Settings.sfx,"Vozes":Settings.voice}[bus]
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(bus),level == 0)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), Settings.db(Settings.music))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vozes"), Settings.db(Settings.voice))
@@ -199,13 +202,13 @@ func _swap(s: AudioStream) -> void:
 		fade.kill()
 	fade = create_tween().set_parallel()
 	fade.tween_property(old, "volume_db", SILENT, FADE)
-	fade.chain().tween_callback(old.stop)
+	fade.tween_callback(old.stop).set_delay(FADE)
 	if s == null:
 		return
 	music.stream = s
 	music.volume_db = -30.0
 	music.play()
-	create_tween().tween_property(music, "volume_db", MUSIC_DB, FADE * 0.6)
+	fade.tween_property(music, "volume_db", MUSIC_DB, FADE * 0.75)
 
 ## Chefe: três camadas do mesmo tema tocam juntas, e cada fase de vida abre mais uma.
 func play_boss() -> void:
