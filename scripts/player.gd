@@ -153,6 +153,83 @@ var cast_i: int = 0
 var turned: bool = false
 var howl_rest: float = 0.0
 
+const Cargas = preload("res://scripts/cargas.gd")
+var charging := false
+var charge := 0.0
+var _held_kind := ""
+
+func charge_kind() -> String:
+	if is_flor():
+		return sheet
+	return toy if armed() else arsenal
+
+func cancel_charge() -> void:
+	if not charging:
+		return
+	charging = false
+	charge = 0.0
+	_held_kind = ""
+	if buf == "strong":
+		buf = ""
+	if state == State.IDLE:
+		play("idle",true)
+
+## Só arma um novo golpe em chão livre. A força dentro de combos, no ar ou
+## a cavalo é lida no próprio quadro original, inclusive J → K da Flor.
+func _hold_strong(delta: float, pad: Dictionary, dir: Vector2) -> bool:
+	if pad.get("strong_cancel",false):
+		cancel_charge()
+		if buf == "strong":
+			buf = ""
+		return false
+	if not charging:
+		if not (pad.get("strong",false) and pad.get("strong_held",false) and buf=="strong"):
+			return false
+		if riding or height>0 or squat_t>0 or dodge_t>0 or state not in [State.IDLE,State.WALK] or dead or gone:
+			return false
+		if pad.get("toy_next",false) or pad.get("toy_prev",false):
+			buf = ""
+			return false
+		charging = true
+		_held_kind = charge_kind()
+		buf = ""
+		vel = Vector2.ZERO
+		running = false
+		move = {}
+		set_state(State.IDLE,Cargas.DATA[_held_kind].anim)
+	if riding or height>0 or state != State.IDLE or dead or gone or _held_kind != charge_kind() or buf not in ["","strong"]:
+		cancel_charge()
+		return false
+	_face(dir)
+	if pad.get("strong_released",false):
+		var power := charge
+		var kind := _held_kind
+		cancel_charge()
+		if power < Cargas.MINIMUM:
+			buf = "strong"
+			buf_t = BUFFER
+			return false
+		if kind in ["agua","lapis"]:
+			if toy_uses < 1:
+				return false
+			# Uma unidade por disparo. Acertar vários alvos não multiplica o custo.
+			wear(kind)
+		flor_chain = 0
+		flor_finish = ""
+		toy_in_use = ""
+		var hit := Cargas.strike(kind,power)
+		start_move(hit)
+		hold_frame(hit.pose)
+		return true
+	if not pad.get("strong_held",false):
+		cancel_charge()
+		return false
+	charge = minf(1.0,charge + delta/Cargas.FULL)
+	if charge>0.99999:
+		charge = 1.0
+	hold_frame(Cargas.DATA[_held_kind].pose)
+	return true
+
 func setup(x: float, z: float) -> void:
 	max_hp = 16
 	build("isis", x, z)
@@ -168,6 +245,7 @@ func wear_outfit(name: String) -> void:
 	_sync_close()
 
 func equip(kind: String) -> void:
+	cancel_charge()
 	arsenal = kind if Armas.INFO.has(kind) else "martelo"
 	move = {}
 
@@ -206,6 +284,7 @@ func _flor_move(kind: String) -> Dictionary:
 
 ## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
 func become(who: String) -> void:
+	cancel_charge()
 	flor_finish = ""
 	flor_chain = 0
 	sheet = who
@@ -257,6 +336,7 @@ func _after_empty() -> void:
 		sel = -1
 
 func cycle_toy(step: int) -> bool:
+	cancel_charge()
 	if bag.is_empty():
 		return false
 	# A volta passa também pelas mãos livres (sel = -1).
@@ -347,6 +427,7 @@ func flipped() -> bool:
 	return facing < 0
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	cancel_charge()
 	dodge_t = 0.0
 	if is_flor():
 		# A Maria Flor fica tonta por um instante, mas nada derruba ela.
@@ -382,6 +463,7 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 		invuln = 0.3
 
 func start_move(m: Dictionary) -> void:
+	cancel_charge()
 	hit_confirm = false
 	fired = false
 	rehit_t = 0.0
@@ -429,6 +511,8 @@ func tick(delta: float, pad: Dictionary) -> void:
 	if state_t > 1.0:
 		hurt_chain = 0
 	dodge_rest = maxf(dodge_rest - delta, 0.0)
+	if charging and (riding or state != State.IDLE or height>0.0 or dead or gone or dodge_t>0.0):
+		cancel_charge()
 	if riding:
 		_tick_ride(delta, dir)
 		clamp_depth()
@@ -439,6 +523,9 @@ func tick(delta: float, pad: Dictionary) -> void:
 		return
 	if dodge_t > 0.0:
 		_tick_dodge(delta)
+		clamp_depth()
+		return
+	if _hold_strong(delta,pad,dir):
 		clamp_depth()
 		return
 	if buf == "dodge" and can_dodge():
@@ -522,7 +609,7 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 			if state_t > 0.75:
 				set_state(State.IDLE, "idle")
 			return
-		if buf in ["attack","strong"] and flor_finish.is_empty() and (f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))):
+		if not move.has("charged") and buf in ["attack","strong"] and flor_finish.is_empty() and (f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))):
 			_link_flor(dir,buf == "strong")
 		elif anim_done():
 			set_state(State.IDLE, "idle")

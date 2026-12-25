@@ -29,6 +29,8 @@ func _notification(what: int) -> void:
 		_clear()
 
 func _clear() -> void:
+	if active.has("strong") and is_instance_valid(game):
+		game.cancel_strong()
 	fingers.clear()
 	stick = -1
 	direction = Vector2.ZERO
@@ -113,6 +115,8 @@ func _input(event: InputEvent) -> void:
 	_safe()
 	if event is InputEventScreenTouch:
 		if event.canceled or not event.pressed:
+			if event.canceled and fingers.has(event.index) and _hit(fingers[event.index]) == "strong":
+				game.cancel_strong()
 			fingers.erase(event.index)
 		elif game.mode == PLAY and _hit(event.position) == "pause":
 			_clear()

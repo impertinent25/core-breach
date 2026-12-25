@@ -186,6 +186,7 @@ func _ready() -> void:
 	var controls = preload("res://scripts/toque.gd").new(self)
 	layer.add_child(controls)
 	layer.add_child(preload("res://scripts/aventura.gd").new(self,controls))
+	preload("res://scripts/carga_fx.gd").install(self,world,player)
 	layer.add_child(cinema)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
@@ -282,6 +283,8 @@ func _input(event: InputEvent) -> void:
 		using_pad = false
 
 func _on_joy(device: int, connected: bool) -> void:
+	if not connected and using_pad:
+		cancel_strong()
 	if connected:
 		using_pad = true
 		audio.sfx("pega", 0.0)
@@ -748,9 +751,31 @@ func _wavy(poly: Polygon2D, top: float, bottom: float, amp: float, rate: float, 
 
 # --- laço principal ----------------------------------------------------
 
+# Impactos suspendem a física por alguns quadros. Guarde a borda do botão
+# até o próximo tick jogável. Nunca transporte uma soltura entre cenas.
+var _strong_down := false
+var _strong_up := false
+var _strong_cancel := false
+
+func cancel_strong() -> void:
+	_strong_down = false
+	_strong_up = false
+	_strong_cancel = true
+	if is_instance_valid(player):
+		player.cancel_charge()
+		if player.buf == "strong":
+			player.buf = ""
+
 func _input_state() -> Dictionary:
 	if bot.is_valid():
 		return bot.call()
+	var cancelled := _strong_cancel
+	_strong_cancel = false
+	var down := Input.is_action_just_pressed("strong") and not cancelled
+	# Um evento no início do passo de física pode baixar o nível um quadro
+	# antes da borda de soltura registrada pelo InputMap.
+	var held := Input.is_action_pressed("strong")
+	var up := (Input.is_action_just_released("strong") or (player.charging and not held)) and not cancelled
 	return {
 		"dir": Vector2(Input.get_axis("move_left", "move_right"), Input.get_axis("move_down", "move_up")).limit_length(1.0),
 		"run": Input.is_action_pressed("run"),
@@ -758,7 +783,10 @@ func _input_state() -> Dictionary:
 		"dodge": Input.is_action_just_pressed("dodge"),
 		"jump_held": Input.is_action_pressed("jump"),
 		"attack": Input.is_action_just_pressed("attack"),
-		"strong": Input.is_action_just_pressed("strong"),
+		"strong": down or _strong_down,
+		"strong_held": held and not cancelled,
+		"strong_released": up or _strong_up,
+		"strong_cancel": cancelled,
 		"toy": Input.is_action_just_pressed("toy"),
 		"special": Input.is_action_just_pressed("special"),
 		"toy_prev": Input.is_action_just_pressed("toy_prev"),
@@ -777,6 +805,7 @@ func _physics_process(delta: float) -> void:
 	banner_t = maxf(banner_t - delta, 0.0)
 	_banner_was = banner_t
 	if get_tree().paused:
+		cancel_strong()
 		hud.queue_redraw()
 		return
 	mode_t += delta
@@ -829,6 +858,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_window().move_to_center()
 
 func _set_mode(m: Mode) -> void:
+	if mode == Mode.PLAY:
+		cancel_strong()
 	mode = m
 	mode_t = 0.0
 
@@ -859,6 +890,7 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 
 func _film(id: int) -> void:
 	if (cinema.seen & (1 << id)) == 0:
+		cancel_strong()
 		get_meta("touch_ui")._clear()
 		cinema.show_once(id)
 		if cinema.visible:
@@ -1054,6 +1086,8 @@ static func _finish_exit(tree: SceneTree) -> void:
 	tree.quit()
 
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+		cancel_strong()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud != null:
 		request_exit()
 
@@ -1122,16 +1156,22 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	if hitstop > 0.0:
 		hitstop -= delta
 		# Não perde o botão apertado durante a pausa do impacto.
+		_strong_down = pad.get("strong",false)
+		_strong_up = pad.get("strong_released",false)
 		for k in Player.BUTTONS:
-			if pad.get(k, false):
+			if k != "strong" and pad.get(k, false):
 				player.buf = k
 				player.buf_t = Player.BUFFER
 		return
+	_strong_down = false
+	_strong_up = false
 	if espelho.busy():
+		cancel_strong()
 		espelho.tick(delta)
 		_view_all()
 		return
 	if torre.busy() or coracao.busy():
+		cancel_strong()
 		torre.tick(delta)
 		coracao.tick(delta)
 		manha.tick(delta)
@@ -1172,6 +1212,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		e.bound_r = cam_x + VIEW_W - 10.0 if locked else INF
 		Terrain.carry(e)
 		var from := Vector2(e.world_x, e.world_z)
+		e.in_view = e.world_x >= cam_x+10 and e.world_x <= cam_x+VIEW_W-10
 		e.tick(delta, player)
 		if locked and e.state in [Actor.State.HURT, Actor.State.STUN, Actor.State.DOWN, Actor.State.WAKE, Actor.State.ATTACK]:
 			# Chefe não encosta na borda: sobra lugar para ver a Isis dos dois lados dele.
@@ -1360,6 +1401,8 @@ func _add_enemy(kind: String, x: float, z: float) -> Enemy:
 	e.setup(kind, x, z, mini(wave, LEVEL_MAX) if wave < Stage.WAVES.size() else 0)
 	e.ground = Terrain.surface(x, z, player.ground + 2.0)
 	e.shot.connect(_on_enemy_shot)
+	if e.pattern != null:
+		e.pattern.released.connect(func(sound: String) -> void: audio.sfx(sound,0.04,-9.0))
 	e.dive.connect(func(_who: Enemy) -> void: audio.sfx("morcegoma_guincho"))
 	e.phase_up.connect(_on_phase_up)
 	e.boss_special.connect(_on_boss_special)
@@ -1389,7 +1432,7 @@ func _separate(delta: float) -> void:
 		for j in range(i + 1, enemies.size()):
 			var a := enemies[i]
 			var b := enemies[j]
-			if a.is_busy() or b.is_busy():
+			if a.is_busy() or b.is_busy() or (a.pattern != null and a.state == Actor.State.ATTACK) or (b.pattern != null and b.state == Actor.State.ATTACK):
 				continue
 			if absf(a.world_x - b.world_x) < 16.0 and absf(a.world_z - b.world_z) < 7.0:
 				var push := (1.0 if a.world_z >= b.world_z else -1.0) * 22.0 * delta
@@ -1426,7 +1469,10 @@ func _resolve_hits() -> void:
 				_player_hits(e)
 		_hit_props()
 	for e in enemies:
-		if e.attack_active() and _touches(e, player):
+		if e.pattern != null:
+			if e.pattern.touches(e,player):
+				_hurt_player(e.world_x,e.info.move)
+		elif e.attack_active() and _touches(e, player):
 			e.already_hit.append(player)
 			_hurt_player(e.world_x, e.move)
 
@@ -1452,7 +1498,8 @@ func _player_hits(e: Enemy) -> void:
 		return
 	var heavy: bool = m.get("heavy", false)
 	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
-		player.wear("lapis")
+		if not m.has("charged"):
+			player.wear("lapis")
 		Colecao.bonus(self,"lapis")
 		m = m.duplicate()
 		m["dmg"] += Colecao.power("lapis",point)

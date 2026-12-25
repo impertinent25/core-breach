@@ -1,5 +1,5 @@
 extends Node2D
-## Dicas em uma faixa curta. Desaparecem antes do primeiro combate.
+## Dicas de movimento antes da luta e de defesa durante a primeira aproximação.
 var g
 var touch
 var scarf: Node2D
@@ -11,7 +11,8 @@ func _init(game, controls) -> void:
 	g.flor.add_child(scarf)
 	scarf.draw.connect(_scarf)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_guide(dt)
 	queue_redraw()
 	if is_instance_valid(scarf):
 		scarf.queue_redraw()
@@ -38,18 +39,89 @@ func _scarf() -> void:
 	scarf.draw_rect(Rect2(-12,y+4,4,2),ink)
 	scarf.draw_rect(Rect2(2,y+1,2,2),Hud.CREAM)
 
+## Na primeira aproximação de cada monstro, mostrar a saída antes do golpe.
+## A faixa ocupa o espaço entre moedas e progresso, sem pausar o combate.
+const COUNTERS := {
+	"mordeficha": "MUDE DE FAIXA",
+	"pisca": "MUDE DE FAIXA",
+	"caramelo": "SAIA DA MARCA",
+	"rodaranha": "PULE A ONDA",
+	"suspiro": "ENTRE AS BOLHAS",
+}
+const STRIP := Rect2(153,61,167,19)
+var shown := {}
+var hint := ""
+var remaining := 0.0
+var readable := false
+
+func _guide(dt: float) -> void:
+	readable = false
+	if g.mode != 2 or not g.locked or g.cinema.visible or not Settings.attack_tips:
+		remaining = 0.0
+		return
+	if g.get_tree().paused or g.banner_t > 0.0 or g.hud.curtain > 0.0:
+		return
+	var foot: Vector2 = g.player.get_global_transform_with_canvas().origin
+	if Rect2(foot - Vector2(48,109),Vector2(96,118)).intersects(STRIP):
+		return
+	if remaining <= 0.0:
+		var closest := 152.0
+		hint = ""
+		for e: Enemy in g.enemies:
+			if e.dead or not COUNTERS.has(e.kind) or shown.has(e.kind):
+				continue
+			var dx := absf(e.world_x - g.player.world_x)
+			if dx < closest and e.world_x >= g.cam_x and e.world_x <= g.cam_x + g.VIEW_W:
+				closest = dx
+				hint = e.kind
+		if hint.is_empty():
+			return
+		remaining = 2.9 if Settings.relaxed else 2.25
+		shown[hint] = true
+	readable = true
+	remaining -= dt
+
+func _counter() -> void:
+	Moldura.panel(self,STRIP,Moldura.NIGHT,Hud.TEAL)
+	var x := 163
+	var y := 70
+	# Setas de mudança de faixa, de salto ou de afastamento.
+	if hint == "caramelo":
+		draw_arc(Vector2(x,y),4,0,TAU,12,Hud.CORAL,1.0)
+		draw_line(Vector2(x-5,y+5),Vector2(x+5,y-5),Hud.CREAM,2.0)
+	elif hint == "suspiro":
+		for side in [-5,5]:
+			draw_arc(Vector2(x+side,y),2,0,TAU,8,Hud.CREAM)
+		draw_rect(Rect2(x-1,y-5,2,11),Hud.TEAL)
+	else:
+		draw_rect(Rect2(x-1,y-4,2,9),Hud.TEAL)
+		for i in 4:
+			draw_rect(Rect2(x-i,y-6+i,2*i+1,1),Hud.CREAM)
+			if hint != "rodaranha":
+				draw_rect(Rect2(x-i,y+6-i,2*i+1,1),Hud.CREAM)
+	var title := hint.to_upper()
+	PixelFont.draw(self,Vector2(x+12,y-5),title,Hud.GOLD)
+	PixelFont.draw(self,Vector2(x+18+PixelFont.width(title),y-5),COUNTERS[hint],Hud.CREAM)
+
 func _draw() -> void:
+	if readable and not g.get_tree().paused:
+		_counter()
+		return
 	if g.mode != 2 or g.get_tree().paused or g.banner_t > 0 or g.mode_t > 8 or g.mode_t < 2.4 or g.locked:
 		return
 	var guide: Array = [["attack","GOLPE","ATAQUE"],["jump","PULO DUPLO","PULAR 2X"],["jump","PULAR","PULAR"],["jump","SUBIR","PULAR"],["strong","GOLPE FORTE","FORTE"],["attack","DEFENDA A CAIXA","ATAQUE"],["jump","SALTE OS VÃOS","PULAR"],["strong","MERGULHO","FORTE NO AR"],["dodge","ESQUIVA","ESQUIVAR"],["special","ESPECIAL","ESPECIAL"]][clampi(g.point,0,9)]
+	var charging: bool = Settings.attack_tips and g.point in [0,4] and g.mode_t >= 4.6
+	if charging:
+		guide = ["strong","SEGURE E SOLTE NA ESTRELA","SEGURE O MARTELO E SOLTE NA ESTRELA"]
 	if touch.enabled:
 		var p: Vector2 = touch._center(guide[0])
 		var r: float = touch.BUTTONS[guide[0]].z
 		var top := p.y-r-10+roundf(sin(g.clock*7)*2)
 		for j in 4:
 			draw_rect(Rect2(p.x-5+j,top+j*2,10-2*j,2),Hud.GOLD)
-		return
-	var caption: String = g.label(guide[0])+"   "+guide[1]
+		if not charging:
+			return
+	var caption: String = guide[2] if touch.enabled else g.label(guide[0])+"   "+guide[1]
 	var w := PixelFont.width(caption)+20
 	Moldura.panel(self,Rect2(240-w/2,64,w,21),Moldura.NIGHT,Hud.GOLD)
 	PixelFont.centered(self,69,caption,Hud.CREAM)

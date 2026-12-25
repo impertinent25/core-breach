@@ -233,6 +233,9 @@ func guard() -> void:
 	var p: Player = g.player
 	if not p.move.get("shield", false) or not p.attack_active():
 		return
+	for e in g.enemies:
+		if e.pattern != null and e.pattern.guard(e,p):
+			g._stars(p.world_x+p.facing*34,p.feet_y()-p.height-22,p.z_index+2,2)
 	for s in g.enemy_shots.duplicate():
 		var ahead: float = (s["x"] - p.world_x) * p.facing
 		if ahead > -6.0 and ahead < 62.0 and absf(s["z"] - p.world_z) < 24.0:

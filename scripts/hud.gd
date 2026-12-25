@@ -83,6 +83,7 @@ var remap_i: int = -1
 var remap_new: Dictionary = {}
 
 func open_menu() -> void:
+	game.cancel_strong()
 	save_result = ""
 	menu_hot.clear()
 	menu_i = 0
@@ -116,7 +117,7 @@ func pressed(event: InputEvent, action: String) -> bool:
 ## No menu principal a mesma tela serve de Opções: sem voltar nem sair.
 func _rows() -> int:
 	if game.mode == 0:
-		return 8 if game.audio.extras.is_empty() else 10
+		return 9 if game.audio.extras.is_empty() else 11
 	return MENU.size()
 
 ## Mouse na pausa: passar por cima escolhe, clicar confirma; na barra de volume, clicar escolhe o nível.
@@ -173,7 +174,9 @@ func _input(event: InputEvent) -> void:
 
 func _menu_ok() -> void:
 	if game.mode == 0 and menu_i >= 8:
-		if menu_i == 8:
+		if menu_i == _rows() - 1:
+			_turn(-1 if Settings.attack_tips else 1)
+		elif menu_i == 8:
 			_turn(-1 if Settings.extra_voice else 1)
 		else:
 			game.audio.preview()
@@ -210,6 +213,10 @@ func _menu_ok() -> void:
 			game.request_exit()
 
 func _turn(step: int) -> void:
+	if game.mode == 0 and menu_i == _rows() - 1:
+		Settings.attack_tips = step > 0
+		Settings.save()
+		return
 	if game.mode == 0 and menu_i == 8 and not game.audio.extras.is_empty():
 		Settings.extra_voice = step > 0
 		if not Settings.extra_voice:
@@ -278,7 +285,9 @@ func _draw_menu() -> void:
 		elif i == 8 and not title:
 			Moldura.icon(self, "salvos", Vector2(146, mid), true)
 		var text := "PRONTO" if title and i == 0 else str(MENU[i])
-		if title and i == 8:
+		if title and i == _rows() - 1:
+			text = "DICAS DE ATAQUE    " + ("SIM" if Settings.attack_tips else "NÃO")
+		elif title and i == 8:
 			text = "VOZ EXTRA    " + ("LIGADA" if Settings.extra_voice else "DESLIGADA")
 		elif title and i == 9:
 			text = "OUVIR EXEMPLO   %d/%d" % [game.audio.sample_index + 1, game.audio.extras.size()]
@@ -302,7 +311,7 @@ func _draw_menu() -> void:
 	var pads := Input.get_connected_joypads()
 	var who := "SEM CONTROLE LIGADO" if pads.is_empty() else Input.get_joy_name(pads[0]).to_upper().left(34)
 	if title:
-		PixelFont.centered(self, 228 if _rows() == 10 else 219, who, TEAL)
+		PixelFont.centered(self, 239 if _rows() == 11 else 219, who, TEAL)
 
 ## Pisca devagar de propósito: nada de piscadas rápidas na tela.
 func _blink(rate: float = 2.0) -> bool:
@@ -375,7 +384,7 @@ func _draw() -> void:
 ## Lista de comandos com os botões desenhados, a partir da altura y.
 func _draw_controls(y: float) -> void:
 	var pad: bool = game.using_pad
-	var rows := [["", "ANDAR"], ["jump", "PULAR (2 VEZES: PULO DUPLO)"], ["attack", "BATER"], ["strong", "BATER FORTE"], ["dodge", "ROLAR PARA FUGIR"],
+	var rows := [["", "ANDAR"], ["jump", "PULAR (2 VEZES: PULO DUPLO)"], ["attack", "BATER"], ["strong", "FORTE: SEGURE E SOLTE"], ["dodge", "ROLAR PARA FUGIR"],
 		["run", "CORRER"], ["toy", "USAR O BRINQUEDO"], ["special", "ESPECIAL, COM 10 FRUTAS"]]
 	for i in rows.size():
 		var at := Vector2(104, y + i * 19)
@@ -391,7 +400,7 @@ func _draw_controls(y: float) -> void:
 				PixelFont.draw(self, at + Vector2(46, 3), "SEGURE", Color("b9a8c9"))
 		PixelFont.draw(self, Vector2(200, y + 3 + i * 19), rows[i][1], CREAM)
 	PixelFont.centered(self, y + 158, "PEGUE MOEDAS PARA COMPRAR ARMAS E ROUPAS!", GOLD)
-	PixelFont.centered(self, y + 176, "A MARIA FLOR AJUDA SOZINHA.", TEAL)
+	PixelFont.centered(self, y + 176, "SEGURE FORTE ATÉ A ESTRELA PARA CARREGAR!", TEAL)
 
 func _mobile() -> bool:
 	var ui = game.get_meta("touch_ui",null)
