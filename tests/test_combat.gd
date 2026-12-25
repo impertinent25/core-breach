@@ -116,6 +116,25 @@ func _run() -> void:
 	check(isis.height == 0.0, "mergulho termina no chão")
 	step(40)
 
+	# Pulo duplo: um impulso a mais no ar, só uma vez, e vale de novo depois de pisar.
+	var twice := 0.0
+	step(1, {}, {"jump": true})
+	step(16, {"jump_held": true})
+	step(1, {"jump_held": true}, {"jump": true})
+	check(isis.air_jumped and isis.vy > 150.0, "pular de novo no ar dá o pulo duplo")
+	for i in 16:
+		step(1, {"jump_held": true})
+		twice = maxf(twice, isis.height)
+	var third := isis.vy
+	step(1, {"jump_held": true}, {"jump": true})
+	check(isis.vy <= third, "não existe terceiro pulo")
+	for i in 90:
+		step(1, {"jump_held": true})
+		twice = maxf(twice, isis.height)
+	check(twice > top * 1.4, "o pulo duplo vai mais alto (%.0f contra %.0f)" % [twice, top])
+	step(20)
+	check(isis.height == 0.0 and not isis.air_jumped, "pisou: o pulo duplo volta")
+
 	# Combo médio: quatro apertos seguidos encadeiam quatro golpes.
 	reset()
 	var dummy: Enemy = game._add_enemy("algodao", 108.0, 20.0)

@@ -85,6 +85,8 @@ const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 const BAG_MAX := 7
 
 signal jumped
+## Segundo pulo, no ar.
+signal double_jumped
 signal dodged
 signal toy_fired(kind: String)
 signal special_burst
@@ -113,6 +115,9 @@ var spring: float = 1.0
 ## Altura do chão de onde o pulo saiu.
 var jump_from: float = 0.0
 var air_used: bool = false
+## O pulo duplo vale uma vez por pulo e volta ao pisar no chão.
+var air_jumped: bool = false
+const DOUBLE_V := 205.0
 var pound_hang: float = 0.0
 var hit_confirm: bool = false
 var fired: bool = false
@@ -388,6 +393,8 @@ func tick(delta: float, pad: Dictionary) -> void:
 	var dir: Vector2 = pad["dir"]
 	# Pulo e pouso com um amassadinho de desenho animado: só no desenho, o movimento é o mesmo.
 	var air := height > 0.0
+	if not air:
+		air_jumped = false
 	if _was_air and not air:
 		_land_t = 0.09
 	elif air and not _was_air and vy > 0.0:
@@ -453,7 +460,9 @@ func tick(delta: float, pad: Dictionary) -> void:
 func _tick_flor(delta: float, dir: Vector2) -> void:
 	howl_rest = maxf(howl_rest - delta, 0.0)
 	if height > 0.0:
-		if state == State.JUMP and (_take("attack") or _take("strong")):
+		if state == State.JUMP and _double():
+			pass
+		elif state == State.JUMP and (_take("attack") or _take("strong")):
 			_face(dir)
 			start_move(_flor_move("pounce"))
 		vel.x = move_toward(vel.x, dir.x * FLOR_RUN, 420.0 * delta)
@@ -747,6 +756,8 @@ func _tick_air(delta: float, dir: Vector2, held: bool) -> void:
 	if not held and not jump_cut and vy > 90.0 and not Terrain.ledge_near(world_x, world_z, jump_from):
 		vy *= 0.55
 		jump_cut = true
+	if _double():
+		return
 	if _take("attack") and not air_used:
 		air_used = true
 		_face(dir)
@@ -762,6 +773,21 @@ func _tick_air(delta: float, dir: Vector2, held: bool) -> void:
 	_face(dir)
 	hold_frame(0 if vy > 130.0 else (1 if vy > 50.0 else (2 if vy > -50.0 else (3 if vy > -140.0 else 4))))
 	_fall(delta, dir)
+
+## Pulo duplo: apertar pular de novo no ar dá um segundo impulso. Bem rente ao chão o botão fica guardado
+## para o pulo normal, que sai assim que ela pisa.
+func _double() -> bool:
+	if air_jumped or buf != "jump" or (vy < 0.0 and height < 12.0):
+		return false
+	_take("jump")
+	air_jumped = true
+	air_used = false
+	jump_cut = false
+	vy = DOUBLE_V
+	_leap_t = 0.09
+	set_state(State.JUMP, "jump")
+	double_jumped.emit()
+	return true
 
 func _fall(delta: float, dir: Vector2) -> void:
 	var top := maxf(absf(vel.x), WALK)

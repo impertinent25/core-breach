@@ -334,7 +334,7 @@ func _draw() -> void:
 ## Lista de comandos com os botões desenhados, a partir da altura y.
 func _draw_controls(y: float) -> void:
 	var pad: bool = game.using_pad
-	var rows := [["", "ANDAR"], ["jump", "PULAR"], ["attack", "BATER"], ["strong", "BATER FORTE"], ["dodge", "ROLAR PARA FUGIR"],
+	var rows := [["", "ANDAR"], ["jump", "PULAR (2 VEZES: PULO DUPLO)"], ["attack", "BATER"], ["strong", "BATER FORTE"], ["dodge", "ROLAR PARA FUGIR"],
 		["run", "CORRER"], ["toy", "USAR O BRINQUEDO"], ["special", "ESPECIAL, COM 10 FRUTAS"]]
 	for i in rows.size():
 		var at := Vector2(104, y + i * 19)

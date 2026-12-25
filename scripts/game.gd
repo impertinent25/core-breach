@@ -155,6 +155,11 @@ func _ready() -> void:
 	player.landed.connect(_on_landed)
 	player.attack_started.connect(_on_isis_attack)
 	player.jumped.connect(func() -> void: audio.sfx("pulo"))
+	player.double_jumped.connect(func() -> void:
+		audio.sfx("pulo", 0.0)
+		# Uma nuvenzinha de poeira e duas estrelas embaixo do pé, no ar.
+		_strip("fx_dust", player.world_x, player.feet_y() - player.height - 2.0, player.z_index - 1, 14.0)
+		_stars(player.world_x, player.feet_y() - player.height, player.z_index, 2))
 	player.dodged.connect(_on_dodge)
 	player.toy_fired.connect(_on_toy)
 	player.weapon_broke.connect(func(kind: String) -> void:

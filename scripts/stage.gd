@@ -129,7 +129,7 @@ const WAVES := [
 ## Caixas de brindes: [x, z, item]. "maca" cura; os outros são brinquedos; "sorte" sorteia um brinquedo.
 const PROPS := [[250.0, 49.0, "vacina"], [490.0, 48.0, "lapis"], [860.0, 49.0, "maca"], [905.0, 48.0, "pato"], [1160.0, 49.0, "agua"], [1255.0, 48.0, "maca"],
 	[1465.0, 49.0, "bolhas"], [1685.0, 48.0, "vacina"], [1850.0, 49.0, "maca"], [1980.0, 48.0, "sorte"], [2160.0, 49.0, "maca"], [2300.0, 48.0, "sorte"],
-	[11165.0, 48.0, "maca"], [12660.0, 48.0, "maca"], [12740.0, 49.0, "agua"], [13060.0, 48.0, "maca"], [13290.0, 49.0, "sorte"], [13950.0, 48.0, "maca"], [14330.0, 48.0, "maca"]]
+	[11214.0, 9.0, "maca"], [12660.0, 48.0, "maca"], [12740.0, 49.0, "agua"], [13060.0, 48.0, "maca"], [13290.0, 49.0, "sorte"], [13950.0, 48.0, "maca"], [14330.0, 48.0, "maca"]]
 
 ## Peças de subir: [tipo, x, z, altura do pé]. As que se mexem levam o vaivém: [eixo, tamanho, segundos por volta].
 const PLATS := [

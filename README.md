@@ -72,7 +72,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 | Andar em todas as direções | WASD ou setas | direcional ou analógico |
 | Correr | dois toques para o lado, ou Shift | segurar LB |
 | Esquivar (rola na direção apertada e não leva dano no meio) | F ou Ctrl | tocar LB |
-| Pular (segure para ir mais alto) | Espaço | A |
+| Pular (segure para ir mais alto; de novo no ar dá o pulo duplo) | Espaço | A |
 | Golpe médio | J ou Z | X |
 | Golpe forte | K ou X | Y |
 | Usar o brinquedo | I ou V | RB |

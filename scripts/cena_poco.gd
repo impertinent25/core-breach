@@ -5,6 +5,8 @@ extends RefCounted
 
 const X := 11000.0
 const RISE := 34.0
+## Altura do pé da primeira tampa: a ponta do funil fica bem longe do piso, para ela não parecer um pião largado no chão.
+const BASE := 41.0
 ## Tampas da subida: [x, tipo, vaivém]. A última só abre com as três válvulas fechadas.
 const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [236.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [212.0, "x"], [114.0, ""]]
 const VALVES := [2, 4, 8]
@@ -66,18 +68,30 @@ func start() -> void:
 	for i in LIDS.size():
 		var l: Array = LIDS[i]
 		var x := X + float(l[0])
-		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, RISE * (i + 1) - 9.0)
+		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, BASE + RISE * i)
 		if l[1] != "":
 			g.set_mover(p, [l[1], 7.0 if l[1] == "x" else 5.0, 4.5])
 		lids.append(p)
+		if i < 3:
+			# Sombra no piso embaixo das tampas mais baixas, mais fraca a cada degrau: mostra que elas estão no ar.
+			var sh := Polygon2D.new()
+			var rim := PackedVector2Array()
+			for k in 20:
+				rim.append(Vector2(cos(k * TAU / 20.0) * (30.0 - i * 5.0), sin(k * TAU / 20.0) * (6.0 - i)))
+			sh.polygon = rim
+			sh.color = Color(0.08, 0.04, 0.14, 0.62 - i * 0.16)
+			# Bem embaixo do bico do funil, que é desenhado na linha da frente da tampa.
+			sh.position = Sheets.snap(Vector2(x + float(p["w"]) * 0.5, g._ground_y(float(p["z"])) + 3.0))
+			sh.z_index = -4
+			g.world.add_child(sh)
 		if i % 2 == 1:
 			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
 	for i in VALVES:
 		var p: Dictionary = lids[i]
 		g.add_task("poco", "valvula", p["x"] + 37.0, 44.0, p["top"])
 	g._add_item("maca", X + 358.0, 36.0, 0.0)
-	g.items[-1]["g"] = RISE * 7.0
-	g.add_star(X + 330.0, 38.0, RISE * 9.0 + 26.0)
+	g.items[-1]["g"] = BASE + RISE * 6.0 + 9.0
+	g.add_star(X + 330.0, 38.0, BASE + RISE * 8.0 + 35.0)
 	_show(lids[-1], false)
 	# O piso do topo: arena do Capitão Canudo, com dois pudins de menta para fugir da calda.
 	g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
