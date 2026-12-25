@@ -148,7 +148,7 @@ func run()->void:
 	h.open_menu()
 	h.menu_i=2
 	await snap("pausa")
-	check(h.menu_hot.size()==h.MENU.size(),"menus")
+	check(h.menu_hot.size()==h._rows(),"menus")
 	paused=false
 	g._start_talk(Stage.WAVES[3].talk,func():pass)
 	g.talk_chars=999

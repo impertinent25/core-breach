@@ -178,6 +178,9 @@ func sync_view() -> void:
 	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
 	z_index = int(depth_y())
+	if plat!=null and plat.get("on",false) and plat.has("node") and is_instance_valid(plat.node):
+		# A tolerância da beirada não pode colocar pés ou sombra atrás da peça.
+		z_index=maxi(z_index,plat.node.z_index+1)
 	var a: Dictionary = _info["anims"][anim]
 	body.frame = Sheets.frame_at(a, frame_index())
 	if sheet in ["isis","flor","loba"]:

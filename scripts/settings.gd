@@ -21,6 +21,9 @@ static var light: int = 0
 ## Último espaço de jogo salvo usado (ver Save).
 static var relaxed := false
 static var still_camera := false
+static var window_width:=0
+static var soft_text:=true
+static var fullscreen:=true
 static var slot: int = 0
 
 static func load_all() -> void:
@@ -42,6 +45,9 @@ static func load_all() -> void:
 	light = int(f.get_value("roupa", "luz", 0))
 	relaxed = f.get_value("jogo","tranquilo",false)
 	still_camera = f.get_value("jogo","camera",false)
+	window_width=clampi(int(f.get_value("video","largura",0)),0,3840)
+	soft_text=bool(f.get_value("video","suave",true))
+	fullscreen=bool(f.get_value("video","cheia",true))
 	slot = clampi(int(f.get_value("jogo", "espaco", 0)), 0, Save.SLOTS - 1)
 
 static func save() -> void:
@@ -60,6 +66,9 @@ static func save() -> void:
 	f.set_value("jogo", "espaco", slot)
 	f.set_value("jogo","tranquilo",relaxed)
 	f.set_value("jogo","camera",still_camera)
+	f.set_value("video","largura",window_width)
+	f.set_value("video","suave",soft_text)
+	f.set_value("video","cheia",fullscreen)
 	f.save(PATH)
 
 ## Volume em decibéis: cada passo muda pouco no alto e mais perto do zero, como o ouvido espera.

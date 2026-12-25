@@ -23,6 +23,7 @@ var star: Texture2D
 var factory: Texture2D
 var factory_window: Texture2D
 var clock: float = 0.0
+var badge
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,6 +41,7 @@ func _ready() -> void:
 	factory = load("res://assets/stage/fabrica.png")
 	factory_window = load("res://assets/stage/fabrica_janela.png")
 	telas = Telas.new(self)
+	badge=preload("res://scripts/medalhao.gd").new(self)
 
 ## Vida e pontos com reação: um rastro claro mostra o dano que acabou de entrar e o placar dá um pulinho.
 var hp_trail: float = 1.0
@@ -55,6 +57,7 @@ func _process(delta: float) -> void:
 	if game == null or game.player == null:
 		return
 	telas.tick(delta)
+	badge.tick(delta)
 	var ratio: float = float(game.player.hp) / float(game.player.max_hp)
 	if game.player.hp < hp_seen:
 		hurt_pop = 0.35
@@ -117,8 +120,8 @@ func pressed(event: InputEvent, action: String) -> bool:
 ## No menu principal a mesma tela serve de Opções: sem voltar nem sair.
 func _rows() -> int:
 	if game.mode == 0:
-		return 9 if game.audio.extras.is_empty() else 11
-	return MENU.size()
+		return 10 if game.audio.extras.is_empty() else 12
+	return MENU.size()+1
 
 ## Mouse na pausa: passar por cima escolhe, clicar confirma; na barra de volume, clicar escolhe o nível.
 func _menu_mouse(event: InputEventMouse) -> void:
@@ -194,7 +197,13 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	queue_redraw()
 
+func _video_row()->int:
+	return _rows()-2 if game.mode==0 else _rows()-1
+
 func _menu_ok() -> void:
+	if menu_i==_video_row():
+		game.video.open()
+		return
 	if game.mode == 0 and menu_i >= 8:
 		if menu_i == _rows() - 1:
 			_turn(-1 if Settings.attack_tips else 1)
@@ -295,13 +304,13 @@ func _draw_menu() -> void:
 	var title:bool=game.mode==0
 	var heading:="OPÇÕES" if title else "PAUSA"
 	PixelFont.centered(self,18,heading,GOLD,2)
-	var y:=45.0
+	var y:=41.0
 	for i in _rows():
 		var on:=i==menu_i
 		var big:=i==0 or (i==8 and not title)
 		if i in [1,4,8]:
 			y+=2
-		var row:=Rect2(121,y,238,19 if big else 16)
+		var row:=Rect2(121,y,238,17 if big else (14 if title and _rows()>10 else 15))
 		menu_hot.append([row,i])
 		var mid:=y+floorf(row.size.y/2.0)
 		if on:
@@ -310,9 +319,12 @@ func _draw_menu() -> void:
 				draw_rect(Rect2(129+n,mid+n-3,1,7-n*2),GOLD)
 		elif i%2==1:
 			draw_rect(Rect2(126,y,228,row.size.y),Color("FFFFFF0B"))
-		var text:=_sentence(MENU[i])
+		var text:=_sentence(MENU[i]) if i<MENU.size() else ""
 		var state:=""
-		if title and i==0:
+		if i==_video_row():
+			text="Tela e resolução"
+			state="F11"
+		elif title and i==0:
 			text="Pronto"
 		elif title and i==_rows()-1:
 			text="Dicas de ataque"
@@ -346,17 +358,9 @@ func _draw_menu() -> void:
 	if title:
 		var pads:=Input.get_connected_joypads()
 		var who:="Sem controle conectado" if pads.is_empty() else Input.get_joy_name(pads[0]).left(34)
-		PixelFont.centered(self,236,who,SOFT)
+		PixelFont.centered(self,235,who,SOFT)
 	else:
-		var info:=Rect2(8,42,94,149)
-		_round_panel(info,NIGHT,TRIM)
-		_portrait(1 if game.player.is_flor() else 0,Vector2(31,52))
-		draw_texture(MEDAL,Vector2(28,49))
-		for i in 3:
-			var a:String=["Parada","Pontos","Tempo"][i]
-			var b:String=["%02d/10"%clampi(game.point+1,1,10),str(game.score),"%d:%02d"%[int(game.play_time)/60,int(game.play_time)%60]][i]
-			PixelFont.draw(self,Vector2(55-floori(PixelFont.width(a)/2.0),107+26*i),a,SOFT)
-			PixelFont.draw(self,Vector2(55-floori(PixelFont.width(b)/2.0),119+26*i),b,CREAM)
+		badge.details()
 
 ## Pisca devagar de propósito: nada de piscadas rápidas na tela.
 func _blink(rate: float = 2.0) -> bool:
@@ -438,8 +442,8 @@ func _draw() -> void:
 ## Lista de comandos com os botões desenhados, a partir da altura y.
 func _draw_controls(y: float) -> void:
 	var pad: bool = game.using_pad
-	var rows := [["", "ANDAR"], ["jump", "PULAR (2 VEZES: PULO DUPLO)"], ["attack", "BATER"], ["strong", "FORTE: SEGURE E SOLTE"], ["dodge", "ROLAR PARA FUGIR"],
-		["run", "CORRER"], ["toy", "USAR O BRINQUEDO"], ["special", "ESPECIAL, COM 10 FRUTAS"]]
+	var rows := [["", "Andar"], ["jump", "Pular duas vezes para o salto duplo"], ["attack", "Atacar"], ["strong", "Golpe forte, segure e solte"], ["dodge", "Rolar para escapar"],
+		["run", "Correr"], ["toy", "Usar o brinquedo"], ["special", "Especial com 10 frutas"]]
 	for i in rows.size():
 		var at := Vector2(104, y + i * 19)
 		if rows[i][0] == "":
@@ -451,10 +455,10 @@ func _draw_controls(y: float) -> void:
 		else:
 			Moldura.key(self, at, game.label(rows[i][0]), pad)
 			if rows[i][0] == "run":
-				PixelFont.draw(self, at + Vector2(46, 3), "SEGURE", Color("b9a8c9"))
-		PixelFont.draw(self, Vector2(200, y + 3 + i * 19), rows[i][1], CREAM)
-	PixelFont.centered(self, y + 158, "PEGUE MOEDAS PARA COMPRAR ARMAS E ROUPAS!", GOLD)
-	PixelFont.centered(self, y + 176, "SEGURE FORTE ATÉ A ESTRELA PARA CARREGAR!", TEAL)
+				PixelFont.draw(self, at + Vector2(46, 3), "Segure", Color("b9a8c9"))
+		PixelFont.draw(self, Vector2(200, y + 3 + i * 19), rows[i][1], CREAM,1,true,true)
+	PixelFont.centered(self, y + 158, "Pegue moedas para comprar armas e roupas!", GOLD)
+	PixelFont.centered(self, y + 176, "Para variar o combo, ataque para cima, para baixo ou no ar.", TEAL)
 
 func _mobile() -> bool:
 	var ui = game.get_meta("touch_ui",null)
@@ -546,133 +550,14 @@ func _meter(x:int,y:int,w:int,height:int,value:float,trail:float,fill:Color) -> 
 func _name(text:String) -> String:
 	return text.capitalize().replace(" Da "," da ").replace(" De "," de ").replace(" Do "," do ").replace(" E "," e ").replace(" Dos "," dos ")
 
-func _hands(p:Player) -> void:
-	if p.is_flor():
-		if not p.flor_finish.is_empty():
-			_round_panel(Rect2(180,5,146,23),NIGHT,GOLD)
-			PixelFont.draw(self,Vector2(253-floori(PixelFont.width(_name(p.flor_finish))*0.5),11),_name(p.flor_finish),GOLD)
-		elif not _mobile():
-			var cue:="%s Morde   %s Bote"%[game.label("attack"),game.label("strong")]
-			_round_panel(Rect2(180,5,146,23),NIGHT,TEAL)
-			PixelFont.draw(self,Vector2(253-floori(PixelFont.width(cue)*0.5),11),cue,CREAM)
-		return
-	if p.toy.is_empty() and p.bag.is_empty() and not p.fancy():
-		return
-	var has_item:=not p.toy.is_empty()
-	var label:=_name(Player.TOYS[p.toy].name if has_item else Armas.INFO[p.arsenal].name)
-	var tone:=Colecao.color(p.toy) if has_item else SOFT
-	var many:=p.bag.size()>1
-	_round_panel(Rect2(176,3,153,44 if many else 34),NIGHT,tone)
-	if has_item:
-		_item_icon(p.toy,Vector2(192,19))
-		preload("res://scripts/raridade_fx.gd").badge(self,Vector2(206,17),p.toy,14)
-		PixelFont.draw(self,Vector2(222,18),_name(Colecao.label(p.toy)),tone)
-		if p.armed():
-			var d:=p.durability()
-			_meter(275,22,44,4,d,d,TEAL if d>0.25 else CORAL)
-		else:
-			var tag:String=("x" if _mobile() else game.label("toy")+"  x")+str(p.toy_uses)
-			_right(321,18,tag,GOLD)
-	else:
-		var row:=Armas.ORDER.find(p.arsenal)
-		draw_texture_rect_region(Moldura.tex("armas"),Rect2(180,7,24,24),Rect2(row*64,0,64,64))
-		PixelFont.draw(self,Vector2(207,19),"Arma equipada",SOFT)
-	PixelFont.draw(self,Vector2(207,6),label,CREAM)
-	if not many:
-		return
-	var count:=p.bag.size()
-	var origin:=252-floori(count*11*0.5)
-	for i in count:
-		var mid:=Vector2(origin+5+11*i,37)
-		if p.sel==i:
-			draw_rect(Rect2(mid-Vector2(5,5),Vector2(11,11)),GOLD)
-		draw_rect(Rect2(mid-Vector2(4,4),Vector2(9,9)),GRAPE if i!=p.sel else INK)
-		_item_icon(p.bag[i].kind,mid,true)
-	if not _mobile():
-		PixelFont.draw(self,Vector2(184,31),game.label("toy_prev"),SOFT)
-		_right(320,31,game.label("toy_next"),SOFT)
-
-func _vitality(p:Player) -> void:
-	var ratio:=clampf(float(p.hp)/p.max_hp,0,1)
-	var hurt:=ratio<=0.30
-	_round_panel(Rect2(3,3,169,44),NIGHT,ROSE if hurt else GOLD)
-	var tex:Texture2D=portraits
-	var src:=Rect2(48 if p.is_flor() else 0,0,48,48)
-	if not p.is_flor() and Sheets.dressed!="":
-		var m:=Sheets.meta("isis")
-		tex=p.body.texture if p.sheet=="isis" else Sheets.texture("isis")
-		src=Rect2(float(m.ox)-24,float(m.oy)-74,48,48)
-	draw_texture_rect_region(tex,Rect2(8,7,36,36),src)
-	draw_texture_rect(MEDAL,Rect2(5,4,42,42),false)
-	PixelFont.draw(self,Vector2(51,6),"Maria Flor" if p.is_flor() else "Isis",CREAM)
-	var lives:=str(maxi(game.lives,0))
-	Moldura.heart(self,Vector2(151-PixelFont.width(lives),9))
-	_right(163,6,lives,ROSE)
-	_meter(51,20,112,8,ratio,hp_trail,CORAL if hurt else TEAL)
-	for i in 3:
-		draw_rect(Rect2(79+i*28,21,1,6),Color(INK,0.43))
-	if p.is_flor():
-		var ready:=p.howl_rest<=0
-		var howl:="Uivo pronto" if ready else "Uivo em %d s"%ceili(p.howl_rest)
-		PixelFont.draw(self,Vector2(52,31),howl,GOLD if ready else CREAM)
-		if ready and not _mobile():
-			_right(163,31,game.label("special"),GOLD)
-	elif p.meter>=Player.METER_MAX:
-		draw_texture_rect_region(fruits,Rect2(51,30,14,14),Rect2(0,0,14,14))
-		PixelFont.draw(self,Vector2(69,31),"Especial!" if not p.riding else "Energia cheia",GOLD)
-		if not _mobile() and not p.riding:
-			var bind:String=game.label("special")
-			var hint_w:=maxi(16,PixelFont.width(bind)+6)
-			draw_rect(Rect2(166-hint_w,31,hint_w-1,11),GOLD)
-			PixelFont.draw(self,Vector2(166-hint_w+floori((hint_w-PixelFont.width(bind))*0.5),30),bind,INK,1,false)
-	else:
-		for i in Player.METER_MAX:
-			var pos:=Vector2(51+11*i,31)
-			if i<p.meter:
-				draw_texture_rect_region(fruits,Rect2(pos,Vector2(11,11)),Rect2(i%4*14,0,14,14))
-			else:
-				draw_rect(Rect2(pos+Vector2(2,3),Vector2(7,6)),GRAPE)
-				draw_rect(Rect2(pos+Vector2(3,2),Vector2(5,8)),GRAPE)
-				draw_rect(Rect2(pos+Vector2(6,1),Vector2(2,2)),TRIM)
-
-func _draw_progress() -> void:
-	_round_panel(Rect2(333,3,144,44),NIGHT,TRIM)
-	PixelFont.draw(self,Vector2(341,7),"Pontos",SOFT)
-	var points:=str(game.score)
-	if points.length()<=7:
-		PixelFont.draw(self,Vector2(469-PixelFont.width(points,2),1),points,GOLD if score_pop>0 else CREAM,2)
-	else:
-		_right(469,6,points,CREAM)
-	draw_texture_rect_region(coin,Rect2(337,18,18,18),Rect2((int(clock*6)%8)*24,0,24,24))
-	PixelFont.draw(self,Vector2(356,21),str(Save.data.wallet),GOLD)
-	draw_texture_rect_region(star,Rect2(417,18,20,18),Rect2(120,0,40,36))
-	_right(469,21,"%d/30"%game.star_count,CREAM)
-	var index:=clampi(game.point,0,9)
-	for i in 10:
-		var pos:=Vector2(342+i*13,38)
-		if i==index:
-			draw_rect(Rect2(pos-Vector2(0,2),Vector2(9,7)),GOLD)
-			draw_rect(Rect2(pos+Vector2(-1,-1),Vector2(11,5)),GOLD)
-			draw_rect(Rect2(pos+Vector2(3,-1),Vector2(3,4)),CREAM)
-		else:
-			var dye:=TEAL if i<index else GRAPE
-			draw_rect(Rect2(pos+Vector2(2,-1),Vector2(5,5)),dye)
-			draw_rect(Rect2(pos,Vector2(9,3)),dye)
-			if i<index:
-				draw_rect(Rect2(pos+Vector2(2,0),Vector2(3,1)),Color.WHITE)
-
 func _draw_status() -> void:
+	if get_tree().paused:
+		return
 	var p:Player=game.player
-	var px:float=(p.position.x-game.cam_x)*Sheets.PX
-	var jumping:=_high()
-	if jumping and px<202:
-		draw_set_transform(Vector2(302,0))
-	_vitality(p)
-	draw_set_transform(Vector2.ZERO)
+	var jumping:bool=p.height>0.0 or (p.feet_y()-p.body_height+game.cam_y<27 and (p.world_x-game.cam_x)*Sheets.PX<164)
 	if not jumping:
-		_hands(p)
-	if not jumping or (px>=202 and px<282):
-		_draw_progress()
+		badge.draw(p)
+		badge.info()
 	var chief: Enemy=game.boss()
 	if chief!=null:
 		_draw_boss(chief)
@@ -690,21 +575,6 @@ func _draw_status() -> void:
 		PixelFont.draw(self,Vector2(14,55),text,GOLD)
 	if game.go_timer>0 and _blink(1.5) and not _mobile():
 		draw_texture_rect_region(arrow,Rect2(W-58,92,50,24),Rect2(0,0,84,40))
-	if game.banner_t<=0 and not game.goal.is_empty() and game.missoes.timer<=0:
-		_draw_goal()
-
-func _draw_goal() -> void:
-	var key:String=game.goal["set"]
-	var total:int=game.tasks_total(key)
-	var text:=_sentence(Stage.GOALS[key][0])
-	if total>0:
-		text+="  %d/%d"%[game.tasks_done(key),total]
-	var w:=PixelFont.width(text)+24
-	var y:=244 if not _mobile() and game.boss()==null else 52
-	if _mobile() and not game.player.bag.is_empty():
-		y=53
-	_round_panel(Rect2(240-w/2,y,w,21),NIGHT,GOLD)
-	PixelFont.centered(self,y+5,text,CREAM)
 
 func _draw_boss(e:Enemy) -> void:
 	var note:="Fase %d de 3"%(e.phase+1)
@@ -767,38 +637,38 @@ func _sentence(raw:String) -> String:
 func _draw_talk() -> void:
 	var line:Array=game.talk[mini(game.talk_i,game.talk.size()-1)]
 	var text:=_sentence(line[2])
-	var font_size:=2
-	var rows:=_wrap(text,326,font_size)
-	if rows.size()>4:
-		font_size=1
-		rows=_wrap(text,326)
-	var line_h:=22 if font_size==2 else 15
-	var high:=maxi(68,29+line_h*rows.size())
+	var rows:=_wrap(text,218)
+	var high:=maxi(44,23+13*rows.size())
 	var accent:=PINK if line[0]==0 else (TEAL if line[0]==1 else GOLD)
-	_round_panel(Rect2(18,12,444,high),NIGHT,accent)
-	draw_texture(RIBBON,Vector2(80,4))
-	var speaker:=_name(line[1])
-	PixelFont.draw(self,Vector2(162-floori(PixelFont.width(speaker)/2.0),8),speaker,accent)
-	var at:=Vector2(27,12+floori((high-54)/2.0))
-	_portrait(line[0],at+Vector2(3,3))
-	draw_texture(MEDAL,at)
+	var left:=80
+	var y:=10
+	_round_panel(Rect2(left,y,320,high),NIGHT,accent)
+	var at:=Vector2(left+10,y+floori((high-32)*.5))
+	draw_set_transform(at,0,Vector2.ONE*(2.0/3))
+	_portrait(line[0],Vector2.ZERO)
+	draw_texture(MEDAL,Vector2(-3,-3))
+	draw_set_transform(Vector2.ZERO)
+	PixelFont.draw(self,Vector2(left+53,y+5),_name(line[1]),accent)
 	var shown:=int(game.talk_chars)
-	var y:=26+floori((high-22-line_h*rows.size())/2.0)
+	var top:=y+18
 	for row in rows:
 		if shown<=0:
 			break
-		PixelFont.draw(self,Vector2(92,y),row.left(shown),CREAM,font_size)
+		if PixelFont.soft(self):
+			var shown_text:=row.left(shown)
+			var extent:=minf(0.277,225.0/maxf(PixelFont._extent(row),1))
+			PixelFont.lettering(self,Vector2(left+53,top+10),shown_text,CREAM,11.1,extent*PixelFont._extent(shown_text))
+		else:
+			PixelFont.draw(self,Vector2(left+53,top),row.left(shown),CREAM)
 		shown-=row.length()+1
-		y+=line_h
-	var count:="%d/%d"%[game.talk_i+1,game.talk.size()]
-	_right(450,19,count,SOFT)
+		top+=13
+	_right(391,y+5,"%d/%d"%[game.talk_i+1,game.talk.size()],SOFT)
 	if game.talk_chars>=text.length():
 		if game.get_meta("touch_ui").enabled:
-			Moldura.sign(self,"seta",Vector2(439,high-8))
+			Moldura.sign(self,"seta",Vector2(380,y+high-13))
 		else:
 			var label:String=game.label("attack")
-			Moldura.key(self,Vector2(449-maxi(15,PixelFont.width(label)+8),high-13),label,game.using_pad)
-
+			Moldura.key(self,Vector2(390-maxi(15,PixelFont.width(label)+8),y+high-21),label,game.using_pad)
 func _wrap(text:String,limit:int,font_size:int=1) -> Array[String]:
 	var rows:Array[String]=[]
 	var row:=""

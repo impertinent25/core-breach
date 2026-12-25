@@ -145,6 +145,7 @@ var hud: Hud
 var missoes := preload("res://scripts/missoes.gd").new()
 var trilhas := preload("res://scripts/trilhas.gd").new()
 
+var video:=preload("res://scripts/tela_video.gd").new()
 var cinema := preload("res://scripts/sonhos.gd").new()
 
 func _ready() -> void:
@@ -214,6 +215,8 @@ func _ready() -> void:
 	especiais.install(self,world)
 	segunda.install(self)
 	layer.add_child(cinema)
+	video.game=self
+	layer.add_child(video)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
 	flor.moon_warn.connect(_on_moon_warn)
@@ -693,7 +696,7 @@ func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) 
 			d.modulate = Color(1.0, 0.75, 0.9)
 			d.scale = Vector2(0.9, 0.9) * Sheets.ART
 	world.add_child(d)
-	hazards.append({"g": player.ground if not player.gone else Terrain.base, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "t": 0.0, "delay": _warning_time(delay), "follow": follow, "shadow": sh, "drop": d})
+	hazards.append({"tipo":what,"g": player.ground if not player.gone else Terrain.base, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "t": 0.0, "delay": _warning_time(delay), "follow": follow, "shadow": sh, "drop": d})
 
 func _tick_hazards(delta: float) -> void:
 	for h in hazards.duplicate():
@@ -702,13 +705,18 @@ func _tick_hazards(delta: float) -> void:
 			h["x"] = move_toward(h["x"], player.world_x, 170.0 * delta)
 			h["z"] = move_toward(h["z"], player.world_z, 90.0 * delta)
 		var k := clampf(float(h["t"]) / float(h["delay"]), 0.0, 1.0)
+		var cotton:bool=h.get("tipo","")=="algodao"
+		var surface:Variant=null
+		if cotton:
+			surface=Terrain.under(h.x,h.z,INF)
+			h.g=surface.top if surface!=null else Terrain.base
 		var y := _ground_y(h["z"], h["g"])
 		var sh: Node2D = h["shadow"]
 		var d: Sprite2D = h["drop"]
 		# O aviso cresce devagar no chão; o objeto só aparece caindo no último meio segundo.
 		sh.position = Sheets.snap(Vector2(h["x"], y))
 		sh.scale = Vector2(0.35 + k * 0.65, 0.35 + k * 0.65)
-		sh.z_index = -6
+		sh.z_index = surface.node.z_index+1 if cotton and surface!=null and surface.has("node") else -6
 		var fall := clampf((float(h["delay"]) - float(h["t"])) / 0.5, 0.0, 1.0)
 		d.visible = fall < 1.0
 		d.position = Sheets.snap(Vector2(h["x"], y - 10.0 - fall * 190.0))
@@ -717,6 +725,8 @@ func _tick_hazards(delta: float) -> void:
 			audio.sfx("pouso")
 			_strip("fx_dust", h["x"], y - 3.0, _order(h["z"]) + 1, 12.0)
 			var near: bool = absf(player.world_x - float(h["x"])) < 17.0 and absf(player.world_z - float(h["z"])) < 11.0 and absf(_rise(player, h) + 5.0) < 35.0
+			if cotton and absf(player.ground-float(h.g))>Terrain.STEP:
+				near=false
 			if near and player.can_be_hit() and mode == Mode.PLAY:
 				_hurt_player(float(h["x"]) - player.facing, {"dmg": 2, "knock": 120.0, "lift": 130.0, "sound": "marreta", "heavy": true})
 			sh.queue_free()
@@ -909,14 +919,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().paused = true
 		hud.open_menu()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
-		var full := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN,DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-		if full:
-			var usable := DisplayServer.screen_get_usable_rect()
-			var factor := clampi(mini(usable.size.x / 480, (usable.size.y - 48) / 270), 1, 4)
-			get_window().size = Vector2i(480, 270) * factor
-			get_window().move_to_center()
 
 func _reset_costume() -> void:
 	amizade.cancel()
@@ -1365,6 +1367,14 @@ func _view_all() -> void:
 	flor.sync_view()
 	for actor: Actor in [player,flor]:
 		actor.shadow.visible = Terrain.base>=0 or actor.plat!=null
+	for p in Terrain.plats:
+		if not p.on or absf(p.x-cam_x-160)>350 or not p.has("node") or not is_instance_valid(p.node) or not p.node.has_node("Piso"):
+			continue
+		var behind:=false
+		for a:Actor in [player,flor]:
+			if a.visible and a.world_x>=p.x-a.half_width and a.world_x<=p.x+p.w+a.half_width and a.world_z>p.z+p.d and a.ground+a.height<p.top and a.feet_y()-a.height>=_ground_y(p.z+p.d,p.top):
+				behind=true
+		p.node.modulate.a=0.54 if behind else 1.0
 	for e in enemies:
 		e.sync_view()
 
@@ -2524,6 +2534,8 @@ func add_platform(kind: String, x: float, z: float, foot: float) -> Dictionary:
 	p["node"] = _picture("plat_" + kind if kind != "cesto" else "cesto", world)
 	if kind != "cesto":
 		place_platform(p)
+		var rear:=Vector2(x,_ground_y(z+float(p.d),p.top))
+		preload("res://scripts/piso.gd").install(p,p.node,rear-p.node.position)
 	return p
 
 ## Folga do desenho abaixo do pé e de cada lado da peça, em px do jogo (as mesmas de tools/fase32.py, divididas por 1,5).
