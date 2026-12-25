@@ -227,14 +227,24 @@ func give_toy(kind: String) -> void:
 		if bag[i]["kind"] == kind:
 			# Arma repetida volta a ficar nova; brinquedo repetido soma os usos.
 			bag[i]["uses"] = full if is_weapon(kind) else mini(int(bag[i]["uses"]) + full, full * 2)
-			sel = i
+			if not (fancy() and is_weapon(kind)):
+				sel = i
 			_sync_toy()
 			return
+	if bag.is_empty():
+		sel = -1
 	if bag.size() >= BAG_MAX:
 		bag.remove_at(maxi(sel, 0))
 	bag.append({"kind": kind, "uses": full})
-	sel = bag.size() - 1
+	# Quem comprou arma na loja continua com ela: a do chão vai para a mochila e se troca nos gatilhos.
+	if not (fancy() and is_weapon(kind)):
+		sel = bag.size() - 1
 	_sync_toy()
+
+## Acabou o que estava na mão: com arma da loja, não passa sozinha para o lápis nem para a pistola.
+func _after_empty() -> void:
+	if fancy() and sel >= 0 and not bag.is_empty() and is_weapon(bag[mini(sel, bag.size() - 1)]["kind"]):
+		sel = -1
 
 func cycle_toy(step: int) -> bool:
 	if bag.is_empty():
@@ -263,6 +273,7 @@ func wear(kind: String, n: int = 1) -> void:
 				bag.remove_at(i)
 				if sel >= i:
 					sel -= 1
+				_after_empty()
 				weapon_broke.emit(kind)
 			_sync_toy()
 			return
@@ -292,6 +303,7 @@ func _spend_toy() -> void:
 	bag[sel]["uses"] = int(bag[sel]["uses"]) - 1
 	if int(bag[sel]["uses"]) <= 0:
 		bag.remove_at(sel)
+		_after_empty()
 	_sync_toy()
 
 ## Sorteia os caminhos do combo que começa agora, sem repetir os do combo anterior.

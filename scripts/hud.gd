@@ -16,6 +16,7 @@ var portraits: Texture2D
 var arrow: Texture2D
 var fruits: Texture2D
 var toys: Texture2D
+var back: Texture2D
 var logo: Texture2D
 var coin: Texture2D
 var star: Texture2D
@@ -32,6 +33,7 @@ func _ready() -> void:
 	arrow = Sheets.texture("ui_vai")
 	fruits = Sheets.texture("frutas")
 	toys = Sheets.texture("brinquedos")
+	back = Sheets.texture("costas")
 	logo = Sheets.texture("logo")
 	coin = load("res://assets/stage/moeda.png")
 	star = load("res://assets/stage/estrela.png")
@@ -315,7 +317,13 @@ func _draw_status() -> void:
 		PixelFont.draw(self, Vector2(62, 43), game.label("special") + ": ESPECIAL!", GOLD)
 	# Brinquedo na mão.
 	_box(Rect2(206, 4, 30, 26), Color("2b2036"), CREAM)
-	if p.toy == "" and not p.bag.is_empty():
+	if p.toy == "" and p.fancy() and not p.is_flor():
+		# Sem brinquedo na mão, o quadrinho mostra a arma da loja.
+		draw_texture_rect_region(back, Rect2(206, 3, 30, 28), Rect2(9 * 96 + 33, Armas.ORDER.find(p.arsenal) * 96 + 34, 30, 28))
+		PixelFont.draw(self, Vector2(242, 2), str(Armas.INFO[p.arsenal]["name"]), CREAM)
+		if not p.bag.is_empty():
+			PixelFont.draw(self, Vector2(242, 14), "%s %s" % [game.label("toy_prev"), game.label("toy_next")], Color("b9a8c9"))
+	elif p.toy == "" and not p.bag.is_empty():
 		PixelFont.draw(self, Vector2(242, 2), "MÃOS LIVRES", CREAM)
 		PixelFont.draw(self, Vector2(242, 14), "%s %s" % [game.label("toy_prev"), game.label("toy_next")], Color("b9a8c9"))
 	if p.toy != "":
@@ -336,7 +344,7 @@ func _draw_status() -> void:
 					draw_rect(Rect2(at + Vector2(0, 2), Vector2(16, 16)), GOLD)
 				draw_rect(Rect2(at + Vector2(1, 3), Vector2(14, 14)), Color("2b2036"))
 				draw_texture_rect_region(toys, Rect2(at + Vector2(0, 1), Vector2(16, 16)), Rect2(int(Player.TOYS[p.bag[i]["kind"]]["icon"]) * 30, 0, 30, 30))
-	else:
+	elif not p.fancy() or p.is_flor():
 		PixelFont.draw(self, Vector2(217, 9), "?", Color("7a6a8c"))
 	var pts := "%06d" % game.score
 	var pw := PixelFont.width(pts, 2)

@@ -153,6 +153,18 @@ func _combos() -> void:
 			check(" ".join(want[i]) in line, "%s %s: %s" % [kind, Armas.INFO[kind]["combos"][i][0], Armas.INFO[kind]["combos"][i][1]])
 	game.show_stage("")
 	t.screen = ""
+	p.equip("foice")
+	p.give_toy("lapis")
+	check(p.toy == "" and p.bag.size() == 1, "lápis do chão não tira a foice da mão")
+	p.give_toy("pato")
+	check(p.toy == "pato", "brinquedo de usar vai para a mão")
+	p.toy_in_use = "pato"
+	for i in 9:
+		if p.toy == "pato":
+			p._spend_toy()
+	check(p.toy == "" and p.bag.size() == 1, "acabou o patinho: volta para a foice")
+	p.cycle_toy(1)
+	check(p.toy == "lapis", "o gatilho pega o lápis quando ela quiser")
 	# Cada magia e o toque de cada especial, até sumirem sozinhos.
 	game._begin_play()
 	for kind: String in Armas.ORDER.slice(1):

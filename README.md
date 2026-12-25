@@ -20,7 +20,7 @@ Esta versão tem a fase 1 com nove lugares e 11 ondas, e o que se faz muda de um
 
 Um lugar vira o outro aos poucos: a parede se desfaz em pontinhos, a cor muda devagar e as peças do lugar seguinte começam a aparecer antes.
 
-Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (25 valem uma vida), achar as estrelas e completar a tarefa do lugar (puxar as alavancas do carrossel, fechar as válvulas da torre, achar os disfarces, montar a caixinha, soltar o engate). No caminho há pistas de quem as duas procuram.
+Tarefas da fase, mostradas num quadro no canto da tela: juntar moedas (50 valem uma vida), achar as estrelas e completar a tarefa do lugar (puxar as alavancas do carrossel, fechar as válvulas da torre, achar os disfarces, montar a caixinha, soltar o engate). No caminho há pistas de quem as duas procuram.
 
 A transformação do fundo é sorteada a cada partida: acontece só em algumas áreas e numa onda diferente, sempre devagar e sem clarão. Além disso, o fundo vai mudando aos poucos a cada onda vencida (o trilho acelera, aparecem mais faíscas, bolhas, brilhos ou flocos no alto da tela).
 
@@ -32,7 +32,29 @@ Os capangas são chefes com três fases de vida, mostradas numa barra grande emb
 - Dona Manivela faz uma roda de engrenagens em volta da Isis (o meio é seguro, mas a última cai no centro); Capitão Canudo varre a arena com uma fileira de calda que tem um vão; os cacos da Madame Reflexo seguem a Isis; o Barão Algodão espalha tufos pela arena.
 - Na troca de fase o chefe para um instante e não leva dano.
 
-O jogo abre num menu com a logo: Jogar, Roupas, Como jogar, Opções e Sair. Em Roupas dá para ligar a roupa de neon peça por peça na Isis (laço, vestido, mangas, meia-calça, tênis) e na Maria Flor (lacinho e orelhas, pelo, patas, coleira), escolher a cor da luz e misturar com a roupa normal. A escolha fica salva.
+O jogo abre num menu com a logo: Jogar, Armas, Roupas, Jogo salvo, Como jogar, Opções e Sair.
+
+## Progresso, moedas e loja
+
+- **Jogo salvo:** três espaços separados, cada um com moedas, armas, roupas, lugares abertos e a partida em andamento. O jogo salva sozinho nos pontos do mapa, a cada compra, a cada dez segundos se entrou moeda, ao voltar ao menu e ao sair. A gravação troca o arquivo só depois de pronta e guarda a versão de antes, para uma queda de luz não estragar nada. Os arquivos ficam na pasta de dados do jogo (`user://jogo1.json` a `jogo3.json`).
+- **Mapa da fase:** dez pontos de salvamento, do portão ao coração da máquina. O último alcançado continua a partida com vida, pontos, frutas e mochila; qualquer outro já aberto começa uma partida nova dali.
+- **Moedas:** as da fase, uma por zumbi, 15 por capanga, 10 por estrela de luz e um prêmio no fim (50, mais 5 por vida). Uma partida inteira rende de 370 a 400. O que foi ganho nunca se perde, nem quando as vidas acabam.
+
+Armas para o golpe médio (M) e o forte (F). Na loja a Isis mostra cada combo de verdade, e a arma escolhida vai nas costas dela durante a fase:
+
+| Arma | Preço | Combos |
+|---|---|---|
+| Soco e martelo | já é dela | caminhos sorteados, os de sempre |
+| Patas de monstro | 60 | MMM arranha e dá o bote; F patada para o alto; MF salto; MMF furacão de garras; FF ataque de cócegas |
+| Corda fantasma | 90 | MMM chicote e molinete; F laço que puxa; MF pular corda e tremer o chão; MMF helicóptero; FF fantasma que sobe |
+| Sombrinha morcego | 110 | MMM espetada tripla; F abre e solta morcegos; MF voo rodopiando; MMF escudo que empurra e apaga tiros; FF pouso de morcego |
+| Foice de lua | 130 | MMM varridas e pião; F lua voadora; MF colheita que puxa a fila; MMF roda gigante; FF salto com vara |
+| Guitarra de osso | 150 | MMM pancadas do rock; F acorde que empurra; MF solo de joelhos; MMF moinho e acorde duplo; FF fim do show |
+| Varinha de abóbora | 170 | MMM faíscas e leque; F abóbora que explode; MF roda de abóboras; MMF chuva de abóboras; FF carona assombrada |
+
+Cada uma tem também mergulho no ar e um fim próprio para o especial.
+
+Roupas, de 30 a 90 moedas: 15 normais (bailarina, joaninha, borboleta, bombeira, doutora, elfa, pirata, dinossaura, fada, sereia, unicórnio, super-heroína, cavaleira, astronauta e rainha) e 15 sombrias e fofas (zumbizinha, abobrinha, gata de bruxa, múmia, esqueletinha, boneca de pano, aranhinha, vampirinha, diabinha, lobinha, frankenstina, polvo do abismo, medusa, noiva fantasma e ceifadora da lua). A aba Neon tem o vestido de festa e as luzes de graça: peça por peça na Isis e na Maria Flor, com a cor à escolha.
 
 ## Como jogar
 
@@ -49,7 +71,7 @@ Abra a pasta no Godot 4.8 e rode a cena principal.
 | Usar o brinquedo | I ou V | RB |
 | Trocar de brinquedo | Q e E | L2 e R2 |
 | Especial, com dez frutas | L ou C | B |
-| Pausa, volume, botões do controle e sair do jogo | Enter, Esc ou P | Start |
+| Pausa, volume, botões do controle, voltar ao menu e sair | Enter, Esc ou P | Start |
 | Tela cheia | F11 | |
 
 - Combos: J J J J e K K K, e dá para emendar médio em forte no meio. Cada combo começa por um caminho sorteado, diferente do anterior, então a mesma sequência de botões mostra golpes diferentes (soco, chute, gancho, empurrão, rasteira) e sempre fecha num golpe final. Depois de jogar o zumbi para o alto dá para pular atrás dele.
@@ -90,6 +112,7 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 | `bolha`, `estouro`, `quack`, `ioio`, `giz`, `vacina` | brinquedos |
 | `derrete`, `amassa`, `desmonta`, `gruda`, `balao`, `encolhe`, `danca`, `soluco` | cada jeito de o zumbi sumir |
 | `fala`, `vai`, `menu` | letras das falas; seta de seguir em frente; menu da pausa |
+| `corte`, `estalo`, `nota1` a `nota3`, `acorde`, `solo`, `magia`, `magia_forte`, `abobora_paf`, `b_abobora` | armas da loja: garras e foice, corda, guitarra e varinha |
 | `vitoria`, `derrota` | fim da fase; fim das vidas |
 | `tema_menu`, `area1_carrossel`, `area2_calda`, `area3_espelhos`, `area4_torre` | música do menu e de cada parte da fase, em laço |
 | `chefe_base`, `chefe_camada2`, `chefe_camada3` | música dos capangas, uma camada por fase de vida |
@@ -101,7 +124,8 @@ Para trocar um som sem mexer no jogo, crie uma pasta `sons` ao lado do executáv
 - `scripts/`: regras do jogo. `stage.gd` tem as ondas, as caixas e as falas; `actor.gd` é a base de quem luta.
 - `assets/`: sprites, cenário, sons e fonte, todos gerados pelos scripts de `tools/`.
 - `scripts/outfit.gd` e `flash.gdshader`: a roupa de neon. Cada folha de personagem tem uma irmã `_pecas.png` que diz a que peça cada pixel pertence.
-- `tests/`: `foto_menu.gd` fotografa o menu e as roupas e `foto_eventos.gd`, as brigas de capanga com o fundo transformado; `foto_cenas.gd`, cada lugar da fase; `foto_final.gd`, a cena da janela; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
+- `scripts/save.gd`, `caminho.gd`, `loja.gd` e `telas.gd`: jogo salvo, pontos do mapa, preços e telas do menu. `armas.gd` tem os golpes de cada arma e `magias.gd`, os efeitos que elas soltam.
+- `tests/`: `test_loja.gd` confere jogo salvo, compras, combos e o começo em cada ponto; `foto_menu.gd` fotografa o menu e a loja (`--pontos`, cada ponto do mapa; `--armas`, os combos) e `foto_eventos.gd`, as brigas de capanga com o fundo transformado; `foto_cenas.gd`, cada lugar da fase; `foto_final.gd`, a cena da janela; `test_combat.gd` confere as regras de golpe e `test_playthrough.gd` joga a fase inteira.
 
 A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pixel), com escala inteira.
 
@@ -111,6 +135,7 @@ A lógica usa 320×180 unidades e a tela tem 480×270 pixels (1 unidade = 1,5 pi
 godot --headless --import
 godot --headless -s tests/test_combat.gd
 godot --headless -s tests/test_controle.gd
+godot --headless --fixed-fps 60 -s tests/test_loja.gd
 godot --headless --fixed-fps 60 -s tests/test_torre.gd          # todos os pulos da torre
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd
 godot --headless --fixed-fps 60 -s tests/test_playthrough.gd -- --lento
@@ -129,6 +154,11 @@ Os personagens são bonecos 3D feitos por código, renderizados no Blender e con
 
 ```
 python3 sheets32.py      # personagens (demora); as poses ficam em anims32.py
+python3 sheets32.py --roupa=todas   # a Isis com as 30 roupas (horas; o que já existe é pulado, FIOS=1 para rodar vários ao mesmo tempo)
+python3 sheets32.py --costas        # só os pontos da arma nas costas
+python3 armas32.py       # armas nas costas, ícones e efeitos da loja
+python3 gen_sons_armas.py # sons das armas da loja
+python3 loja32.py        # retratos da loja e quadrinhos do mapa
 python3 stage32.py       # cenário
 python3 fx32.py          # efeitos, itens, brinquedos e retratos
 python3 gen_audio.py     # efeitos e música
