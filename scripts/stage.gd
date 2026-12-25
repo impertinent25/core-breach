@@ -181,4 +181,4 @@ const SONG_TALK := [
 	[1, "MARIA FLOR", "AU! (E OS CANOS RESPONDERAM. ELA ESCUTOU?)"],
 ]
 ## Estrelas de luz da fase: bastidores, trilho, torre da calda e voo.
-const STAR_TOTAL := 4
+const STAR_TOTAL := 30

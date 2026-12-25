@@ -92,6 +92,9 @@ func tick(delta: float) -> void:
 # --- botões ------------------------------------------------------------------
 
 func input(event: InputEvent) -> bool:
+	if screen=="album" and Save.data.luzes.size()==30 and h.pressed(event,"run"):
+		g.trilhas.open(g,10)
+		return true
 	if event is InputEventMouse:
 		return _mouse(event)
 	var enter: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
@@ -147,12 +150,17 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 				Save.store()
 				_beep()
 		"album":
-			if back:
+			if extra:
+				g.trilhas.open(g,map_i)
+			elif back:
 				screen = ""
 			else:
 				map_i = posmod(map_i + move.x + move.y + int(ok) + turn, int(Save.data["places"]))
 		"mapa":
-			_map(ok, back, move)
+			if extra and map_i<int(Save.data.places):
+				g.trilhas.open(g,map_i)
+			else:
+				_map(ok, back, move)
 		"armas":
 			_arms(ok, back, move)
 		"roupas":
@@ -187,6 +195,10 @@ func _mouse(event: InputEventMouse) -> bool:
 			continue
 		var n: int = spot[2]
 		match what:
+			"trilha":
+				if click:
+					g.trilhas.open(g,n)
+				return true
 			"colecao":
 				return click and act(false,false,Vector2i.ZERO,1)
 			"album":
@@ -775,6 +787,10 @@ func _draw_map() -> void:
 	_back_button(Vector2(8, 7))
 	for i in POINTS.size():
 		hot.append([Rect2(POINTS[i]-Vector2(40,38),Vector2(80,76)), "map", i])
+		if i<opened:
+			g.trilhas.rating(h,POINTS[i]+Vector2(0,32),i)
+	if map_i<opened:
+		g.trilhas.button(self,Rect2(368,6,106,24),map_i)
 	Moldura.panel(h,Rect2(8,220,464,44),LILAC, Hud.GOLD)
 	PixelFont.draw(h,Vector2(20,226),"PARADA %02d / 10" % (map_i+1),Hud.GOLD)
 	PixelFont.draw(h,Vector2(20,243),str(Caminho.LIST[map_i][0]),Hud.CREAM)
@@ -808,6 +824,7 @@ func _draw_collection() -> void:
 
 func _draw_album() -> void:
 	h.draw_texture(cards[map_i],Vector2.ZERO)
+	g.trilhas.album(self)
 	if map_i in Save.data["secrets"]:
 		Moldura.sign(h,"estrela",Vector2(295,16))
 	_back_button(Vector2(8,7))

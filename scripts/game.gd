@@ -135,6 +135,7 @@ var front: Sprite2D
 var string: Line2D
 var audio: GameAudio
 var hud: Hud
+var trilhas := preload("res://scripts/trilhas.gd").new()
 
 var cinema := preload("res://scripts/sonhos.gd").new()
 
@@ -143,6 +144,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.load_all()
 	Save.use(Settings.slot)
+	star_count = Save.data.luzes.size()
 	_setup_input()
 	Input.joy_connection_changed.connect(_on_joy)
 	using_pad = not Input.get_connected_joypads().is_empty()
@@ -808,6 +810,10 @@ func _input_state() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
+	if trilhas.active:
+		trilhas.step(self,delta,_input_state())
+		hud.queue_redraw()
+		return
 	if cinema.visible:
 		_reset_costume()
 		var prev_cell := cinema.cell
@@ -843,6 +849,7 @@ func _physics_process(delta: float) -> void:
 			_tick_play(delta, pad)
 			if mode == Mode.PLAY:
 				_tick_save(delta)
+				trilhas.cue_tick(self,delta)
 		Mode.CLEAR:
 			_idle_all(delta)
 			if confirm and mode_t > 1.2 and mode_t < Hud.REVEAL:
@@ -1013,6 +1020,13 @@ func start_from(i: int, resume: bool) -> void:
 	Save.store()
 
 func _recover_gear() -> void:
+	star_count = Save.data.luzes.size()
+	# Benefícios de álbum garantem um piso e nunca acumulam ao recarregar.
+	if star_count >= 5:
+		player.meter = maxi(player.meter,2 if star_count>=20 else 1)
+	if star_count >= 15:
+		player.hp = maxi(player.hp,ceili(player.max_hp*0.75))
+
 	for kind in ["lapis","agua"]:
 		if Save.data.get("found",{}).has(kind) and not player.bag.any(func(entry: Dictionary) -> bool: return entry["kind"] == kind):
 			var chosen := player.sel if not player.bag.is_empty() else -1
@@ -1037,7 +1051,7 @@ func _restore(run: Dictionary) -> void:
 		lives = maxi(lives,3)
 	player.meter = mini(int(run["meter"]), Player.METER_MAX)
 	coin_count = int(run["coins"])
-	star_count = mini(int(run["stars"]), Stage.STAR_TOTAL)
+	star_count = Save.data.luzes.size()
 	continues = int(run["continues"])
 	best_hits = int(run["best_hits"])
 	rescued = int(run["rescued"])
@@ -2587,6 +2601,8 @@ func add_coins(x: float, z: float, h: float, n: int, gap: float, arc: float, anc
 
 func add_star(x: float, z: float, h: float, anchor: Dictionary = {}) -> void:
 	_add_pickup(stars, "estrela", 6, x, z, h, anchor)
+	# Quatro atalhos da campanha, inclusive as duas coletas distintas da torre.
+	stars.back().light_id = 10 if not anchor.is_empty() else (3 if x == 1862.0 else (9 if x == CenaPoco.X+330 else 6))
 
 func _add_pickup(list: Array[Dictionary], file: String, frames: int, x: float, z: float, h: float, anchor: Dictionary) -> void:
 	var n := _picture(file, world)
@@ -2607,6 +2623,9 @@ func _sweep(list: Array[Dictionary], half: Vector2, fps: float, reach: float) ->
 		var h: float = d["h"] + (d["plat"]["top"] if on else 0.0)
 		var n: Sprite2D = d["node"]
 		d["t"] += 1.0 / 60.0
+		if d.has("light_id") and d.light_id in Save.data.luzes:
+			d.lost = true
+			continue
 		n.visible = absf(x - cam_x - VIEW_W * 0.5) < 190.0
 		if x < cam_x - 60.0 or (on and d["t"] > 14.0):
 			d["lost"] = true
@@ -2637,13 +2656,8 @@ func _tick_course(delta: float) -> void:
 		if fx.size() < FX_BUDGET:
 			_add_fx("fx_star", d["at"].x, d["at"].y, 500, {"fps": 8.0, "life": 0.35, "vy": -40.0})
 	for d in _sweep(stars, Vector2(13, 12), 7.0, 17.0):
-		star_count += 1
-		# A estrela escondida vira uma lembrança permanente de cada parada.
-		if point >= 0 and not point in Save.data["secrets"]:
-			Save.data["secrets"].append(point)
-			earn(15)
-			Save.store()
-		earn(10)
+		if not trilhas.collect(self,d.light_id,true):
+			continue
 		score += 1000
 		audio.sfx("estrela", 0.0)
 		_strip("fx_ring", d["at"].x, d["at"].y + 8.0, 499, 10.0)

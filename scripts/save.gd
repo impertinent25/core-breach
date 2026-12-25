@@ -13,7 +13,7 @@ static var dirty: bool = false
 
 static func blank() -> Dictionary:
 	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
-		"found": {}, "secrets": [], "scarf": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
+		"found": {}, "secrets": [], "luzes": [], "scarf": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
 static var base: String = "user://jogo"
@@ -75,6 +75,28 @@ static func _clean(d: Dictionary) -> Dictionary:
 			if not out["found"].has(entry["kind"]):
 				out["found"][entry["kind"]] = 1
 		out["run"] = r
+	# Dados v1 só guardavam as paradas e um total, sem as posições exatas.
+	if d.get("luzes") is Array:
+		for value in d.luzes:
+			if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(value):
+				continue
+			var id := int(value)
+			if id >= 0 and id < 30 and id not in out.luzes:
+				out.luzes.append(id)
+	else:
+		for place in out.secrets:
+			out.luzes.append(place * 3)
+		for old in [3,6,9,10]:
+			if out.luzes.size()>=mini(out.run.get("stars",0),4):
+				break
+			if old not in out.luzes:
+				out.luzes.append(old)
+	for id in out.luzes:
+		var place := int(id)/3
+		if not place in out.secrets:
+			out.secrets.append(place)
+	if not out.run.is_empty():
+		out.run.stars = out.luzes.size()
 	return out
 
 static func _num(v: Variant) -> float:

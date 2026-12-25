@@ -140,6 +140,15 @@ func _menu_mouse(event: InputEventMouse) -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if game.trilhas.active:
+		game.trilhas.input(game,event)
+		get_viewport().set_input_as_handled()
+		return
+	if get_tree().paused and remap_i<0 and game.mode==2 and game.point>=0:
+		if pressed(event,"toy") or (event is InputEventMouseButton and event.pressed and game.trilhas.BADGE.has_point(event.position)):
+			game.trilhas.open(game,game.point)
+			get_viewport().set_input_as_handled()
+			return
 	if not get_tree().paused:
 		if game.mode == 0:
 			game._input(event)      # quem aperta primeiro decide as dicas: teclado ou controle
@@ -349,6 +358,9 @@ func _dim(a: float) -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(INK, a))
 
 func _draw() -> void:
+	if game.trilhas.active:
+		game.trilhas.draw(self,game)
+		return
 	match game.mode:
 		0:
 			telas.draw()
@@ -356,6 +368,7 @@ func _draw() -> void:
 			_draw_talk()
 		2:
 			_draw_status()
+			game.trilhas.cue_draw(self,game)
 		4:
 			_draw_clear()
 		5:
@@ -368,6 +381,8 @@ func _draw() -> void:
 		_dim(smoothstep(0.0, 1.0, minf(curtain, 1.0)))
 	if get_tree().paused:
 		_draw_menu()
+		if remap_i<0 and game.mode==2 and game.point>=0:
+			game.trilhas.pause_badge(self,game)
 	elif game.banner_t > 0.0 and game.mode == 2:
 		# O aviso desce e some com suavidade, em vez de aparecer e sumir de uma vez.
 		var w := PixelFont.width(game.banner) + 56.0
