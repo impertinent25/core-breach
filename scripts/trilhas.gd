@@ -27,6 +27,9 @@ var visited:=-1
 var cue:=0.0
 var foot := Vector2.ZERO
 var wolf := Vector2.ZERO
+var guia:=preload("res://scripts/trilha_flor.gd").new()
+var land:=0.0
+var lean:=0.0
 var vy := 0.0
 var facing := 1
 var moving := false
@@ -65,6 +68,9 @@ func open(g,id:int) -> void:
 	facing=-1 if id<10 and ROUTES[id][0]>240 else 1
 	foot=Vector2(225 if id==10 else (35 if facing>0 else 445),FLOOR_Y)
 	wolf=foot+Vector2(-facing*38,0) if id==10 else Vector2(76 if facing>0 else 404,FLOOR_Y)
+	guia.reset(facing)
+	land=0
+	lean=0
 	dots=0
 	for i in 3:
 		if 3*place+i in Save.data.luzes:
@@ -135,7 +141,20 @@ func action(g) -> void:
 		open(g,place)
 
 func step(g,delta:float,pad:Dictionary) -> void:
+	if not active:
+		return
+	var old:=platform
+	var old_x:=foot.x
+	var previous:=location(1).x if place<10 else 0.0
 	age+=delta
+	land=maxf(0,land-delta)
+	if place<10:
+		var carry:=location(1).x-previous
+		if platform==1:
+			foot.x+=carry
+		if guia.base==1:
+			wolf.x+=carry
+	old_x=foot.x
 	flash=maxf(flash-delta,0.0)
 	var axis:float=pad.dir.x if keys.is_empty() else keys.values().back()
 	moving=absf(axis)>0.15
@@ -146,6 +165,7 @@ func step(g,delta:float,pad:Dictionary) -> void:
 		vy=-329.0
 		platform=-1
 		g.audio.sfx("pulo")
+	moving=moving and absf(old_x-foot.x)>0.05
 	jump=false
 	var before:=foot.y
 	vy+=790.0*delta
@@ -167,10 +187,10 @@ func step(g,delta:float,pad:Dictionary) -> void:
 		vy=0
 		if inside:
 			inside=false
-	var flank:float=1 if foot.x<60 else (-1 if foot.x>420 else -facing)
-	wolf=wolf.move_toward(foot+Vector2(flank*39,0),delta*218)
-	wolf.x=clampf(wolf.x,20,460)
+	var entered:=false
+	land=0.18 if old<0 and platform>=0 else land
 	if place==10:
+		guia.step(self,delta,false)
 		return
 	if platform==0 and absf(foot.x-ROUTES[place][0])<=22:
 		found(g,0)
@@ -179,11 +199,19 @@ func step(g,delta:float,pad:Dictionary) -> void:
 	if platform==2 and absf(foot.x-ROUTES[place][2].x)<19:
 		inside=true
 		foot=ROUTES[place][3]
-		wolf=foot+Vector2(30 if foot.x<240 else -30,0)
+		entered=true
 		platform=3
 		g.audio.sfx("energia")
 	if platform==4:
 		found(g,2)
+	# Mantém a tolerância original de colisão de 33 px e apoia o pé de trás
+	# na borda. O deslocamento visual desaparece ao decolar.
+	if platform>0:
+		var mid:=location(platform).x
+		lean=clampf(foot.x,mid-24,mid+24)-foot.x
+	else:
+		lean=move_toward(lean,0,delta*90)
+	guia.step(self,delta,entered)
 
 func solid(k:int) -> bool:
 	if inside:
@@ -249,14 +277,55 @@ var stage:Texture2D
 var night:=preload("res://assets/stage/noite.png")
 var star:=preload("res://assets/stage/estrela.png")
 
+# Última linha de pixels opacos da sola em relação a oy no atlas.
+# As roupas usam os mesmos pivôs e as mesmas passadas.
+const SOLE := {
+	"isis":{"idle":[2],"walk":[1,1,1,0,0,1,1,1,1,0,0,1],"land":[4,3,2,2],"jump":[2,1,0,1,2]},
+	"flor":{"idle":[1,1,0,1,1,1,1,1],"walk":[1,-1,-2,-1,1,-1,-2,-1],"jump":[2,-2,-3,-2,-1],"pounce":[2],"bite":[1]}
+}
+
 func _actor(h,who:String,pose:String,at:Vector2) -> void:
+	var isis:=who=="isis"
+	var support:int=platform if isis else guia.base
+	var face:int=facing if isis else guia.direction
+	var clock:float=age if isis else guia.clock
+	var sniff:=not isis and pose=="idle" and guia.sniff>0 and guia.sniff<0.68
+	if sniff:
+		pose="pounce" if fposmod(guia.sniff,0.34)<0.19 else "bite"
 	var m:=Sheets.meta(who)
-	var a:Dictionary=m.anims.get(pose,m.anims.idle)
-	var f:=Sheets.frame_at(a,floori(age*a.fps)%int(a.n))
+	var a:Dictionary=m.anims[pose]
+	var index:=floori(clock*a.fps)%int(a.n)
+	if pose=="jump":
+		# O salto não repete o arranque no meio do voo.
+		var phase:=clampf((vy+329.0)/658.0,0,1) if isis else guia.elapsed/guia.duration
+		index=clampi(floori(phase*5),0,4)
+	elif pose=="land":
+		index=clampi(floori((0.18-land)*22),0,3)
+	elif sniff:
+		index=0
+	var f:=Sheets.frame_at(a,index)
 	var size:=Vector2(m.w,m.h)
 	var src:=Rect2(Vector2(f%int(m.cols),f/int(m.cols))*size,size)
-	var start:=at.round()-Vector2(m.ox if facing>0 else size.x-m.ox,m.oy)
-	h.draw_texture_rect_region(costumes[who],Rect2(start,size*Vector2(facing,1)),src)
+	var soles:Array=SOLE[who][pose]
+	var y:=int(soles[index%soles.size()])
+	var planted:=at.round()
+	if isis:
+		planted.x=roundf(at.x+lean)
+	if support>=0:
+		var half:=10 if isis else 11
+		if support>0:
+			half=mini(half,32-absi(int(planted.x-location(support).x)))
+		if half>0:
+			h.draw_rect(Rect2(planted.x-half,planted.y+1,half*2,2),Color("29163288"))
+			h.draw_rect(Rect2(planted.x-half+3,planted.y+2,half*2-6,1),Color("30164472"))
+	if sniff and not Settings.still_camera:
+		for j in 2:
+			var u:=fposmod(guia.sniff*3+j*0.5,1)
+			var dust:=planted+Vector2(face*(28-u*10),-15-6*u)
+			h.draw_rect(Rect2(dust.round(),Vector2(2,2)),Hud.TEAL)
+	# A primeira linha do PNG da ponte é transparente. A sola toca a seguinte.
+	var start:=planted-Vector2(m.ox if face>0 else size.x-m.ox,m.oy+y-1)
+	h.draw_texture_rect_region(costumes[who],Rect2(start,size*Vector2(face,1)),src)
 
 func _gate(h,at:Vector2,c:Color) -> void:
 	for i in 15:
@@ -313,8 +382,8 @@ func draw(h,g) -> void:
 		tips="Siga o faro da Flor" if dots&1==0 else ("Pule na ponte" if dots&2==0 else ("Abra o baú" if inside else "Entre no arco"))
 		if dots==7:
 			tips="Trilha completa!"
-	_actor(h,"flor","walk" if moving else ("happy" if flash>0 else "idle"),wolf)
-	_actor(h,"isis","jump" if platform<0 else ("run" if moving else ("win" if flash>0 else "idle")),foot)
+	_actor(h,"flor",guia.pose,wolf)
+	_actor(h,"isis","jump" if platform<0 else ("walk" if moving else ("land" if land>0 else "idle")),foot)
 	Moldura.panel(h,Rect2(0,0,480,29),Color("32214e"),accent)
 	Moldura.panel(h,PASS,Color("58446a"),Hud.CREAM)
 	_mid(h,38,10,"Voltar",Hud.CREAM)
@@ -338,9 +407,12 @@ func draw(h,g) -> void:
 	_mid(h,roundi(419+w/2),248,"Pular")
 
 func location(k:int) -> Vector2:
+	return location_at(k,age)
+
+func location_at(k:int,at_time:float) -> Vector2:
 	var p:Vector2=ROUTES[place][k]
 	if k==1 and place in [2,6,7] and not Settings.still_camera:
-		p.x+=roundf(sin(age*2.0)*10.0)
+		p.x+=roundf(sin(at_time*2.0)*10.0)
 	return p
 
 func cue_tick(g,delta:float) -> void:

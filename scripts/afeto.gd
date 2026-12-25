@@ -217,10 +217,8 @@ func _story() -> void:
 func _landing() -> void:
 	if game.mode!=2 or not girl.visible or girl.height<8 or girl.riding or girl.dead:
 		return
-	var level: float = Terrain.base
-	for plat: Dictionary in Terrain.plats:
-		if plat.on and absf(girl.world_x-plat.x)<=float(plat.w)*0.5 and absf(girl.world_z-plat.z)<=float(plat.d)*0.5 and plat.top<=girl.ground+girl.height:
-			level=maxf(level,plat.top)
+	# Os dados do terreno partem da quina frontal, não do centro do desenho.
+	var level := Terrain.surface(girl.world_x,girl.world_z,girl.ground+girl.height)
 	if game.trem.active() and game.trem.gap(girl.world_x) and level==Terrain.base:
 		return
 	var p := Sheets.snap(Vector2(girl.world_x,girl.depth_y()-level)-position)

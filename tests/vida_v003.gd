@@ -36,7 +36,7 @@ func run() -> void:
 	await process_frame
 	g._begin_play()
 	g.set_physics_process(false)
-	g.hud.get_parent().get_child(1).enabled = false
+	g.get_meta("touch_ui").enabled = false
 	vida = g.flor.get_node("VidaFlor")
 	for n in g.world.get_children():
 		if n.has_method("_story"): sky=n

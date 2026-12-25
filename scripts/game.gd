@@ -1359,6 +1359,8 @@ func hazards_off() -> void:
 func _view_all() -> void:
 	player.sync_view()
 	flor.sync_view()
+	for actor: Actor in [player,flor]:
+		actor.shadow.visible = Terrain.base>=0 or actor.plat!=null
 	for e in enemies:
 		e.sync_view()
 
@@ -2562,49 +2564,10 @@ func _tick_platforms(_delta: float) -> void:
 			p["top"] = home.y + off + float(Terrain.KINDS[p["kind"]][2])
 		place_platform(p)
 
-## A Maria Flor sobe e desce sozinha: pula atrás da Isis e nunca fica para trás.
+var percurso_flor := preload("res://scripts/percurso_flor.gd").new()
+
 func _tick_flor(delta: float) -> void:
-	Terrain.carry(flor)
-	var from := Vector2(flor.world_x, flor.world_z)
-	if flor.height > 0.0:
-		flor.vy -= Actor.GRAVITY * delta
-		flor.height = maxf(flor.height + flor.vy * delta, 0.0)
-		flor.anim_t += delta
-		flor.world_x = move_toward(flor.world_x, player.world_x - player.facing * 14.0, 130.0 * delta)
-		flor.world_z = move_toward(flor.world_z, player.world_z, 90.0 * delta)
-		if flor.height <= 0.0:
-			flor.vy = 0.0
-	else:
-		flor.tick(delta, player, enemies)
-		if flor.bite_target:
-			_flor_bites(flor.bite_target)
-	if trem.active() and trem.lift < 0.0 and trem.gap(flor.world_x):
-		# No trem ela atravessa o vão num pulinho, sem cair.
-		flor.ground = 0.0
-		flor.plat = null
-		flor.height = maxf(flor.height, 9.0)
-		return
-	Terrain.settle(flor, from.x, from.y)
-	if flor.height <= 0.0 and flor.bumped != null and float(flor.bumped["top"]) - flor.ground < 60.0:
-		# Uma peça maciça no caminho (o pudim do Capitão Canudo, um caixote): ela pula por cima em vez de ficar presa atrás.
-		flor.vy = sqrt(2.0 * Actor.GRAVITY * (float(flor.bumped["top"]) - flor.ground + 12.0))
-		flor.height = 0.1
-		flor.play("walk")
-		return
-	if player.gone or player.height > 0.0 or flor.height > 0.0:
-		return
-	var rise := player.ground - flor.ground
-	if rise > 60.0 or rise < -140.0 or flor.world_x < cam_x - 40.0:
-		# Longe demais para um pulo: ela cai do alto ao lado da Isis.
-		flor.world_x = player.world_x - player.facing * 12.0
-		flor.world_z = player.world_z
-		flor.ground = player.ground
-		flor.height = 46.0
-		flor.vy = 0.0
-	elif rise > Terrain.STEP and absf(player.world_x - flor.world_x) < 70.0:
-		flor.vy = sqrt(2.0 * Actor.GRAVITY * (rise + 12.0))
-		flor.height = 0.1
-		flor.play("walk")
+	percurso_flor.step(self,delta)
 
 func _on_dodge() -> void:
 	audio.sfx("vento")
