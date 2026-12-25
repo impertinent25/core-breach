@@ -61,6 +61,7 @@ static func _clean(d: Dictionary) -> Dictionary:
 		var r := {}
 		for k in ["score", "lives", "hp", "meter", "coins", "stars", "continues", "best_hits", "rescued"]:
 			r[k] = maxi(int(_num(run.get(k))), 0)
+		r["films"] = clampi(int(_num(run.get("films"))), 0, 15)
 		r["time"] = maxf(_num(run.get("time")), 0.0)
 		r["at"] = clampi(int(_num(run["at"])), 0, out["places"] - 1)
 		r["lives"] = maxi(r["lives"], 1)

@@ -61,17 +61,23 @@ func _process(_delta: float) -> void:
 	var resting: bool = wolf.anim == "idle" and girl.anim == "idle" and game.enemies.is_empty()
 	quiet = quiet + dt if resting else 0.0
 	hint = Vector2.ZERO
-	var near := 96.0
-	if resting and quiet > 0.6:
+	var near := 248.0
+	if resting and quiet > 0.6 and game.mode == 2:
 		for star: Dictionary in game.stars:
-			var sprite: Node2D = star.node
-			var target := sprite.position + Vector2(13,12)
-			if sprite.visible and Rect2(position,Vector2(320,180)).has_point(target):
-				var offset: Vector2 = target - wolf.position
-				if offset.length() < near:
-					near = offset.length()
-					hint = offset
+			if star.get("lost",false) or star.get("at",null)!=null:
+				continue
+			# _sweep não posiciona sprites distantes. Use a âncora de mundo.
+			var anchor: Dictionary = star.plat
+			if not anchor.is_empty() and not anchor.get("on",true):
+				continue
+			var x := float(star.x)+float(anchor.get("x",0))
+			var h := float(star.h)+float(anchor.get("top",0))
+			var offset: Vector2 = Vector2(x,game._ground_y(star.z,h)-9)-wolf.position
+			if offset.length() < near:
+				near = offset.length()
+				hint = offset
 	life.update_pose(dt,hint,quiet)
+	sign_layer.z_index = life.z_index+2
 	sign_layer.queue_redraw()
 	halo.queue_redraw()
 	queue_redraw()
@@ -81,10 +87,15 @@ func draw_sign() -> void:
 		return
 	var t: float = game.clock
 	var p := Vector2(0,-28+roundf(sin(t*3.0)))
-	if hint != Vector2.ZERO:
-		# Pegadas douradas até a estrela visível mais próxima.
+	p += life.deslocamento
+	if life.gesto in [life.Gesto.ALERTA, life.Gesto.SUSTO]:
+		return
+	if life.gesto == life.Gesto.PISTA:
+		# Pegadas curtas saem do focinho e respeitam a borda da tela.
+		p = Vector2(-14 if hint.x<0 else 14,-14)
+		var dest := p+(hint-p).limit_length(50.0)
 		for i in 3:
-			var q := (p.lerp(hint,0.2+i*0.23) + Vector2(0,2 if i==1 else -2)).round()
+			var q := (p.lerp(dest,0.2+i*0.23) + Vector2(0,2 if i==1 else -2)).round()
 			var ink := GOLD if int(t*4.0)%3 == i else Color("e19865")
 			sign_layer.draw_rect(Rect2(q-Vector2(2,1),Vector2(5,3)),INK)
 			sign_layer.draw_rect(Rect2(q-Vector2(1,0),Vector2(3,1)),ink)
@@ -99,7 +110,7 @@ func draw_sign() -> void:
 				sign_layer.draw_rect(Rect2(q+Vector2(4-j,j),Vector2.ONE),c)
 			sign_layer.draw_rect(Rect2(q,Vector2(5,1)),c)
 			sign_layer.draw_rect(Rect2(q+Vector2(0,4),Vector2(5,1)),c)
-	elif life.delight>0.25 or (quiet > 1.4 and quiet < 4.0) or t-since < 1.6:
+	elif life.gesto == life.Gesto.ABRACO or life.delight>0.25 or (quiet > 1.4 and quiet < 4.0) or t-since < 1.6:
 		p.y -= roundf(fmod(t,1.4)*4.0)
 		for row in 5:
 			var w := float([3,4,3,2,1][row])
@@ -191,9 +202,9 @@ func _story() -> void:
 			var p := start.lerp(end,u)-Vector2(0,16*sin(PI*u))
 			if not Settings.still_camera:
 				_spark(p,GOLD)
-	if life.fright>0.0 and wolf.visible:
+	if life.gesto==life.Gesto.SUSTO:
 		for sign_x: int in [-1,1]:
-			var p := Sheets.snap(w+Vector2(10*sign_x,-26))
+			var p := Sheets.snap(w+Vector2(10*sign_x,-33))
 			halo.draw_rect(Rect2(p,Vector2(2,5)),GOLD)
 			halo.draw_rect(Rect2(p+Vector2(0,6),Vector2(2,2)),GOLD)
 	if game.coracao!=null and game.coracao.step=="cresce":

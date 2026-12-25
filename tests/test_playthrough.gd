@@ -86,7 +86,8 @@ func _run() -> void:
 			root.get_texture().get_image().save_png("%s/%05d.png" % [shots, frame])
 		if game.mode == 4 and game.mode_t > 1.0:
 			break
-	var won: bool = game.mode == 4
+	print("Filmes da sessao: ", game.cinema.seen)
+	var won: bool = game.mode == 4 and (from_wave > 0 or game.cinema.seen == 15)
 	print("derrotas vistas: ", ", ".join(seen.keys()))
 	print("golpes usados: ", ", ".join(moves.keys()))
 	print("FIM modo=%d tempo=%.0fs vidas=%d continues=%d pontos=%d sequencia=%d curados=%d" % [game.mode, game.play_time, game.lives, game.continues, game.score, game.best_hits, game.rescued])

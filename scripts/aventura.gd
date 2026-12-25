@@ -21,9 +21,17 @@ func _scarf() -> void:
 	if id == 0 or g.flor.anim not in ["idle","walk","run"]:
 		return
 	var ink: Color = [Color.WHITE,Color("fb6274"),Color("76e8d4"),Color("ffcd50")][id]
-	var f := 1.0 if g.flor.facing >= 0 else -1.0
+	var life = g.flor.get_node_or_null("VidaFlor")
+	var f := -1.0 if g.flor.body.flip_h else 1.0
+	scarf.position = life.deslocamento if life else Vector2.ZERO
+	scarf.z_index = life.z_index+1 if life else 1
 	scarf.scale = Vector2(f,1)*Sheets.ART*g.flor.grow
 	var y := -14.0 + roundf(sin(g.clock*8.0))
+	if life and life.visible:
+		if life.sleeping:
+			y = -7
+		elif life.gesto == life.Gesto.SUSTO:
+			y -= float([0,-1,3,5,2,-1,0,0][life.frame%8])
 	scarf.draw_rect(Rect2(-6,y,12,4),Color("491f4c"))
 	scarf.draw_rect(Rect2(-5,y+1,10,2),ink)
 	scarf.draw_rect(Rect2(-10,y+2,6,3),ink)

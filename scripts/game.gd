@@ -130,6 +130,8 @@ var string: Line2D
 var audio: GameAudio
 var hud: Hud
 
+var cinema := preload("res://scripts/sonhos.gd").new()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.load_all()
@@ -183,6 +185,7 @@ func _ready() -> void:
 	var controls = preload("res://scripts/toque.gd").new(self)
 	layer.add_child(controls)
 	layer.add_child(preload("res://scripts/aventura.gd").new(self,controls))
+	layer.add_child(cinema)
 	wear_saved()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
@@ -761,6 +764,9 @@ func _input_state() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
+	if cinema.visible:
+		cinema.tick(delta)
+		return
 	banner_age = 0.0 if banner_t > _banner_was else banner_age + delta
 	banner_t = maxf(banner_t - delta, 0.0)
 	_banner_was = banner_t
@@ -842,11 +848,17 @@ func _tick_talk(delta: float, confirm: bool) -> void:
 			if talk_i >= talk.size():
 				talk_next.call()
 
+func _film(id: int) -> void:
+	if (cinema.seen & (1 << id)) == 0:
+		get_meta("touch_ui")._clear()
+		cinema.show_once(id)
+
 func start_game() -> void:
 	if mode == Mode.TITLE:
 		show_stage("jogo")
 		_roll_events()
 		_start_talk(Stage.INTRO, _begin_play)
+		_film(0)
 
 ## Veste as duas com a roupa escolhida no menu.
 func dress() -> void:
@@ -909,6 +921,8 @@ func start_from(i: int, resume: bool) -> void:
 	if mode != Mode.TITLE:
 		return
 	var run: Dictionary = Save.data["run"].duplicate(true)
+	if resume:
+		cinema.seen = int(run.get("films", 0)) | 1
 	if i == 0:
 		start_game()
 	else:
@@ -942,7 +956,7 @@ func _snapshot() -> void:
 	for b in player.bag:
 		bag.append({"kind": b["kind"], "uses": b["uses"]})
 	Save.data["run"] = {"at": point, "score": score, "lives": maxi(lives, 1), "hp": maxi(player.hp, 1), "meter": player.meter, "coins": coin_count, "stars": star_count,
-		"continues": continues, "best_hits": best_hits, "rescued": rescued, "time": play_time, "bag": bag, "selected": player.sel}
+		"continues": continues, "best_hits": best_hits, "rescued": rescued, "time": play_time, "bag": bag, "selected": player.sel, "films": cinema.seen}
 
 func _restore(run: Dictionary) -> void:
 	score = int(run["score"])
@@ -1239,6 +1253,8 @@ func _tick_waves() -> void:
 			var lines: Array = Stage.WAVES[wave].get("talk", [])
 			if not lines.is_empty() and not wave in talked:
 				talked.append(wave)
+				if wave == 3:
+					_film(1)
 				_start_talk(lines, func() -> void: _set_mode(Mode.PLAY))
 				return
 			locked = true
@@ -1361,6 +1377,7 @@ func _finish_stage() -> void:
 	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
 	audio.play_music("tema_menu")
 	_set_mode(Mode.CLEAR)
+	_film(3)
 
 # --- golpes ------------------------------------------------------------
 

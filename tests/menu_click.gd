@@ -54,6 +54,10 @@ func run() -> void:
 	hit("ok")
 	await wait_view()
 	assert(g.mode != 0)
+	if g.cinema.visible:
+		click_at(Vector2(421,15))
+		await wait_view()
+		assert(not g.cinema.visible)
 	g._begin_play()
 	paused = true
 	g.hud.open_menu()

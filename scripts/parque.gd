@@ -82,6 +82,16 @@ static func draw(h: Hud, points: Array, selected: int, unlocked: int) -> void:
 		h.draw_rect(Rect2(p+Vector2(-20,-1),Vector2(40,8)),ink)
 		h.draw_rect(Rect2(p+Vector2(-18,-1),Vector2(36,5)),gold if active else Color("b07088"))
 		icon(h,p+Vector2(0,roundf(sin(t*3)*2)-2 if active else 0),i,locked)
+		var festival := int(Save.data.get("clears",0))>0
+		if festival or (i in [1,4,8] and i+1 < unlocked):
+			for k in 7:
+				var paint := ["ffdb82","76ece2","ff93af","c1a5ff"]
+				var c := Color(paint[posmod(k+floori(t*2),4)])
+				h.draw_rect(Rect2(p+Vector2(k*5-16,0),Vector2(3,3)),c)
+			if i in [1,4,8] or festival:
+				var star := p + Vector2(-16,-16+roundf(2*sin(t*3+i)))
+				h.draw_rect(Rect2(star-Vector2(3,0),Vector2(7,1)),gold)
+				h.draw_rect(Rect2(star-Vector2(0,3),Vector2(1,7)),Color.WHITE)
 		if locked or i < unlocked - 1 or (i == 9 and int(Save.data.get("clears",0))>0):
 			h.draw_rect(Rect2(p+Vector2(8,-4),Vector2(16,16)),ink)
 			Moldura.sign(h,"cadeado" if locked else "estrela",p+Vector2(16,4))

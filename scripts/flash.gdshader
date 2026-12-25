@@ -12,8 +12,32 @@ uniform float edge[6];
 uniform vec3 glow : source_color = vec3(0.2, 0.95, 1.0);
 uniform float pulse = 1.0;
 
+// Luz local da festa e do trilho. Zero para os demais atores.
+uniform vec4 light_tint : source_color = vec4(0.0);
+uniform bool on_water = false;
+uniform float water_t = 0.0;
+uniform float water_line = 0.0;
+// Folha em dobro apenas nos closes. A UV de gameplay continua original.
+uniform sampler2D close_color : source_color, filter_linear, repeat_disable;
+uniform sampler2D close_parts : filter_nearest, repeat_disable;
+uniform vec2 close_grid = vec2(0.0);
+uniform vec4 close_rect = vec4(0.0);
+varying vec4 tint;
+varying float scene_y;
+void vertex() {
+	tint = COLOR;
+	scene_y = (MODEL_MATRIX * vec4(VERTEX,0.0,1.0)).y;
+}
 void fragment() {
-	int p = int(floor(texture(parts, UV).r * 255.0 / 40.0 + 0.5));
+	float piece;
+	if (close_grid.x > 0.0) {
+		vec2 q = close_rect.xy + fract(UV * close_grid) * close_rect.zw;
+		COLOR = tint * texture(close_color, q);
+		piece = texture(close_parts, q).r;
+	} else {
+		piece = texture(parts, UV).r;
+	}
+	int p = int(floor(piece * 255.0 / 40.0 + 0.5));
 	if (p > 0 && p < 6 && neon[p] > 0.5) {
 		float lum = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
 		// Tecido escuro azulado; os tons mais claros do desenho viram os fios de luz.
@@ -21,5 +45,14 @@ void fragment() {
 		float line = smoothstep(edge[p], edge[p] + 0.06, lum);
 		COLOR.rgb = mix(cloth, glow * pulse, line);
 	}
+	float lightness = dot(COLOR.rgb, vec3(0.30,0.55,0.15));
+	COLOR.rgb += light_tint.rgb * (light_tint.a * min(lightness * 2.0, 1.0));
 	COLOR.rgb = mix(COLOR.rgb, flash_color.rgb, flash);
+	if (on_water) {
+		float row = floor(scene_y - water_line);
+		if (row < 0.0 || row > 43.0) discard;
+		float ripple = step(0.8, sin(row * 1.85 + water_t * 3.0));
+		COLOR.rgb = mix(COLOR.rgb, vec3(0.32,0.47,0.78),0.28);
+		COLOR.a *= (0.68 - ripple * 0.25) * (1.0 - row / 60.0);
+	}
 }

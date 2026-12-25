@@ -400,7 +400,13 @@ func _put(tex: Texture2D, cols: int, rows: int, frame: int, flip: bool, off: Vec
 	s.vframes = rows
 	s.frame = frame
 	s.flip_h = flip
-	s.scale = Vector2(size, size)
+	# Lentes convexas e côncavas só nos vidros cenográficos. Nunca nas pistas.
+	var lens := Vector2.ONE
+	if (m == extras[0] or m == extras[1]) and not trapped and seq == "" and (int(Save.data.get("places",1)) >= 6 or int(Save.data.get("clears",0)) > 0):
+		var swing := sin(float(g.clock)*2.5 + at.x*0.022)
+		lens = Vector2(1.04+0.18*swing,0.97-0.12*swing)
+		off *= lens
+	s.scale = lens * size
 	s.position = Sheets.snap(at + off)
 	s.material = m
 	s.z_index = order

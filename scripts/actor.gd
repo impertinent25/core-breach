@@ -65,6 +65,38 @@ var shadow: Sprite2D
 var mat: ShaderMaterial
 var _info: Dictionary = {}
 var _hurt_alt: bool = false
+var _close_name := ""
+var _close_frame := -1
+
+## Preserva body.frame, o ponto de apoio, o encaixe da arma e as colisões.
+## Trajes próprios usam a folha escolhida e filtragem só quando ampliados.
+func _sync_close() -> void:
+	var zoom := grow > 1.1
+	var source := ""
+	if sheet == "loba" and Sheets.dressed == "":
+		source = sheet
+	elif zoom and (sheet == "flor" or Sheets.dressed == ""):
+		if sheet == "isis" and body.frame <= 50:
+			source = sheet
+		if sheet == "flor" and body.frame <= 31:
+			source = sheet
+	if source != _close_name:
+		_close_frame = -1
+		_close_name = source
+		if source.is_empty():
+			mat.set_shader_parameter("close_grid",Vector2.ZERO)
+			mat.set_shader_parameter("close_color",null)
+			mat.set_shader_parameter("close_parts",null)
+		else:
+			var path := "res://assets/close/" + source
+			mat.set_shader_parameter("close_color",load(path+".png"))
+			mat.set_shader_parameter("close_parts",load(path+"_pecas.png"))
+			mat.set_shader_parameter("close_grid",Vector2(body.hframes,body.vframes))
+	body.texture_filter = TEXTURE_FILTER_LINEAR if zoom and source.is_empty() else TEXTURE_FILTER_NEAREST
+	if not source.is_empty() and _close_frame != body.frame:
+		_close_frame = body.frame
+		var rows := 4.0 if sheet=="flor" else 7.0
+		mat.set_shader_parameter("close_rect",Vector4((body.frame%8)/8.0,floorf(body.frame/8.0)/rows,1.0/8.0,1.0/rows))
 
 func build(p_sheet: String, x: float, z: float) -> void:
 	sheet = p_sheet
@@ -126,6 +158,8 @@ func sync_view() -> void:
 	z_index = int(depth_y())
 	var a: Dictionary = _info["anims"][anim]
 	body.frame = Sheets.frame_at(a, frame_index())
+	if sheet in ["isis","flor","loba"]:
+		_sync_close()
 	var flip := flipped()
 	body.flip_h = flip
 	var k := Sheets.ART * grow

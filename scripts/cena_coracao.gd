@@ -150,6 +150,11 @@ func _grow(delta: float) -> void:
 			g.audio.sfx("fruta", 0.1, -4.0)
 	if t > 1.3 and t - delta <= 1.3:
 		g.audio.sfx("cresce", 0.0)
+		g._film(2)
+		if g.cinema.visible:
+			# O último quadro já mostra a dupla montada. Retoma na luta.
+			_mount()
+			return
 	f.play("howl" if t > 1.0 else "happy")
 	# Cresce em três soluços, como massa de bolo, e não de uma vez.
 	var k := clampf((t - 1.3) / 1.5, 0.0, 1.0)
