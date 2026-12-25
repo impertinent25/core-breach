@@ -54,7 +54,7 @@ const COUNTERS := {
 	"rodaranha": "PULE A ONDA",
 	"suspiro": "ENTRE AS BOLHAS",
 }
-const STRIP := Rect2(153,61,167,19)
+const STRIP := Rect2(147,53,186,18)
 var shown := {}
 var hint := ""
 var remaining := 0.0
@@ -65,10 +65,10 @@ func _guide(dt: float) -> void:
 	if g.mode != 2 or not g.locked or g.cinema.visible or not Settings.attack_tips:
 		remaining = 0.0
 		return
-	if g.get_tree().paused or g.banner_t > 0.0 or g.hud.curtain > 0.0:
+	if g.get_tree().paused or g.banner_t > 0.0 or g.hud.curtain > 0.0 or g.missoes.timer>0 or g.amizade.active or not g.goal.is_empty():
 		return
 	var foot: Vector2 = g.player.get_global_transform_with_canvas().origin
-	if Rect2(foot - Vector2(48,109),Vector2(96,118)).intersects(STRIP):
+	if Rect2(foot - Vector2(48,109),Vector2(96,118)).intersects(_tip_area()):
 		return
 	if remaining <= 0.0:
 		var closest := 152.0
@@ -87,10 +87,17 @@ func _guide(dt: float) -> void:
 	readable = true
 	remaining -= dt
 
+func _tip_area() -> Rect2:
+	var rect:=STRIP
+	if touch.enabled and (not g.player.bag.is_empty() or g.player.fancy()):
+		rect.position.y=86
+	return rect
+
 func _counter() -> void:
-	Moldura.panel(self,STRIP,Moldura.NIGHT,Hud.TEAL)
-	var x := 163
-	var y := 70
+	var rect:=_tip_area()
+	Moldura.panel(self,rect,Moldura.NIGHT,Hud.TEAL)
+	var x:=159
+	var y:=rect.position.y+9
 	# Setas de mudança de faixa, de salto ou de afastamento.
 	if hint == "caramelo":
 		draw_arc(Vector2(x,y),4,0,TAU,12,Hud.CORAL,1.0)
@@ -105,15 +112,15 @@ func _counter() -> void:
 			draw_rect(Rect2(x-i,y-6+i,2*i+1,1),Hud.CREAM)
 			if hint != "rodaranha":
 				draw_rect(Rect2(x-i,y+6-i,2*i+1,1),Hud.CREAM)
-	var title := hint.to_upper()
+	var title:String = {"mordeficha":"Morde-Ficha","rodaranha":"Roda-Aranha"}.get(hint,hint.capitalize())
 	PixelFont.draw(self,Vector2(x+12,y-5),title,Hud.GOLD)
-	PixelFont.draw(self,Vector2(x+18+PixelFont.width(title),y-5),COUNTERS[hint],Hud.CREAM)
+	PixelFont.draw(self,Vector2(x+18+PixelFont.width(title),y-5),g.hud._sentence(COUNTERS[hint]),Hud.CREAM)
 
 func _draw() -> void:
 	if readable and not g.get_tree().paused:
 		_counter()
 		return
-	if g.mode != 2 or g.get_tree().paused or g.banner_t > 0 or g.mode_t > 8 or g.mode_t < 2.4 or g.locked:
+	if g.mode != 2 or g.get_tree().paused or not g.goal.is_empty() or g.missoes.timer>0 or g.amizade.active or g.banner_t > 0 or g.mode_t > 8 or g.mode_t < 2.4 or g.locked:
 		return
 	var guide: Array = [["attack","GOLPE","ATAQUE"],["jump","PULO DUPLO","PULAR 2X"],["jump","PULAR","PULAR"],["jump","SUBIR","PULAR"],["strong","GOLPE FORTE","FORTE"],["attack","DEFENDA A CAIXA","ATAQUE"],["jump","SALTE OS VÃOS","PULAR"],["strong","MERGULHO","FORTE NO AR"],["dodge","ESQUIVA","ESQUIVAR"],["special","ESPECIAL","ESPECIAL"]][clampi(g.point,0,9)]
 	var charging: bool = Settings.attack_tips and g.point in [0,4] and g.mode_t >= 4.6
@@ -128,9 +135,12 @@ func _draw() -> void:
 			draw_rect(Rect2(p.x-5+j,top+j*2,10-2*j,2),Hud.GOLD)
 		if not charging and not pairing:
 			return
-	var caption: String = guide[2] if touch.enabled else g.label(guide[0])+"   "+guide[1]
+	var caption: String = g.hud._sentence(guide[2]) if touch.enabled else g.label(guide[0])+"   "+g.hud._sentence(guide[1])
 	if pairing:
-		caption = ("ATAQUE" if touch.enabled else g.label("attack"))+" 4X   /   FLOR PODE AJUDAR"
-	var w := PixelFont.width(caption)+20
-	Moldura.panel(self,Rect2(240-w/2,64,w,21),Moldura.NIGHT,Hud.GOLD)
-	PixelFont.centered(self,69,caption,Hud.CREAM)
+		caption = ("Ataque" if touch.enabled else g.label("attack"))+" 4x   /   Flor pode ajudar"
+	var y:=_tip_area().position.y
+	if g.hud._high():
+		return
+	var w:=PixelFont.width(caption)+20
+	Moldura.panel(self,Rect2(240-w/2,y,w,21),Moldura.NIGHT,Hud.GOLD)
+	PixelFont.centered(self,y+5,caption,Hud.CREAM)

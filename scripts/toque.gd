@@ -52,6 +52,7 @@ func _safe() -> void:
 
 func _process(_dt: float) -> void:
 	if not enabled:
+		hide()
 		return
 	if previous_mode != game.mode:
 		if previous_mode >= 0:

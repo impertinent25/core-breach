@@ -30,7 +30,7 @@ func run() -> void:
 	root.add_child(g)
 	await process_frame
 	g.start_from(1,false)
-	touch = g.hud.get_parent().get_child(1)
+	touch = g.get_meta("touch_ui")
 	touch.enabled = true
 	for i in 125:
 		await physics_frame

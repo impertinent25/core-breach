@@ -95,11 +95,11 @@ func collect(g,id:int,campaign:=false) -> bool:
 	else:
 		Save.earn(amount)
 		g.audio.sfx("estrela",0.0)
-	label="LUZ %02d/30   +%d MOEDAS" % [n,amount]
+	label="Luz %02d/30   +%d moedas" % [n,amount]
 	if not Save.data.run.is_empty():
 		Save.data.run.stars=n
 	if not Save.store():
-		label="SALVAMENTO PENDENTE"
+		label="Salvamento pendente"
 	flash=1.2
 	return true
 
@@ -197,35 +197,51 @@ func found(g,i:int) -> void:
 	collect(g,place*3+i)
 
 func button(t,r:Rect2,id:int) -> void:
-	t._action(r,"","","TRILHA" if id<10 else "MIRANTE",t.g.label("toy") if id<10 else t.g.label("run"),Color("386470"))
+	t._action(r,"","","Trilha" if id<10 else "Mirante",t.g.label("toy") if id<10 else t.g.label("run"),Color("386470"))
 	t.hot.append([r,"trilha",id])
 
 func rating(h,pos:Vector2,id:int) -> void:
 	for j in 3:
-		var p:=pos+Vector2((j-1)*14,0)
+		var p:Vector2=pos+Vector2((j-1)*14,0)
 		var got:bool=id*3+j in Save.data.luzes
-		h.draw_rect(Rect2(p-Vector2(6,6),Vector2(12,12)),Hud.INK)
-		for i in 5:
-			var w:int=[0,1,5,3,3][i]
-			h.draw_rect(Rect2(p+Vector2(-w,i*2-5),Vector2(w*2+1,2)),Hud.GOLD if got else Color("695481"))
+		# A estrela acesa tem brilho no alto e miolo cheio, a vazia é oca.
+		for i in 9:
+			var w:int=[0,1,1,5,4,3,3,3,3][i]
+			h.draw_rect(Rect2(p+Vector2(-w-1,i-5),Vector2(w*2+3,3)),Hud.INK)
+		for i in 9:
+			var w:int=[0,1,1,5,4,3,3,3,3][i]
+			var c:Color=(Hud.CREAM if i<4 else Hud.GOLD) if got else Color("9989ac")
+			h.draw_rect(Rect2(p+Vector2(-w,i-4),Vector2(w*2+1,1)),c)
+			if i>=7:
+				h.draw_rect(Rect2(p+Vector2(7-i,i-4),Vector2((i-7)*2+1,1)),Hud.INK)
+		if not got:
+			h.draw_rect(Rect2(p-Vector2(1,1),Vector2(3,3)),Hud.INK)
+
+static func _mid(h,x:int,y:int,text:String,tint:Color=Hud.CREAM)->void:
+	PixelFont.draw(h,Vector2(x-floorf(PixelFont.width(text)*0.5),y),text,tint)
 
 func album(t) -> void:
 	var n:int=Save.data.luzes.size()
 	var h=t.h
-	Moldura.panel(h,Rect2(6,191,468,33),Moldura.NIGHT,Hud.TEAL)
+	Moldura.panel(h,Rect2(6,191,468,32),Color("302551"),Hud.TEAL)
 	rating(h,Vector2(34,207),t.map_i)
-	PixelFont.draw(h,Vector2(60,202),"%02d/30"%n,Hud.GOLD)
-	var reward:String="5 LUZES   1 FRUTA" if n<5 else ("15 LUZES   VIDA 75%" if n<15 else ("20 LUZES   2 FRUTAS" if n<20 else ("30 LUZES   MIRANTE" if n<30 else "MIRANTE ABERTO")))
-	PixelFont.draw(h,Vector2(113,202),reward,Hud.CREAM)
-	button(t,Rect2(366,195,103,25),t.map_i)
+	PixelFont.draw(h,Vector2(61,202),"%02d/30"%n,Hud.GOLD)
+	var threshold:=5 if n<5 else (15 if n<15 else (20 if n<20 else 30))
+	var prize:String="1 fruta" if n<5 else ("Vida 75%" if n<15 else ("2 frutas" if n<20 else "Mirante"))
+	var reward:="Mirante aberto" if n==30 else "%d luzes   %s"%[threshold,prize]
+	var w:=123 if n==30 else 230
+	_mid(h,111+w/2,195,reward,Hud.CREAM)
+	Moldura.fill_bar(h,Rect2(111,210,w,5),float(n)/threshold)
+	button(t,Rect2(366,196,102,22),t.map_i)
 	if n==30:
-		button(t,Rect2(248,195,112,25),10)
+		button(t,Rect2(246,196,111,22),10)
 
 func pause_badge(h,g) -> void:
-	Moldura.panel(h,BADGE,Moldura.NIGHT,Hud.GOLD)
-	PixelFont.draw(h,Vector2(384,50),"FARO DA FLOR",Hud.CREAM)
-	rating(h,Vector2(424,78),g.point)
-	PixelFont.draw(h,Vector2(385,94),g.label("toy")+" TRILHA",Hud.TEAL)
+	Moldura.panel(h,BADGE,Color("423265"),Hud.GOLD)
+	_mid(h,425,50,"Faro da Flor",Hud.GOLD)
+	rating(h,Vector2(425,76),g.point)
+	var w:=Moldura.key(h,Vector2(386,91),g.label("toy"),g.using_pad)
+	_mid(h,roundi(427+w/2),93,"Trilha",Hud.CREAM)
 
 const SCENES := ["parede_p0","parede0_v002","parede_t1","parede_v0","parede_e1","achados_fundo","tunel1","andar1","topo","parede_m0"]
 const COLORS := ["ffcb7e","f9929f","85e6fe","90eac2","d9a6ff","ff9db9","9ddafc","ffd877","ffb7da","80eece"]
@@ -270,9 +286,9 @@ func draw(h,g) -> void:
 			h.draw_rect(Rect2(at-Vector2(3,0),Vector2(7,1)),Hud.GOLD)
 			h.draw_rect(Rect2(at-Vector2(0,3),Vector2(1,7)),Color.WHITE)
 		Moldura.panel(h,Rect2(124,47,232,34),Moldura.NIGHT,Hud.GOLD)
-		PixelFont.centered(h,52,"MIRANTE DAS 30 LUZES",Hud.GOLD)
-		PixelFont.centered(h,66,"QUE LINDO, MARIA FLOR!",Hud.CREAM)
-		tips="CELEBRE AS 30 LUZES"
+		PixelFont.centered(h,52,"Mirante das 30 luzes",Hud.GOLD)
+		PixelFont.centered(h,66,"Que lindo, Maria Flor!",Hud.CREAM)
+		tips="Celebre as 30 luzes"
 	else:
 		h.draw_rect(Rect2(0,0,480,270),Hud.INK)
 		h.draw_texture(night,Vector2(-place*34,0))
@@ -294,28 +310,32 @@ func draw(h,g) -> void:
 			h.draw_texture_rect_region(star,Rect2(target-Vector2(20,74),Vector2(40,36)),Rect2(int(age*7)%6*40,0,40,36))
 		if dots!=7:
 			_sniff(h,target-Vector2(0,58 if dots&3!=3 else 28))
-		tips="SIGA O FARO DA FLOR" if dots&1==0 else ("PULE NA PONTE" if dots&2==0 else ("ABRA O BAÚ" if inside else "ENTRE NO ARCO"))
+		tips="Siga o faro da Flor" if dots&1==0 else ("Pule na ponte" if dots&2==0 else ("Abra o baú" if inside else "Entre no arco"))
 		if dots==7:
-			tips="TRILHA COMPLETA!"
+			tips="Trilha completa!"
 	_actor(h,"flor","walk" if moving else ("happy" if flash>0 else "idle"),wolf)
 	_actor(h,"isis","jump" if platform<0 else ("run" if moving else ("win" if flash>0 else "idle")),foot)
-	Moldura.panel(h,Rect2(0,0,480,29),Moldura.NIGHT,accent)
+	Moldura.panel(h,Rect2(0,0,480,29),Color("32214e"),accent)
 	Moldura.panel(h,PASS,Color("58446a"),Hud.CREAM)
-	PixelFont.draw(h,Vector2(11,10),"VOLTAR",Hud.CREAM)
-	var title:String="MIRANTE DA AMIZADE" if garden else "%02d   %s"%[place+1,Caminho.LIST[place][0]]
-	PixelFont.centered(h,10,title,accent)
-	Moldura.panel(h,ACTION,Color("35615d"),Hud.CREAM)
-	var action_label:String="LUZES" if garden else ("MIRANTE" if Save.data.luzes.size()==30 else "REFAZER")
-	PixelFont.draw(h,Vector2(380,10),g.label("toy")+" "+action_label,Hud.CREAM)
-	Moldura.panel(h,Rect2(0,237,480,33),Moldura.NIGHT,accent)
+	_mid(h,38,10,"Voltar",Hud.CREAM)
+	var title:String="Mirante da Amizade" if garden else "%02d   %s"%[place+1,h._name(Caminho.LIST[place][0])]
+	_mid(h,222,10,title,accent)
+	Moldura.panel(h,ACTION,Color("26546a"),Hud.TEAL)
+	var action_label:String="Luzes" if garden else ("Mirante" if Save.data.luzes.size()==30 else "Refazer")
+	var w:=Moldura.key(h,Vector2(377,7),g.label("toy"),g.using_pad)
+	_mid(h,roundi(424+w/2),10,action_label)
+	Moldura.panel(h,Rect2(0,237,480,33),Color("32214e"),accent)
 	for i in 2:
-		Moldura.panel(h,Rect2(6+i*58,240,52,26),Color("48365c"),Hud.TEAL)
-		PixelFont.draw(h,Vector2(16+i*58,248),"ESQ." if i==0 else "DIR.",Hud.CREAM)
+		Moldura.panel(h,Rect2(6+i*58,241,52,24),Color("48365c"),Hud.TEAL)
+		var x:=32+i*58
+		for j in 7:
+			h.draw_rect(Rect2(x+(4-j if i==0 else -6+j),247+j,3,13-j*2),Hud.CREAM)
 	if not garden:
 		rating(h,Vector2(149,253),place)
-	PixelFont.draw(h,Vector2(175,248),label if flash>0 else tips,accent)
-	Moldura.panel(h,Rect2(362,240,112,26),Color("48365c"),Hud.GOLD)
-	PixelFont.draw(h,Vector2(370,248),g.label("jump")+" PULA",Hud.CREAM)
+	_mid(h,240 if garden else 265,248,label if flash>0 else tips,accent)
+	Moldura.panel(h,Rect2(362,241,112,24),Color("48365c"),Hud.GOLD)
+	w=Moldura.key(h,Vector2(370,246),g.label("jump"),g.using_pad)
+	_mid(h,roundi(419+w/2),248,"Pular")
 
 func location(k:int) -> Vector2:
 	var p:Vector2=ROUTES[place][k]
@@ -334,4 +354,4 @@ func cue_draw(h,g) -> void:
 	if cue<=0 or g.point<0 or g.banner_t>0 or g.get_tree().paused or g.locked or g.trilho.active or not g.enemies.is_empty():
 		return
 	Moldura.panel(h,Rect2(146,244,188,21),Moldura.NIGHT,Hud.TEAL)
-	PixelFont.centered(h,249,"FLOR ACHOU UMA TRILHA!  PAUSA",Hud.CREAM)
+	PixelFont.centered(h,249,"Flor achou uma trilha!  Pausa",Hud.CREAM)

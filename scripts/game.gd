@@ -856,7 +856,7 @@ func _physics_process(delta: float) -> void:
 		cinema.tick(delta)
 		if cinema.visible and prev_cell < 24 and cinema.cell >= 24:
 			var reply: Array = cinema.FALAS[cinema.shot][1]
-			audio.react(reply[0],reply[1])
+			audio.react(reply[0],str(reply[1]).to_upper())
 		return
 	banner_age = 0.0 if banner_t > _banner_was else banner_age + delta
 	banner_t = maxf(banner_t - delta, 0.0)
@@ -962,10 +962,12 @@ func _film(id: int) -> void:
 	if (cinema.seen & (1 << id)) == 0:
 		cancel_strong()
 		get_meta("touch_ui")._clear()
+		cinema.shortcut = label("attack")
+		cinema.use_pad = using_pad
 		cinema.show_once(id)
 		if cinema.visible:
 			var first: Array = cinema.FALAS[id][0]
-			audio.react(first[0],first[1])
+			audio.react(first[0],str(first[1]).to_upper())
 
 func start_game() -> void:
 	if mode == Mode.TITLE:

@@ -2,14 +2,14 @@ extends Node2D
 ## O último nó do CanvasLayer recebe o toque antes dos controles de jogo.
 ## Não pausa SceneTree. O jogo mantém o modo e o callback da conversa.
 const FALAS := [
-	[["ISIS", "FLOR, FICA ATÉ AMANHECER?"],
-	 ["MARIA FLOR", "AU! (EU CUIDO DE VOCÊ.)"]],
-	[["ISIS", "A MÁQUINA PRENDEU OS QUATRO!"],
-	 ["MARIA FLOR", "GRRR! (VAMOS SOLTAR TODOS!)"]],
-	[["ISIS", "EU DIVIDO COM VOCÊ, FLOR!"],
-	 ["MARIA FLOR", "AUUU! (JUNTAS SOMOS GIGANTES!)"]],
-	[["ISIS", "AMANHECEU... VOCÊ FICOU!"],
-	 ["ISIS", "AGORA EU CUIDO DE VOCÊ, FLOR."]]
+	[["ISIS", "Flor, fica até amanhecer?"],
+	 ["MARIA FLOR", "Au! (Eu cuido de você.)"]],
+	[["ISIS", "A máquina prendeu os quatro!"],
+	 ["MARIA FLOR", "Grrr! (Vamos soltar todos!)"]],
+	[["ISIS", "Eu divido com você, Flor!"],
+	 ["MARIA FLOR", "Auuu! (Juntas somos gigantes!)"]],
+	[["ISIS", "Amanheceu... Você ficou!"],
+	 ["ISIS", "Agora eu cuido de você, Flor."]]
 ]
 signal input_device(is_pad: bool)
 
@@ -21,6 +21,8 @@ var time := 0.0
 var skip := false
 var cell := 0
 var sheet: Texture2D
+var shortcut: String = "J"
+var use_pad := false
 
 var film := Sprite2D.new()
 var grade := ShaderMaterial.new()
@@ -100,7 +102,18 @@ func _draw() -> void:
 	draw_rect(Rect2(0,229,480,41), Moldura.NIGHT)
 	draw_rect(Rect2(0,229,480,1), Hud.INK)
 	draw_rect(Rect2(0,229,10*(cell+1),1), Hud.GOLD)
-	PixelFont.centered(self,231,line[0],Hud.GOLD)
+	var name_text:="Maria Flor" if line[0]=="MARIA FLOR" else "Isis"
+	var accent:=Hud.TEAL if line[0]=="MARIA FLOR" else Hud.GOLD
+	var half:=ceili(PixelFont.width(name_text)/2.0)
+	PixelFont.centered(self,232,name_text,accent)
+	for side in [-1,1]:
+		var p:=Vector2(240+side*(half+8),237)
+		draw_rect(Rect2(p-Vector2(2,0),Vector2(5,1)),accent)
+		draw_rect(Rect2(p-Vector2(0,2),Vector2(1,5)),accent)
 	PixelFont.centered(self,243,line[1],Hud.CREAM,2)
-	Moldura.panel(self,Rect2(367,6,106,17),Moldura.NIGHT,Hud.GOLD)
-	PixelFont.draw(self,Vector2(373,9),"PULAR  J / TOQUE",Hud.CREAM)
+	var w:=maxi(15,PixelFont.width(shortcut)+8)
+	var tip:="Pular / Toque"
+	var x:=470-w-PixelFont.width(tip)-12
+	Moldura.panel(self,Rect2(x,6,473-x,22),Moldura.NIGHT,Hud.GOLD)
+	Moldura.key(self,Vector2(x+5,10),shortcut,use_pad)
+	PixelFont.draw(self,Vector2(x+10+w,12),tip,Hud.CREAM)
