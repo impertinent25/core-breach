@@ -26,6 +26,8 @@ var ask: String = ""
 var note: String = ""
 var note_t: float = 0.0
 var wait_t: float = -1.0             # espera o cursor parar antes de trocar a roupa da prévia
+## Roupa da prévia que ainda está carregando, para o menu não engasgar.
+var coming: String = ""
 var slots: Array[Dictionary] = []
 var vitrine: Texture2D
 var icons: Texture2D
@@ -45,8 +47,21 @@ func tick(delta: float) -> void:
 	note_t = maxf(note_t - delta, 0.0)
 	if wait_t >= 0.0:
 		wait_t -= delta
-		if wait_t < 0.0 and screen == "roupas" and tab < 2:
-			g.player.wear_outfit(_outfit()[0])
+		if wait_t < 0.0 and coming != "":
+			wait_t = 0.02                # uma de cada vez: a anterior ainda está carregando
+		elif wait_t < 0.0 and screen == "roupas" and tab < 2:
+			coming = _outfit()[0]
+			if ResourceLoader.exists(Sheets.dress_path("isis", coming)):
+				ResourceLoader.load_threaded_request(Sheets.dress_path("isis", coming))
+	if coming != "":
+		var path := Sheets.dress_path("isis", coming)
+		if not ResourceLoader.exists(path):
+			coming = ""
+		elif ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var ready: Resource = ResourceLoader.load_threaded_get(path)
+			if screen == "roupas" and tab < 2 and coming == _outfit()[0] and ready != null:
+				g.player.wear_outfit(coming)
+			coming = ""
 
 func _say(text: String) -> void:
 	note = text

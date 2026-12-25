@@ -18,9 +18,12 @@ static func meta(sheet: String) -> Dictionary:
 		_meta[sheet] = JSON.parse_string(FileAccess.get_file_as_string(DIR + sheet + ".json"))
 	return _meta[sheet]
 
+static func dress_path(sheet: String, name: String) -> String:
+	return DIR + "roupas/%s_%s.png" % [sheet, name]
+
 static func texture(sheet: String) -> Texture2D:
 	if dressed != "" and sheet in ["isis", "loba"]:
-		var path := DIR + "roupas/%s_%s.png" % [sheet, dressed]
+		var path := dress_path(sheet, dressed)
 		if ResourceLoader.exists(path):
 			return load(path)
 	return load(DIR + sheet + ".png")
