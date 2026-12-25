@@ -45,9 +45,35 @@ var own_count: Dictionary = {}
 var speakers: Dictionary = {}
 var quiet_until: Dictionary = {}
 
+## Pacote opcional. As falas de ação só entram quando não há substituição do jogador.
+const EXTRA_DIR := DIR + "extras/"
+var extras: Array[String] = []
+var sample_index := 0
+var next_extra := 0.0
+
+func stop_preview() -> void:
+	var p: AudioStreamPlayer = speakers["isis"]
+	if p.stream != null and p.stream.resource_path.begins_with(EXTRA_DIR):
+		p.stop()
+
+func preview() -> void:
+	if extras.is_empty() or not Settings.extra_voice or Settings.voice == 0:
+		return
+	var p: AudioStreamPlayer = speakers["isis"]
+	if p.playing:
+		return
+	p.stream = load(EXTRA_DIR + extras[sample_index] + ".wav")
+	p.pitch_scale = 1.0
+	p.play()
+	sample_index = (sample_index + 1) % extras.size()
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_buses()
+	for group in ["v_isis_pega","v_isis_golpe","v_isis_vacina","v_isis_especial","v_isis_vitoria"]:
+		if ResourceLoader.exists(EXTRA_DIR + group + ".wav"):
+			extras.append(group)
 	folders = [OS.get_executable_path().get_base_dir().path_join("sons"), "user://sons"]
 	music = AudioStreamPlayer.new()
 	music.bus = "Musica"
@@ -87,12 +113,14 @@ func _setup_buses() -> void:
 		lim.pre_gain_db = 0.0
 		AudioServer.add_bus_effect(0, lim)
 
+const SFX_BUS_DB := -3.0
+
 func apply_volume() -> void:
 	for bus: String in ["Musica","Efeitos","Vozes"]:
 		var level: int = {"Musica":Settings.music,"Efeitos":Settings.sfx,"Vozes":Settings.voice}[bus]
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(bus),level == 0)
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), Settings.db(Settings.music))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx) + (SFX_BUS_DB if Settings.sfx > 0 else 0.0))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vozes"), Settings.db(Settings.voice))
 
 func _exit_tree() -> void:
@@ -187,11 +215,17 @@ func say(who: String, group: String, chance: float = 1.0, rest: float = 0.0, mus
 	if (p.playing and not must) or now < float(quiet_until.get(group, 0.0)) or randf() > chance:
 		return
 	var s := pick(group)
+	if s == null and group in extras and Settings.extra_voice and Settings.voice > 0:
+		if group != "v_isis_vitoria" and (p.playing or now < next_extra):
+			return
+		s = load(EXTRA_DIR + group + ".wav")
+		next_extra = now + 2.5
+		rest = maxf(rest, 10.0)
 	if s == null:
 		return
 	quiet_until[group] = now + rest
 	p.stream = s
-	p.pitch_scale = randf_range(0.97, 1.03)
+	p.pitch_scale = 1.0 if s.resource_path.begins_with(DIR + "v_") or s.resource_path.begins_with(EXTRA_DIR) else randf_range(0.97, 1.03)
 	p.play()
 
 ## A vitória pertence ao canal de música e cede lugar ao tema ao terminar.

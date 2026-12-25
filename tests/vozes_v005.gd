@@ -10,6 +10,15 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error("VOZES " + label)
 
+## O relógio de áudio pode atrasar em relação aos frames durante uma importação.
+func await_reply(p: AudioStreamPlayer, a: GameAudio) -> void:
+	var limit := Time.get_ticks_msec() + 3000
+	while p.playing or Time.get_ticks_msec() < a.next_reply_ms:
+		if Time.get_ticks_msec() >= limit:
+			check(false, "demora no fim da reação")
+			return
+		await process_frame
+
 func run() -> void:
 	var g = load("res://scenes/main.tscn").instantiate()
 	root.add_child(g)
@@ -28,20 +37,20 @@ func run() -> void:
 	check(g.cinema.visible and p.playing and p.stream.resource_path.ends_with("isis_0.wav"),"abertura")
 	a.react("MARIA FLOR","AU!")
 	check(p.stream.resource_path.ends_with("isis_0.wav"),"sem interrupção")
-	await create_timer(.8).timeout
+	await await_reply(p,a)
 	g._physics_process(3.01)
 	check(p.playing and p.stream.resource_path.ends_with("flor_0.wav"),"segunda legenda")
 	g.cinema.skip = true
 	g._physics_process(.02)
-	await create_timer(1.15).timeout
+	await await_reply(p,a)
 	g.talk_i = 1
 	g._tick_talk(.03,false)
 	check(p.playing and p.stream.resource_path.ends_with("isis_1.wav"),"diálogo Isis")
-	await create_timer(.8).timeout
+	await await_reply(p,a)
 	g.talk_chars = 0
 	g._tick_talk(.03,false)
 	check(p.playing and p.stream.resource_path.ends_with("isis_4.wav"),"alternância")
-	await create_timer(1.1).timeout
+	await await_reply(p,a)
 	g.talk_chars = 0
 	g.talk_i = 2
 	g._tick_talk(.03,false)
@@ -49,7 +58,7 @@ func run() -> void:
 	Settings.voice = 0
 	a.apply_volume()
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Vozes")),"silenciar")
-	await create_timer(1.12).timeout
+	await await_reply(p,a)
 	a.react("ISIS","TCHAU!")
 	check(not p.playing,"não iniciar em silêncio")
 	g.queue_free()

@@ -90,6 +90,8 @@ func open_menu() -> void:
 	queue_redraw()
 
 func _close_menu() -> void:
+	if game.mode == 0:
+		game.audio.stop_preview()
 	Settings.save()
 	get_tree().paused = false
 
@@ -113,7 +115,9 @@ func pressed(event: InputEvent, action: String) -> bool:
 
 ## No menu principal a mesma tela serve de Opções: sem voltar nem sair.
 func _rows() -> int:
-	return MENU.size() - (3 if game.mode == 0 else 0)
+	if game.mode == 0:
+		return 8 if game.audio.extras.is_empty() else 10
+	return MENU.size()
 
 ## Mouse na pausa: passar por cima escolhe, clicar confirma; na barra de volume, clicar escolhe o nível.
 func _menu_mouse(event: InputEventMouse) -> void:
@@ -168,6 +172,12 @@ func _input(event: InputEvent) -> void:
 	queue_redraw()
 
 func _menu_ok() -> void:
+	if game.mode == 0 and menu_i >= 8:
+		if menu_i == 8:
+			_turn(-1 if Settings.extra_voice else 1)
+		else:
+			game.audio.preview()
+		return
 	match menu_i:
 		0:
 			_close_menu()
@@ -200,6 +210,12 @@ func _menu_ok() -> void:
 			game.request_exit()
 
 func _turn(step: int) -> void:
+	if game.mode == 0 and menu_i == 8 and not game.audio.extras.is_empty():
+		Settings.extra_voice = step > 0
+		if not Settings.extra_voice:
+			game.audio.stop_preview()
+		Settings.save()
+		return
 	if menu_i == 1:
 		Settings.music = clampi(Settings.music + step, 0, Settings.STEPS)
 	elif menu_i == 2:
@@ -252,17 +268,25 @@ func _draw_menu() -> void:
 	var y := 45.0
 	for i in _rows():
 		var on := i == menu_i
-		var big: bool = i == 0 or i == 8
+		var big: bool = i == 0 or (i == 8 and not title)
 		var row := Rect2(124, y, 232, 21 if big else 16)
 		Moldura.panel(self, row, Color("5a3a78") if on else Color("3a2a50"), Moldura.GOLD if on else Color("7a6494"))
 		menu_hot.append([row, i])
 		var mid := y + floorf(row.size.y * 0.5)
 		if i == 0:
 			Moldura.sign(self, "certo" if title else "seta", Vector2(146, mid))
-		elif i == 8:
+		elif i == 8 and not title:
 			Moldura.icon(self, "salvos", Vector2(146, mid), true)
 		var text := "PRONTO" if title and i == 0 else str(MENU[i])
-		if i == 8 and save_result != "":
+		if title and i == 8:
+			text = "VOZ EXTRA    " + ("LIGADA" if Settings.extra_voice else "DESLIGADA")
+		elif title and i == 9:
+			text = "OUVIR EXEMPLO"
+			if not Settings.extra_voice:
+				text = "LIGUE A VOZ EXTRA"
+			elif Settings.voice == 0:
+				text = "AUMENTE AS VOZES"
+		elif i == 8 and save_result != "":
 			text = save_result
 		if i == 6:
 			text += "    " + ("AVENTURA LEVE" if Settings.relaxed else "NORMAL")
@@ -278,7 +302,7 @@ func _draw_menu() -> void:
 	var pads := Input.get_connected_joypads()
 	var who := "SEM CONTROLE LIGADO" if pads.is_empty() else Input.get_joy_name(pads[0]).to_upper().left(34)
 	if title:
-		PixelFont.centered(self, 219, who, TEAL)
+		PixelFont.centered(self, 228 if _rows() == 10 else 219, who, TEAL)
 
 ## Pisca devagar de propósito: nada de piscadas rápidas na tela.
 func _blink(rate: float = 2.0) -> bool:

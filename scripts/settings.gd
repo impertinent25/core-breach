@@ -11,6 +11,7 @@ const SOUND_VERSION := 2
 static var music: int = 4
 static var sfx: int = 5
 static var voice: int = 6
+static var extra_voice := true
 ## Botões do controle trocados pelo jogador: ação -> número do botão. Vazio usa o padrão.
 static var pad: Dictionary = {}
 ## Roupa neon: personagem -> lista de peças ligadas (ver Outfit). light é a cor da luz.
@@ -29,6 +30,7 @@ static func load_all() -> void:
 		music = clampi(int(f.get_value("som", "musica", music)), 0, STEPS)
 		sfx = clampi(int(f.get_value("som", "efeitos", sfx)), 0, STEPS)
 		voice = clampi(int(f.get_value("som", "vozes", voice)), 0, STEPS)
+	extra_voice = bool(f.get_value("som", "voz_extra", true))
 	var saved: Variant = f.get_value("controle", "botoes", {})
 	if saved is Dictionary:
 		pad = saved
@@ -46,6 +48,8 @@ static func save() -> void:
 	f.set_value("som", "musica", music)
 	f.set_value("som", "efeitos", sfx)
 	f.set_value("som", "vozes", voice)
+	if not extra_voice:
+		f.set_value("som", "voz_extra", false)
 	f.set_value("controle", "botoes", pad)
 	f.set_value("roupa", "pecas", outfit)
 	f.set_value("roupa", "luz", light)
