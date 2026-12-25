@@ -66,6 +66,7 @@ var pass_run: float = 0.0
 var flood: Polygon2D
 var clouds: Polygon2D
 var enemy_shots: Array = []
+var traje_fx := preload("res://scripts/traje_fx.gd").new()
 var itens_fx := preload("res://scripts/itens_fx.gd").new()
 var contatos := preload("res://scripts/impacto_carga.gd").new()
 var hits_timer: float = 0.0
@@ -195,6 +196,7 @@ func _ready() -> void:
 	preload("res://scripts/combo_fx.gd").install(self,world,player)
 	world.add_child(contatos)
 	itens_fx.install(self,world,player)
+	traje_fx.install(world,player)
 	layer.add_child(cinema)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
@@ -803,6 +805,7 @@ func _input_state() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	if cinema.visible:
+		traje_fx.reset()
 		var prev_cell := cinema.cell
 		cinema.tick(delta)
 		if cinema.visible and prev_cell < 24 and cinema.cell >= 24:
@@ -866,6 +869,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_window().move_to_center()
 
 func _set_mode(m: Mode) -> void:
+	traje_fx.reset()
 	dupla.cancel()
 	if mode == Mode.PLAY:
 		cancel_strong()
@@ -1179,12 +1183,14 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_strong_down = false
 	_strong_up = false
 	if espelho.busy():
+		traje_fx.reset()
 		dupla.cancel()
 		cancel_strong()
 		espelho.tick(delta)
 		_view_all()
 		return
 	if torre.busy() or coracao.busy():
+		traje_fx.reset()
 		dupla.cancel()
 		cancel_strong()
 		torre.tick(delta)
@@ -1204,14 +1210,15 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	coracao.tick(delta)
 	manha.tick(delta)
 	_tick_belt(delta)
+	var start_foot := Vector2(player.world_x, player.world_z)
 	if player.gone:
 		_tick_respawn(delta)
 	else:
 		Terrain.carry(player)
-		var from := Vector2(player.world_x, player.world_z)
+		start_foot = Vector2(player.world_x, player.world_z)
 		player.tick(delta, pad)
 		player.world_x = clampf(player.world_x, cam_x + 16.0, cam_x + VIEW_W - 16.0)
-		Terrain.settle(player, from.x, from.y)
+		Terrain.settle(player, start_foot.x, start_foot.y)
 		if player.gone:
 			respawn_t = 0.5
 	flor.bound_l = cam_x + 8.0
@@ -1250,6 +1257,8 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_bury()
 	_tick_waves()
 	_view_all()
+	if mode == Mode.PLAY and not cinema.visible:
+		traje_fx.advance(start_foot)
 	hits_timer = maxf(hits_timer - delta, 0.0)
 	if hits_timer <= 0.0:
 		hits = 0
@@ -2519,6 +2528,9 @@ func _tick_flor(delta: float) -> void:
 func _on_dodge() -> void:
 	audio.sfx("vento")
 	_strip("fx_dust", player.world_x, player.feet_y() - 3.0, player.z_index - 1, 14.0)
+	# Manter o mesmo orçamento de efeitos (e portanto o mesmo RNG).
+	if player.sheet == "isis" and not player.riding and player.grow == 1.0:
+		fx.back().node.hide()
 
 func add_task(set_name: String, kind: String, x: float, z: float, h: float) -> void:
 	var n := _picture(kind, world)
