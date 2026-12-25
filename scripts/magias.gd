@@ -210,7 +210,7 @@ func _strike(s: Dictionary) -> bool:
 			continue
 		hit[e] = s["t"]
 		var from: float = g.player.world_x if s["mode"] == "gira" else s["x"] - signf(s["dir"]) * 20.0
-		g._toy_hit(e, from, s["dmg"], s["knock"], s["lift"], s["kill"])
+		g._toy_hit(e, from, s["dmg"], s["knock"], s["lift"], s["kill"],s.style_fx)
 		if s.has("stun") and not e.dead and not e.info.get("boss", false):
 			e.stun(s["stun"])
 			e.vx = signf(s["dir"]) * float(s["knock"])
@@ -223,7 +223,7 @@ func burst(x: float, z: float, rx: float, rz: float, dmg: int, knock: float, lif
 	var level: float = g.player.ground if is_nan(ground) else ground
 	for e: Enemy in g.enemies:
 		if e.can_be_hit() and absf(e.world_x - x) < rx + e.half_width and absf(e.world_z - z) < rz + e.deep and absf(e.ground + e.height - level) < 42.0:
-			g._toy_hit(e, x, dmg, knock, lift, kill)
+			g._toy_hit(e, x, dmg, knock, lift, kill,"fx_abobora" if not is_nan(ground) else g.player.arsenal)
 	for b: Dictionary in g.props:
 		if b["hp"] > 0 and absf(float(b["x"]) - x) < rx and absf(float(b["z"]) - z) < rz + 6.0:
 			g._crack_prop(b, 1)
@@ -235,12 +235,15 @@ func guard() -> void:
 		return
 	for e in g.enemies:
 		if e.pattern != null and e.pattern.guard(e,p):
+			g.itens_fx.intercept(e.pattern.guard_at)
 			g.contatos.spawn(e.pattern.guard_at,p.facing,p.move,true)
 			g._stars(p.world_x+p.facing*34,p.feet_y()-p.height-22,p.z_index+2,2)
 	for s in g.enemy_shots.duplicate():
 		var ahead: float = (s["x"] - p.world_x) * p.facing
 		if ahead > -6.0 and ahead < 62.0 and absf(s["z"] - p.world_z) < 24.0:
-			g.contatos.spawn(Vector2(s["x"],g._ground_y(s["z"],s["g"])-s["h"]),p.facing,p.move,true)
+			var at := Vector2(s["x"],g._ground_y(s["z"],s["g"])-s["h"])
+			g.itens_fx.intercept(at)
+			g.contatos.spawn(at,p.facing,p.move,true)
 			g._stars(s["x"], g._ground_y(s["z"], s["g"]) - s["h"], (s["node"] as Node2D).z_index, 2)
 			s["node"].queue_free()
 			g.enemy_shots.erase(s)

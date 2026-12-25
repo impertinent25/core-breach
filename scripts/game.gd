@@ -65,6 +65,7 @@ var pass_run: float = 0.0
 var flood: Polygon2D
 var clouds: Polygon2D
 var enemy_shots: Array = []
+var itens_fx := preload("res://scripts/itens_fx.gd").new()
 var contatos := preload("res://scripts/impacto_carga.gd").new()
 var hits_timer: float = 0.0
 var last_enemy: Actor = null
@@ -188,7 +189,9 @@ func _ready() -> void:
 	layer.add_child(controls)
 	layer.add_child(preload("res://scripts/aventura.gd").new(self,controls))
 	preload("res://scripts/carga_fx.gd").install(self,world,player)
+	preload("res://scripts/combo_fx.gd").install(self,world,player)
 	world.add_child(contatos)
+	itens_fx.install(self,world,player)
 	layer.add_child(cinema)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
@@ -1485,6 +1488,11 @@ func _count_hit(e: Enemy) -> void:
 	last_enemy = e
 	last_enemy_t = 2.5
 
+## Mantém o orçamento e os sorteios, substituindo apenas os sprites antigos.
+func _replace_visuals(first: int) -> void:
+	for i in range(first,fx.size()):
+		fx[i].node.hide()
+
 func _player_hits(e: Enemy) -> void:
 	var m := player.move
 	player.already_hit.append(e)
@@ -1493,8 +1501,12 @@ func _player_hits(e: Enemy) -> void:
 	var x := (player.world_x + e.world_x) * 0.5 + player.facing * 8.0
 	var y := e.feet_y() - e.height - e.body_height * 0.6
 	if m.get("vaccine", false):
+		var prior := e.hp
 		e.vaccinate(player.world_x)
+		itens_fx.contact(e,"vacina",player.world_x,e.hp<prior or e.fake)
+		var legacy := fx.size()
 		_impact(x, y, e.z_index, false, "vacina")
+		_replace_visuals(legacy)
 		for i in 2:
 			_add_fx("frutas", x, y, e.z_index + 2, {"frame": i % 4, "life": 0.6, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-140.0, -60.0), "g": 420.0})
 		return
@@ -1526,6 +1538,9 @@ func _player_hits(e: Enemy) -> void:
 		for i in range(first_fx,fx.size()):
 			fx[i].node.hide()
 		contatos.hit(player,e,hp_before)
+	else:
+		_replace_visuals(first_fx)
+		itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy)
 
 ## Família do golpe, para a Madame Reflexo saber o que copiar.
 func _move_kind(m: Dictionary) -> String:
@@ -1593,6 +1608,7 @@ func _on_isis_attack(a: Actor) -> void:
 	if a.move.get("heavy", false) and not spec:
 		audio.say("isis", "v_isis_golpe", 0.45)
 	elif a.anim == "inject":
+		itens_fx.use("vacina")
 		Colecao.bonus(self,"vacina")
 		player.invuln = maxf(player.invuln,0.1*Colecao.power("vacina",point))
 		audio.say("isis", "v_isis_vacina", 0.9)
@@ -1641,7 +1657,9 @@ func _on_special_burst() -> void:
 	for e in enemies:
 		if e.can_be_hit() and absf(e.world_x - player.world_x) < VIEW_W:
 			_count_hit(e)
+			var prior := e.hp
 			e.take_hit(player.world_x, 4, 160.0, 240.0, "fruit")
+			itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<prior)
 
 # --- brinquedos --------------------------------------------------------
 
@@ -1651,15 +1669,20 @@ func _on_toy(kind: String) -> void:
 	var power := Colecao.power(base_kind,point)
 	if kind == "escudo":
 		player.invuln = maxf(player.invuln,3.0+power*0.5)
+		itens_fx.use("escudo")
 		_pop_bubbles(player.world_x,player.feet_y()-12,player.z_index,8)
 		audio.sfx("escudo")
 		return
 	if kind == "suco":
+		itens_fx.use("suco")
 		player.hp = mini(player.max_hp,player.hp+4+power)
 		player.meter = mini(Player.METER_MAX,player.meter+3+power)
+		var legacy := fx.size()
 		_stars(player.world_x,player.feet_y()-20,player.z_index,8)
+		_replace_visuals(legacy)
 		audio.sfx("fruta")
 		return
+	itens_fx.use(kind)
 	audio.say("isis", "v_isis_" + kind, 0.8)
 	var f := player.facing
 	var z := player.world_z
@@ -1726,6 +1749,8 @@ func _tick_enemy_shots(delta: float) -> void:
 		var touch: bool = absf(player.world_x - s["x"]) < 11.0 and absf(player.world_z - s["z"]) < 9.0 and _rise(player, s) < 34.0 and _rise(player, s) > -40.0
 		if touch and player.can_be_hit():
 			_hurt_player(s["x"] - signf(s["vx"]) * 10.0, {"dmg": 1, "knock": 60.0, "lift": 0.0, "sound": "gruda"})
+		elif touch and itens_fx.shield>0.0:
+			itens_fx.intercept(node.position)
 		if touch or s["t"] > 2.6 or s["x"] < cam_x - 20.0 or s["x"] > cam_x + VIEW_W + 20.0:
 			_puff(s["x"], y - s["h"], node.z_index, 3)
 			node.queue_free()
@@ -1773,6 +1798,8 @@ func _add_shot(kind: String, sheet: String, x: float, z: float, h: float, data: 
 	world.add_child(s)
 	var d := {"g": player.ground, "kind": kind, "node": s, "x": x, "z": z, "h": h, "t": 0.0, "vx": 0.0}
 	d.merge(data, true)
+	d["path_fx"] = []
+	d["style_fx"] = sheet if kind=="magia" else (("onda_agua" if d.water else "onda_lapis") if kind=="onda" else {"bolha":"bolhas","rabisco":"giz"}.get(kind,kind))
 	shots.append(d)
 	return d
 
@@ -1783,10 +1810,16 @@ func _near(s: Dictionary, e: Enemy, rx: float, rz: float) -> bool:
 func _rise(a: Actor, s: Dictionary) -> float:
 	return a.ground + a.height - float(s["g"])
 
-func _toy_hit(e: Enemy, from_x: float, dmg: int, knock: float, lift: float, kill: String) -> void:
+func _toy_hit(e: Enemy, from_x: float, dmg: int, knock: float, lift: float, kill: String, style := "") -> void:
 	_count_hit(e)
+	var prior := e.hp
 	e.take_hit(from_x, dmg, knock, lift, kill)
+	if not style.is_empty():
+		itens_fx.contact(e,style,from_x,e.hp<prior or e.fake)
+	var legacy := fx.size()
 	_impact(e.world_x, e.feet_y() - e.height - e.body_height * 0.5, e.z_index, false, "soco")
+	if not style.is_empty():
+		_replace_visuals(legacy)
 
 func _tick_shots(delta: float) -> void:
 	string.visible = false
@@ -1801,7 +1834,9 @@ func _tick_shots(delta: float) -> void:
 				node.frame = int(s["t"] * 6.0) % 2
 				for e in enemies:
 					if not e.dead and e.state != Actor.State.BUBBLE and _rise(e, s) < 30.0 and _near(s, e, 6.0, 9.0):
+						var prior := e.hp
 						e.bubble()
+						itens_fx.contact(e,"bolhas",s.x,e.state==Actor.State.BUBBLE or e.dead or e.hp<prior)
 						_count_hit(e)
 						done = true
 						break
@@ -1815,7 +1850,7 @@ func _tick_shots(delta: float) -> void:
 				for e in enemies:
 					if e.can_be_hit() and not swept.has(e) and absf(e.world_x - float(s["x"])) < 26.0 + e.half_width:
 						swept[e] = true
-						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 5, 220.0, 170.0, "melt" if s["water"] else "apart")
+						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 5, 220.0, 170.0, "melt" if s["water"] else "apart", s.style_fx)
 			"agua", "jato":
 				s["x"] += s["vx"] * delta
 				s["h"] += float(s.get("vh", 0.0)) * delta
@@ -1824,6 +1859,7 @@ func _tick_shots(delta: float) -> void:
 				var big: bool = s["kind"] == "jato"
 				if int(s["t"] * 30.0) % 2 == 0:
 					_add_fx("fx_drop", s["x"] - signf(s["vx"]) * 8.0, _ground_y(s["z"], s["g"]) - s["h"] + randf_range(-3.0, 3.0), node.z_index, {"life": 0.25, "vy": 30.0, "frame": 2})
+					fx.back().node.hide()
 				var wet: Dictionary = s["hit"]
 				# A água também abre caixa de brinde.
 				for p in props:
@@ -1837,9 +1873,9 @@ func _tick_shots(delta: float) -> void:
 						wet[e] = true
 						player.wear("agua")
 						if big:
-							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 3, 230.0, 110.0, "melt")
+							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 3, 230.0, 110.0, "melt", s.style_fx)
 						else:
-							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 1, 70.0, 0.0, "melt")
+							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 1, 70.0, 0.0, "melt", s.style_fx)
 							done = true
 							break
 			"rabisco":
@@ -1855,7 +1891,7 @@ func _tick_shots(delta: float) -> void:
 					if e.can_be_hit() and _rise(e, s) < 24.0 and _near(s, e, 12.0, 12.0) and float(seen.get(e, -9.0)) < s["t"] - 0.8:
 						seen[e] = s["t"]
 						audio.sfx("mordida")
-						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 2, 70.0, 170.0, "apart")
+						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 2, 70.0, 170.0, "apart", s.style_fx)
 				if done:
 					_stars(s["x"], _ground_y(s["z"], s["g"]) - 14.0, node.z_index, 8)
 					audio.sfx("giz")
@@ -1881,7 +1917,7 @@ func _tick_shots(delta: float) -> void:
 						_strip("fx_ring", s["x"], _ground_y(s["z"], s["g"]) - 4.0, node.z_index - 2, 12.0)
 						for e in enemies:
 							if e.can_be_hit() and _near(s, e, 40.0, 22.0):
-								_toy_hit(e, s["x"], 5, 130.0, 190.0, "flat")
+								_toy_hit(e, s["x"], 5, 130.0, 190.0, "flat", s.style_fx)
 				else:
 					node.frame = 1 if s["t"] < 0.18 else 0
 					node.modulate.a = clampf((s["life"] - s["t"]) / 0.25, 0.0, 1.0)
@@ -1901,7 +1937,7 @@ func _tick_shots(delta: float) -> void:
 					if e.can_be_hit() and not seen.has(e) and _rise(e, s) < 30.0 and _near(s, e, 8.0, 12.0):
 						seen[e] = true
 						var gap := maxf(absf(e.world_x - player.world_x) - 30.0, 0.0)
-						_toy_hit(e, e.world_x + s["dir"] * 10.0, 1, 0.0, 0.0, "")
+						_toy_hit(e, e.world_x + s["dir"] * 10.0, 1, 0.0, 0.0, "", s.style_fx)
 						if not e.dead:
 							e.stun(1.4)
 							e.vx = -s["dir"] * sqrt(1200.0 * gap)
@@ -1911,6 +1947,9 @@ func _tick_shots(delta: float) -> void:
 		var gy := _ground_y(s["z"], s["g"])
 		node.position = Sheets.snap(Vector2(s["x"], gy - s["h"] - (float(Sheets.meta(_shot_sheet(s["kind"]))["h"]) * 0.5 * Sheets.ART if s["kind"] in ["pato", "rabisco"] else 0.0)))
 		node.z_index = _order(s["z"]) + 1
+		itens_fx.trace(s)
+		if s.kind in ["agua","jato"] and mode==Mode.PLAY:
+			node.hide()
 		if done:
 			node.queue_free()
 			shots.erase(s)
@@ -2172,6 +2211,8 @@ func _tick_items(delta: float) -> void:
 			items.erase(it)
 
 func _pick(it: Dictionary) -> void:
+	if it.has("node"):
+		itens_fx.pickup(it.kind,it.node.position)
 	var kind: String = it["kind"]
 	if kind == "moeda":
 		earn(int(it["value"]))
@@ -2247,6 +2288,7 @@ func _puff(x: float, y: float, z: int, stars: int) -> void:
 
 func _tick_fx(delta: float) -> void:
 	contatos.advance(delta,mode==Mode.PLAY)
+	itens_fx.advance(delta,mode==Mode.PLAY)
 	for f in fx.duplicate():
 		f["t"] += delta
 		var node: Sprite2D = f["node"]
