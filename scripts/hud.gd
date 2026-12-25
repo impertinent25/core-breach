@@ -124,6 +124,8 @@ func _menu_mouse(event: InputEventMouse) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if menu_i in [1, 2, 3]:
 				var now: int = [Settings.music, Settings.sfx, Settings.voice][menu_i - 1]
+				if event.position.x < VOLUME_X - 6.0:
+					continue             # clicar no nome não mexe no volume
 				_turn(clampi(ceili((event.position.x - VOLUME_X) / 9.0), 0, Settings.STEPS) - now)
 			else:
 				_menu_ok()

@@ -26,9 +26,6 @@ var neon_i: int = 0
 var slot_i: int = 0
 ## Pergunta em aberto: "", "comprar", "apagar" ou "sair".
 var ask: String = ""
-## Recado curto no rodapé (faltam moedas, comprou, salvou).
-var note: String = ""
-var note_t: float = 0.0
 var wait_t: float = -1.0             # espera o cursor parar antes de trocar a roupa da prévia
 ## Roupa da prévia que ainda está carregando, para o menu não engasgar.
 var coming: String = ""
@@ -71,7 +68,6 @@ func tick(delta: float) -> void:
 			_confirm()
 	else:
 		hold_t = 0.0
-	note_t = maxf(note_t - delta, 0.0)
 	if wait_t >= 0.0:
 		wait_t -= delta
 		if wait_t < 0.0 and coming != "":
@@ -90,10 +86,6 @@ func tick(delta: float) -> void:
 				g.player.wear_outfit(coming)
 			coming = ""
 
-func _say(text: String) -> void:
-	note = text
-	note_t = 2.4
-
 # --- botões ------------------------------------------------------------------
 
 func input(event: InputEvent) -> bool:
@@ -102,10 +94,12 @@ func input(event: InputEvent) -> bool:
 	var enter: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
 	var a := h.pressed(event, "attack")
 	var j := h.pressed(event, "jump")
-	var ok := a or j or enter
 	var k := h.pressed(event, "strong")
 	var sp := h.pressed(event, "special")
 	var pause := h.pressed(event, "pause") and not enter
+	# No menu principal o Start do controle confirma, como criança espera; as opções têm botão próprio.
+	var start: bool = pause and event is InputEventJoypadButton and screen == "" and ask == ""
+	var ok := a or j or enter or start
 	var back := k or sp or (pause and (screen != "" or ask != ""))
 	var move := Vector2i.ZERO
 	var side := [h.pressed(event, "move_right"), h.pressed(event, "move_left"), h.pressed(event, "move_down"), h.pressed(event, "move_up")]
@@ -258,7 +252,6 @@ func _main(ok: bool, move: Vector2i) -> void:
 
 func _leave() -> void:
 	screen = ""
-	note_t = 0.0
 	wait_t = -1.0
 	g.show_stage("menu")
 	Settings.save()
@@ -332,7 +325,6 @@ func _outfits(ok: bool, back: bool, move: Vector2i, turn: int) -> void:
 
 func _go_tab(to: int) -> void:
 	tab = posmod(to, TABS.size())
-	note_t = 0.0
 	neon_i = 0
 	_beep()
 	if tab == 2:
@@ -364,7 +356,6 @@ func _confirm() -> void:
 		Save.erase(slot_i)
 		_read_slots()
 		g.wear_saved()
-		_say("ESPAÇO %d LIMPO" % (slot_i + 1))
 		_beep()
 	elif screen == "armas":
 		var kind: String = Armas.ORDER[arm_i]
@@ -442,7 +433,7 @@ func _slots(ok: bool, back: bool, move: Vector2i, extra: bool) -> void:
 		Settings.save()
 		g.wear_saved()
 		screen = ""
-		main_i = 0
+		main_i = 1
 		_beep(true)
 
 # --- demonstração dos combos -------------------------------------------------
