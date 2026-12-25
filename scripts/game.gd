@@ -92,6 +92,8 @@ var trem: CenaTrem
 var torre: CenaTorre
 var coracao: CenaCoracao
 var manha: CenaManha
+## O que as armas da loja soltam: luas, morcegos, abóboras (ver Magias).
+var magias: Magias
 ## Cano cor-de-rosa que acompanha a fase inteira, ao fundo ou preso na parede, com um calombo que corre por ele.
 var pipes: Array[Sprite2D] = []
 var lumps: Array[Sprite2D] = []
@@ -159,6 +161,7 @@ func _ready() -> void:
 		_show_banner(str(Player.TOYS[kind]["name"]) + " ACABOU"))
 	player.howled.connect(_on_flor_howl)
 	player.special_burst.connect(_on_special_burst)
+	player.casted.connect(func(what: String) -> void: magias.cast(what))
 	player.pound_landed.connect(_on_pound)
 	player.toy_changed.connect(func() -> void: audio.sfx("menu", 0.0))
 	world.add_child(player)
@@ -183,6 +186,7 @@ func _ready() -> void:
 	torre = CenaTorre.new(self)
 	coracao = CenaCoracao.new(self)
 	manha = CenaManha.new(self)
+	magias = Magias.new(self)
 	_build_pipe()
 	audio.play_music("tema_menu")
 	_update_camera(1.0)
@@ -897,6 +901,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 			Terrain.settle(e, from.x, from.y)
 	trilho.tick(delta)
 	_separate(delta)
+	magias.guard()
 	_resolve_hits()
 	_tick_shots(delta)
 	_tick_enemy_shots(delta)
@@ -1162,15 +1167,27 @@ func _player_hits(e: Enemy) -> void:
 		player.wear("lapis")
 	e.take_hit(player.world_x, coracao.judge(e, _move_kind(m), espelho.judge(e, _move_kind(m), m["dmg"])), m["knock"], m["lift"], m.get("kill", ""))
 	_impact(x, y, e.z_index, heavy, m["sound"])
-	if player.anim == "special":
+	if player.is_special():
 		hitstop = 0.03
+	elif m.has("rehit"):
+		hitstop = minf(hitstop, 0.025)          # golpe de várias pancadas não pode engasgar
+	if not e.dead and m.has("pull"):
+		# Puxa para a frente da Isis e deixa tonto; chefe não sai do lugar.
+		if not e.info.get("boss", false) and e.height <= 0.0:
+			var gap := maxf(absf(e.world_x - player.world_x) - float(m["pull"]), 0.0)
+			e.stun(float(m["stun"]))
+			e.vx = -signf(e.world_x - player.world_x) * sqrt(1200.0 * gap)
 	_drops(x, y, e.z_index, 3 if heavy else 1)
 
 ## Família do golpe, para a Madame Reflexo saber o que copiar.
 func _move_kind(m: Dictionary) -> String:
 	var a := str(m["anim"])
-	if m.get("air", false):
+	if m.get("air", false) or m.get("pound", false):
 		return "ar"
+	if m.get("special", false):
+		return "especial"
+	if a.length() > 3 and a[2] == "_":
+		return "forte" if m.get("heavy", false) else "medio"           # golpes das armas da loja
 	return {"bite": "mordida", "pounce": "bote", "special": "especial", "dash": "ar"}.get(a, {"s": "forte", "p": "arma"}.get(a[0], "medio"))
 
 func _hurt_player(from_x: float, m: Dictionary) -> void:
@@ -1218,12 +1235,14 @@ func _bury() -> void:
 	enemies = kept
 
 func _on_isis_attack(a: Actor) -> void:
-	audio.sfx(a.move["swing"])
-	if a.move.get("heavy", false) and a.anim != "special":
+	var spec: bool = a.move.get("special", false)
+	if a.move["swing"] != "":
+		audio.sfx(a.move["swing"])
+	if a.move.get("heavy", false) and not spec:
 		audio.say("isis", "v_isis_golpe", 0.45)
 	elif a.anim == "inject":
 		audio.say("isis", "v_isis_vacina", 0.9)
-	if a.anim == "special":
+	if spec and int(a.move["from"]) < 99:
 		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
 		flor.howl(player)
 		_strip("fx_ring", player.world_x, player.feet_y() - 4.0, player.z_index - 1, 12.0)
@@ -1247,7 +1266,7 @@ func _on_pound() -> void:
 # --- especial: energia das frutas --------------------------------------
 
 func _tick_special_show(delta: float) -> void:
-	if player.anim != "special" or player.state != Actor.State.ATTACK:
+	if not player.is_special():
 		return
 	orbit_t -= delta
 	if orbit_t <= 0.0:
@@ -1260,6 +1279,8 @@ func _on_special_burst() -> void:
 	audio.sfx("sp_isis", 0.0)       # no lugar do uivo com explosão: um som só, para não somar volume
 	shake = 2.0
 	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
+	if player.fancy():
+		magias.cast(Armas.INFO[player.arsenal]["burst"])
 	# Chuva de frutas na tela toda.
 	for i in 9:
 		_add_fx("frutas", cam_x + randf_range(0.0, VIEW_W), randf_range(-60.0, 0.0) - cam_y, 800, {"frame": i % 4, "life": 1.3, "vx": randf_range(-20.0, 20.0), "vy": randf_range(120.0, 220.0), "g": 200.0})
@@ -1499,6 +1520,8 @@ func _tick_shots(delta: float) -> void:
 					sh.modulate.a = node.modulate.a
 				if done:
 					sh.queue_free()
+			"magia":
+				done = magias.tick_shot(s, delta)
 			"ioio":
 				# Vai, volta e puxa quem tocou para perto da Isis.
 				var hand := Vector2(player.world_x + player.facing * 10.0, player.feet_y() - player.height - 24.0)
@@ -1518,7 +1541,7 @@ func _tick_shots(delta: float) -> void:
 				string.points = PackedVector2Array([hand, Vector2(s["x"], _ground_y(s["z"], s["g"]) - s["h"])])
 				string.z_index = player.z_index + 1
 		var gy := _ground_y(s["z"], s["g"])
-		node.position = Sheets.snap(Vector2(s["x"], gy - s["h"] - float(Sheets.meta(_shot_sheet(s["kind"]))["h"]) * 0.5 * Sheets.ART * (1.0 if s["kind"] in ["pato", "rabisco"] else 0.0)))
+		node.position = Sheets.snap(Vector2(s["x"], gy - s["h"] - (float(Sheets.meta(_shot_sheet(s["kind"]))["h"]) * 0.5 * Sheets.ART if s["kind"] in ["pato", "rabisco"] else 0.0)))
 		node.z_index = _order(s["z"]) + 1
 		if done:
 			node.queue_free()

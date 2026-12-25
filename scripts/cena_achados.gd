@@ -267,3 +267,11 @@ func _tick_fall() -> void:
 		g.audio.sfx("explosao", 0.0)
 		for i in 7:
 			g._strip("fx_dust", g.cam_x + 20.0 + i * 46.0, 112.0, 2, 9.0)
+
+## Partida que começa do trem fantasma: a sala já foi vencida e a parede já caiu.
+func skip() -> void:
+	step = "fim"
+	wall.visible = false
+	for d in parts:
+		(d["node"] as Node2D).visible = false
+	parts.clear()

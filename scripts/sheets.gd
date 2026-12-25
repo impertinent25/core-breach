@@ -8,6 +8,8 @@ const PX := 1.5
 const ART := 1.0 / PX
 
 static var _meta: Dictionary = {}
+## Roupa da loja que a Isis está usando ("" é a de sempre). Os quadros são os mesmos; só a imagem muda.
+static var dressed: String = ""
 
 static func meta(sheet: String) -> Dictionary:
 	if _meta.is_empty():
@@ -17,7 +19,15 @@ static func meta(sheet: String) -> Dictionary:
 	return _meta[sheet]
 
 static func texture(sheet: String) -> Texture2D:
+	if dressed != "" and sheet in ["isis", "loba"]:
+		var path := DIR + "roupas/%s_%s.png" % [sheet, dressed]
+		if ResourceLoader.exists(path):
+			return load(path)
 	return load(DIR + sheet + ".png")
+
+## Quadro da folha para o passo i de uma animação. Giros repetem quadros, e aí a lista vem em "seq".
+static func frame_at(a: Dictionary, i: int) -> int:
+	return int(a["seq"][i]) if a.has("seq") else int(a["start"]) + i
 
 static func sprite(sheet: String) -> Sprite2D:
 	var m := meta(sheet)

@@ -43,9 +43,9 @@ const MOVES := {
 	"sp_agua": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
 	"dash": {"anim": "dash", "from": 1, "to": 4, "cancel": 6, "reach": 34.0, "top": 22.0, "tall": 22.0, "dmg": 2, "knock": 110.0, "lift": 150.0, "step": 150.0, "sound": "chute", "swing": "vento_forte", "next": {"s": "s2", "m": "m2"}},
 	"airkick": {"anim": "airkick", "air": true, "from": 1, "to": 3, "cancel": 9, "reach": 36.0, "top": 34.0, "tall": 44.0, "dmg": 2, "knock": 140.0, "lift": 130.0, "step": 0.0, "sound": "chute", "swing": "vento", "next": {}},
-	"pound": {"anim": "pound", "air": true, "from": 2, "to": 3, "cancel": 9, "reach": 30.0, "top": 26.0, "tall": 56.0, "dmg": 3, "knock": 60.0, "lift": 150.0, "step": 0.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {}},
+	"pound": {"anim": "pound", "pound": true, "from": 2, "to": 3, "cancel": 9, "reach": 30.0, "top": 26.0, "tall": 56.0, "dmg": 3, "knock": 60.0, "lift": 150.0, "step": 0.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {}},
 	"pound_land": {"anim": "pound_land", "from": 0, "to": 1, "cancel": 3, "reach": 46.0, "around": true, "dmg": 2, "knock": 120.0, "lift": 190.0, "step": 0.0, "z_tol": 24.0, "sound": "final", "swing": "explosao", "heavy": true, "kill": "flat", "next": {}},
-	"special": {"anim": "special", "from": 7, "to": 22, "cancel": 30, "burst": 25, "reach": 56.0, "around": true, "dmg": 2, "knock": 60.0, "lift": 160.0, "step": 0.0, "z_tol": 40.0, "sound": "marreta", "swing": "energia", "heavy": true, "kill": "fruit", "next": {}},
+	"special": {"anim": "special", "special": true, "from": 7, "to": 22, "cancel": 30, "burst": 25, "reach": 56.0, "around": true, "dmg": 2, "knock": 60.0, "lift": 160.0, "step": 0.0, "z_tol": 40.0, "sound": "marreta", "swing": "energia", "heavy": true, "kill": "fruit", "next": {}},
 	"toss": {"anim": "toss", "from": 99, "to": 2, "cancel": 5, "fire": 2, "step": 0.0, "swing": "vento", "next": {}},
 	"raise": {"anim": "raise", "from": 99, "to": 2, "cancel": 6, "fire": 2, "step": 0.0, "swing": "giz", "next": {}},
 	"inject": {"anim": "inject", "from": 3, "to": 6, "cancel": 9, "lunge": 3, "reach": 54.0, "top": 40.0, "tall": 30.0, "dmg": 0, "knock": 0.0, "lift": 0.0, "step": 170.0, "z_tol": 12.0, "sound": "vacina", "swing": "vento_forte", "vaccine": true, "next": {}},
@@ -88,6 +88,8 @@ signal jumped
 signal dodged
 signal toy_fired(kind: String)
 signal special_burst
+## Hora de uma arma da loja soltar alguma coisa (ver Magias).
+signal casted(what: String)
 signal pound_landed
 var _was_air: bool = false
 var _land_t: float = 0.0
@@ -137,11 +139,52 @@ var dodge_rest: float = 0.0
 var dodge_dir: Vector2 = Vector2.ZERO
 ## Montada no cavalinho (ver CenaTrilho).
 var riding: bool = false
+## Arma do golpe médio e do forte, escolhida no menu (ver Armas), e o desenho dela presa nas costas.
+var arsenal: String = "martelo"
+var back: Sprite2D
+var cast_i: int = 0
+var turned: bool = false
 var howl_rest: float = 0.0
 
 func setup(x: float, z: float) -> void:
 	max_hp = 16
 	build("isis", x, z)
+	back = Sheets.sprite("costas")
+	back.scale = Vector2.ONE
+	body.add_child(back)
+
+## Veste uma roupa da loja; "" volta para a de sempre.
+func wear_outfit(name: String) -> void:
+	Sheets.dressed = name
+	body.texture = Sheets.texture(sheet)
+	Outfit.apply(self)
+
+func equip(kind: String) -> void:
+	arsenal = kind if Armas.INFO.has(kind) else "martelo"
+	move = {}
+
+## Tem arma da loja na mão?
+func fancy() -> bool:
+	return arsenal != "martelo"
+
+func is_special() -> bool:
+	return state == State.ATTACK and move.get("special", false)
+
+func sync_view() -> void:
+	super.sync_view()
+	if back == null:
+		return
+	var spots: Array = _info.get("costas", [])
+	var at: Variant = spots[body.frame] if body.frame < spots.size() else null
+	back.visible = at != null
+	if at == null:
+		return
+	var step := int(roundf(float(at[2]) / 15.0)) % 24
+	back.frame = Armas.ORDER.find(arsenal) * 24 + step
+	back.flip_h = body.flip_h
+	back.show_behind_parent = int(at[3]) == 0
+	var ox := float(_info["ox"]) + float(at[0])
+	back.position = Vector2(float(_info["w"]) - ox if body.flip_h else ox, float(_info["oy"]) + float(at[1])).round()
 
 func is_flor() -> bool:
 	return sheet in ["flor", "loba"]
@@ -315,6 +358,10 @@ func start_move(m: Dictionary) -> void:
 	hit_confirm = false
 	fired = false
 	rehit_t = 0.0
+	cast_i = 0
+	turned = false
+	if m.has("safe"):
+		invuln = maxf(invuln, float(m["safe"]))
 	super.start_move(m)
 
 # --- comandos ----------------------------------------------------------
@@ -455,7 +502,7 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 		anim_rate = clampf(pace / 96.0, 0.6, 1.3)
 
 func can_dodge() -> bool:
-	return dodge_rest <= 0.0 and height <= 0.0 and state in [State.IDLE, State.WALK, State.ATTACK] and anim != "special" and anim != "pound"
+	return dodge_rest <= 0.0 and height <= 0.0 and state in [State.IDLE, State.WALK, State.ATTACK] and not move.get("special", false) and not move.get("pound", false)
 
 ## Rola na direção do comando; parada, rola para onde está virada. Corta qualquer golpe comum.
 func start_dodge(dir: Vector2) -> void:
@@ -483,7 +530,7 @@ func _tick_dodge(delta: float) -> void:
 		play("idle")
 
 func move_in_air() -> bool:
-	return state == State.ATTACK and (move.get("air", false) or anim == "pound")
+	return state == State.ATTACK and (move.get("air", false) or move.get("pound", false))
 
 ## O chão acabou no meio de um passo ou golpe: cai. Parada ou andando, vira queda com controle no ar.
 func _slip(delta: float) -> void:
@@ -536,12 +583,12 @@ func _tick_ride(delta: float, dir: Vector2) -> void:
 			height = 0.0
 			vy = 0.0
 			landed.emit(self)
-	if anim == "ride_hit" and state == State.ATTACK:
+	if state == State.ATTACK:
 		if anim_done():
 			set_state(State.IDLE, "ride")
 	elif buf in ["attack", "strong", "toy"]:
 		buf = ""
-		start_move(RIDE_HIT)
+		start_move(RIDE_HIT.merged({"anim": Armas.PREFIX[arsenal] + "_rh"}, true) if fancy() else RIDE_HIT)
 	elif height > 0.0:
 		play("ride_jump")
 	else:
@@ -594,7 +641,7 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 			start_move(MOVES["sp_" + toy])
 		else:
 			invuln = 2.0
-			start_move(MOVES["special"])
+			start_move(Armas.get_move(arsenal, "sp") if fancy() else MOVES["special"])
 		return
 	if _take("toy"):
 		_use_toy(dir)
@@ -612,13 +659,15 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		if running and absf(vel.x) > 95.0:
 			at_m = 1
 			start_move(MOVES["dash"])
+		elif fancy():
+			start_move(Armas.get_move(arsenal, "x1"))
 		else:
 			start_move(MOVES[_next_in_route(false)])
 		return
 	if _take("strong"):
 		_face(dir)
 		_new_routes()
-		start_move(MOVES[_next_in_route(true)])
+		start_move(Armas.get_move(arsenal, "f1") if fancy() else MOVES[_next_in_route(true)])
 		return
 	if _take("jump"):
 		squat_t = 0.06
@@ -691,7 +740,7 @@ func _tick_air(delta: float, dir: Vector2, held: bool) -> void:
 		pound_hang = 0.13
 		vy = 50.0
 		vel.x *= 0.3
-		start_move(MOVES["pound"])
+		start_move(Armas.get_move(arsenal, "pd") if fancy() else MOVES["pound"])
 		return
 	_face(dir)
 	hold_frame(0 if vy > 130.0 else (1 if vy > 50.0 else (2 if vy > -50.0 else (3 if vy > -140.0 else 4))))
@@ -714,7 +763,7 @@ func _fall(delta: float, dir: Vector2) -> void:
 
 func _tick_attack(delta: float, dir: Vector2) -> void:
 	var f := frame_index()
-	if anim == "pound":
+	if move.get("pound", false):
 		pound_hang -= delta
 		if pound_hang <= 0.0 and vy > -300.0:
 			vy = -430.0
@@ -725,14 +774,15 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 			height = 0.0
 			vy = 0.0
 			vel = Vector2.ZERO
-			start_move(MOVES["pound_land"])
+			start_move(Armas.get_move(arsenal, "pl") if fancy() else MOVES["pound_land"])
 			pound_landed.emit()
 			landed.emit(self)
 		return
 	if move.get("air", false):
 		_fall(delta, dir * 0.5)
 		return
-	if anim == "special":
+	_tick_extras(delta, dir, f)
+	if move.get("special", false):
 		_tick_special(delta, dir, f)
 	elif f >= int(move.get("lunge", 0)) and f <= int(move["to"]):
 		# No carrinho o avanço perde força aos poucos.
@@ -747,6 +797,14 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 		if buf == "toy" or (armed() and toy == toy_in_use and buf in ["attack", "strong"]):
 			# Espada e pistola emendam os próprios golpes com qualquer botão de golpe.
 			nx = move["next"].get("t", "") if toy == toy_in_use else ""
+		elif fancy() and buf in ["attack", "strong"]:
+			var key := "m" if buf == "attack" else "s"
+			var id: String = {"m": "x2", "s": "f2"}[key] if move["anim"] == "dash" else move["next"].get(key, "")
+			if id != "":
+				buf = ""
+				_face(dir)
+				start_move(Armas.get_move(arsenal, id))
+				return
 		elif buf in ["attack", "strong"] and move["next"].has("m" if buf == "attack" else "s"):
 			if buf == "strong" and at_s == 0 and move["anim"] != "s1" and move["anim"] != "s2":
 				# Do médio para o forte, cada golpe leva ao forte que combina com ele.
@@ -773,8 +831,31 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 		vel = Vector2.ZERO
 		set_state(State.WALK, "walk")
 
+## O que só as armas da loja têm: efeito em certos quadros, acertar várias vezes, andar durante o golpe e o arremate.
+func _tick_extras(delta: float, dir: Vector2, f: int) -> void:
+	var list: Array = move.get("cast", [])
+	while cast_i < list.size() and f >= int(list[cast_i][0]):
+		cast_i += 1
+		casted.emit(str(list[cast_i - 1][1]))
+	if move.has("roam") and f >= mini(int(move["from"]), 2) and f <= int(move["to"]):
+		world_x += dir.x * float(move["roam"]) * delta
+		world_z += dir.y * float(move["roam"]) * 0.6 * delta
+	if move.has("rehit") and attack_active():
+		rehit_t += delta
+		if rehit_t >= float(move["rehit"]):
+			rehit_t = 0.0
+			already_hit.clear()
+	if move.has("then") and not turned and f >= int(move["then"][0]):
+		turned = true
+		move = move.merged(move["then"][1], true)
+		already_hit.clear()
+		rehit_t = -9.0             # o arremate acerta uma vez só
+
 func _tick_special(delta: float, dir: Vector2, f: int) -> void:
 	invuln = maxf(invuln, 0.2)
+	if move.has("spin") and state_t >= float(move["spin"]):
+		start_move(Armas.get_move(arsenal, "sf"))
+		return
 	if f >= int(move["from"]) and f <= int(move["to"]):
 		world_x += dir.x * 46.0 * delta
 		world_z += dir.y * 30.0 * delta

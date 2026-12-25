@@ -41,8 +41,10 @@ static func apply(actor: Actor) -> void:
 		return
 	var neon := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	var edge := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+	# O neon é da roupa clássica; com roupa da loja ele descansa.
+	var plain := who == "flor" or Sheets.dressed == ""
 	for i in PARTS[who].size():
-		neon[i + 1] = 1.0 if is_on(who, i) else 0.0
+		neon[i + 1] = 1.0 if plain and is_on(who, i) else 0.0
 		edge[i + 1] = EDGES[who][i]
 	actor.mat.set_shader_parameter("edge", edge)
 	actor.mat.set_shader_parameter("parts", load(Sheets.DIR + actor.sheet + "_pecas.png"))

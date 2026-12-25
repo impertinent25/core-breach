@@ -401,7 +401,7 @@ func _reflect_sheet(sheet: String, anim: String, t: float, flip: bool, x: float,
 	i = i % int(a["n"]) if a["loop"] else mini(i, int(a["n"]) - 1)
 	var k := Sheets.ART * grow
 	var ox := float(info["ox"])
-	_put(Sheets.texture(sheet), int(info["cols"]), int(info["rows"]), int(a["start"]) + i, flip, Vector2(ox - float(info["w"]) if flip else -ox, -float(info["oy"])) * k, k, Vector2(x, y), m, order)
+	_put(Sheets.texture(sheet), int(info["cols"]), int(info["rows"]), Sheets.frame_at(a, i), flip, Vector2(ox - float(info["w"]) if flip else -ox, -float(info["oy"])) * k, k, Vector2(x, y), m, order)
 
 func _isis_pose() -> String:
 	return POSES.get(g.player.anim, "idle")

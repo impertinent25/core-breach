@@ -125,7 +125,7 @@ func sync_view() -> void:
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
 	z_index = int(depth_y())
 	var a: Dictionary = _info["anims"][anim]
-	body.frame = int(a["start"]) + frame_index()
+	body.frame = Sheets.frame_at(a, frame_index())
 	var flip := flipped()
 	body.flip_h = flip
 	var k := Sheets.ART * grow
