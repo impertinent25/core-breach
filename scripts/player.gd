@@ -179,7 +179,8 @@ func sync_view() -> void:
 	back.visible = at != null
 	if at == null:
 		return
-	var step := int(roundf(float(at[2]) / 15.0)) % 24
+	# Na folha, a arma do quadro 0 aponta para baixo; nas costas a ponta fica para cima.
+	var step := (int(roundf(float(at[2]) / 15.0)) + 12) % 24
 	back.frame = Armas.ORDER.find(arsenal) * 24 + step
 	back.flip_h = body.flip_h
 	back.show_behind_parent = int(at[3]) == 0
@@ -280,6 +281,10 @@ func _sync_toy() -> void:
 	sel = clampi(sel, 0, bag.size() - 1)
 	toy = bag[sel]["kind"]
 	toy_uses = int(bag[sel]["uses"])
+
+## Depois de encher a mochila por fora (jogo salvo).
+func sync_bag() -> void:
+	_sync_toy()
 
 func _spend_toy() -> void:
 	if bag.is_empty():

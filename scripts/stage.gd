@@ -144,7 +144,7 @@ const GOALS := {
 	"poco": ["FECHE AS 3 VÁLVULAS", "VÁLVULAS FECHADAS! A TAMPA DO TOPO ABRIU!"],
 	"disfarce": ["ACHE OS ZUMBIS PELO ESPELHO", ""], "espelho": ["QUEBRE O ESPELHO DO CONTRA", ""], "caixinha": ["JUNTE AS 3 PEÇAS", ""],
 	"elevador": ["SUBA OS 4 ANDARES", ""], "corda": ["PROTEJA A CAIXINHA", ""], "engate": ["SOLTE O ENGATE", "TCHAU, HORDA!"]}
-const COINS_FOR_LIFE := 25
+const COINS_FOR_LIFE := 50
 ## Fileiras de moedas: [x, z, altura, quantas, passo, arco]. O arco levanta o meio da fileira.
 const COINS := [[180.0, 20.0, 0.0, 5, 18.0, 0.0], [405.0, 26.0, 0.0, 4, 20.0, 34.0], [600.0, 14.0, 0.0, 5, 18.0, 30.0], [750.0, 34.0, 0.0, 4, 20.0, 0.0],
 	[1025.0, 26.0, 0.0, 5, 20.0, 30.0], [1345.0, 38.0, 36.0, 4, 22.0, 0.0], [1512.0, 36.0, 62.0, 3, 18.0, 0.0], [1660.0, 16.0, 0.0, 5, 18.0, 30.0], [1735.0, 38.0, 36.0, 4, 22.0, 0.0],

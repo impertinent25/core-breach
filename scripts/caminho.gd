@@ -2,11 +2,11 @@ class_name Caminho
 extends RefCounted
 ## Os pontos de salvamento da fase: quando cada um é alcançado e como começar a partida dali.
 
-## [nome, onda, parede que aparece no mapa, recorte da parede]
+## [nome, onda], na mesma ordem dos quadrinhos de mapa_fase.png
 const LIST := [
-	["PARQUE LUA DOCE", 0, "parede_p0"], ["BASTIDORES DO CARROSSEL", 2, "parede0"], ["TRILHO DESGOVERNADO", 4, "parede_t1"],
-	["TORRE DA CALDA", 4, "poco"], ["TÚNEL DOS ESPELHOS", 5, "parede_e1"], ["ACHADOS E PERDIDOS", 8, "parede_a0"], ["TREM FANTASMA", 9, "tunel0"],
-	["TORRE DO PARQUE", 9, "andar1"], ["TELHADO DO BARÃO", 10, "topo"], ["CORAÇÃO DA MÁQUINA", 11, "coracao"]]
+	["PARQUE LUA DOCE", 0], ["BASTIDORES DO CARROSSEL", 2], ["TRILHO DESGOVERNADO", 4],
+	["TORRE DA CALDA", 4], ["TÚNEL DOS ESPELHOS", 5], ["ACHADOS E PERDIDOS", 8], ["TREM FANTASMA", 9],
+	["TORRE DO PARQUE", 9], ["TELHADO DO BARÃO", 10], ["CORAÇÃO DA MÁQUINA", 11]]
 
 ## O ponto mais avançado que a partida já alcançou.
 static func reached(g: Node2D) -> int:
@@ -31,7 +31,7 @@ static func start_at(g: Node2D, i: int) -> void:
 	for k in w:
 		g.talked.append(k)
 	for key: Array in [["poco", 4], ["disfarce", 5], ["espelho", 5], ["caixinha", 6], ["trem", 7], ["elevador", 8], ["virada", 9]]:
-		if i >= int(key[1]) and not (key[0] == "disfarce" and i < 5) and not (key[0] == "espelho" and i < 5):
+		if i >= int(key[1]):
 			g.scene_done[key[0]] = true
 	if i >= 3:
 		g.trilho.over = true
@@ -55,6 +55,8 @@ static func start_at(g: Node2D, i: int) -> void:
 		7, 8:
 			cam = Stage.TOWER
 	g.cam_x = cam
+	g.place = Stage.place_of(cam)
+	g.zone = Stage.ZONES[g.place][3]
 	p.world_x = cam + 100.0
 	p.world_z = 26.0
 	p.height = 0.0

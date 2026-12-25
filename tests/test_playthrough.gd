@@ -1,6 +1,7 @@
 extends SceneTree
 ## Um robô joga a fase inteira pelas mesmas entradas do jogador.
 ## godot --headless --fixed-fps 60 -s tests/test_playthrough.gd [-- --shots=pasta --cada=45 --lento --ate=segundos]
+## ARMA=foice e ROUPA=gata (variáveis de ambiente) jogam com uma arma e uma roupa da loja.
 ## --demo começa mostrando os movimentos da Isis (andar, virar, correr, pular) antes de lutar.
 ## --onda=5 começa direto naquela onda, para olhar uma cena sem jogar tudo antes.
 ## --lento imita quem está aprendendo: reage devagar, para no meio e bate com menos ritmo.
@@ -22,6 +23,7 @@ var seen: Dictionary = {}
 var moves: Dictionary = {}
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			shots = a.trim_prefix("--shots=")
@@ -37,6 +39,10 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(int(OS.get_environment("SEMENTE")) if OS.has_environment("SEMENTE") else 11)
+	if OS.has_environment("ARMA"):
+		Save.data["weapon"] = OS.get_environment("ARMA")
+	if OS.has_environment("ROUPA"):
+		Save.data["outfit"] = OS.get_environment("ROUPA")
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.bot = _bot
@@ -81,6 +87,7 @@ func _run() -> void:
 	print("derrotas vistas: ", ", ".join(seen.keys()))
 	print("golpes usados: ", ", ".join(moves.keys()))
 	print("FIM modo=%d tempo=%.0fs vidas=%d continues=%d pontos=%d sequencia=%d curados=%d" % [game.mode, game.play_time, game.lives, game.continues, game.score, game.best_hits, game.rescued])
+	print("moedas nesta partida: %d (carteira %d), pontos do mapa abertos: %d" % [game.coin_count, Save.data["wallet"], Save.data["places"]])
 	print("PLAYTHROUGH_OK" if won else "PLAYTHROUGH_FALHOU")
 	game.queue_free()
 	await process_frame
@@ -157,6 +164,11 @@ func _bot() -> Dictionary:
 			continue
 		if best == null or absf(e.world_x - p.world_x) < absf(best.world_x - p.world_x):
 			best = e
+	if best != null and still > 900 and p.ground > best.ground + 10.0:
+		# Em cima de uma peça, atirando por cima do zumbi: desce.
+		out["dir"] = Vector2(signf(best.world_x - p.world_x), signf(best.world_z - p.world_z))
+		out["run"] = true
+		return out
 	if best == null:
 		# Sem zumbi por perto: pega o que estiver no chão, quebra a caixa do caminho e segue.
 		out["dir"] = Vector2(1, 0)

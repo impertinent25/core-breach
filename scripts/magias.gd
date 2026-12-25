@@ -21,7 +21,7 @@ func cast(what: String) -> void:
 		"garras":
 			for d in [-1, 1]:
 				for i in 2:
-					_shot("fx_garra", {"mode": "reta", "dir": d, "x0": 26.0 + i * 22.0, "vx": 190.0, "life": 0.6, "dmg": 2, "knock": 180.0, "lift": 140.0, "r": 16.0, "rz": 26.0, "pierce": true, "size": 1.0, "kill": "apart", "fps": 6.0})
+					_shot("fx_garra", {"mode": "reta", "dir": d, "h": 24.0, "x0": 26.0 + i * 22.0, "vx": 190.0, "life": 0.6, "dmg": 2, "knock": 180.0, "lift": 140.0, "r": 16.0, "rz": 26.0, "pierce": true, "size": 1.0, "kill": "apart", "fps": 6.0})
 		"lua":
 			g.audio.sfx("magia")
 			_shot("fx_lua", {"mode": "reta", "x0": 34.0, "h": 24.0, "vx": 215.0, "life": 0.75, "dmg": 2, "knock": 150.0, "lift": 90.0, "r": 14.0, "rz": 14.0, "pierce": true, "kill": "apart", "fps": 8.0})

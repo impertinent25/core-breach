@@ -2,6 +2,7 @@ extends SceneTree
 ## Fotos da cena final: xvfb-run godot --rendering-driver opengl3 -s tests/foto_final.gd -- --pasta=/tmp/fotos
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	_run.call_deferred()
 
 func _run() -> void:

@@ -144,8 +144,8 @@ if os.environ.get("FIOS"):                                  # vários processos 
         return _passes(*a, **k)
 
 
-def strip(doll, poses, cw, ch, ox, oy, own_sq):
-    """Renderiza uma fileira de poses e devolve a imagem pronta."""
+def montar(doll, poses, cw, ox, oy, own_sq):
+    """Põe os bonecos de uma fileira em cena e anota onde fica a arma nas costas de cada um."""
     build = gd.DOLLS[doll][0]
     pixfin.clear()
     F = []
@@ -155,6 +155,13 @@ def strip(doll, poses, cw, ch, ox, oy, own_sq):
         d.base_faces = F
         d.anchor = None
         build(d, {a: b for a, b in p.items() if own_sq or a != "sq"})
+        ANCHORS.append(anchor(d, i * cw + ox, oy))
+    return F
+
+
+def strip(doll, poses, cw, ch, ox, oy, own_sq):
+    """Renderiza uma fileira de poses e devolve a imagem pronta."""
+    F = montar(doll, poses, cw, ox, oy, own_sq)
     W = len(poses) * cw
     nu, l, de = reduce(*passes(W, ch, W * Q / 2 * U, -ch * Q / 2 * U, W * Q * U))
     n = len(poses)
@@ -195,7 +202,8 @@ def chave(p):
     return json.dumps({k: [round(x, 1) + 0.0 for x in v] if isinstance(v, (tuple, list)) else round(v, 2) + 0.0 if isinstance(v, float) else v for k, v in sorted(q.items())})
 
 
-def build(name, only=None):
+def quadros(name, only=None):
+    """Quadros a desenhar e a ficha de cada animação."""
     doll, anims, cw, ch, ox, oy, cols, own = SHEETS[name]
     A = anims()
     if only:
@@ -216,6 +224,23 @@ def build(name, only=None):
         if seq != list(range(seq[0], seq[0] + len(seq))):
             meta[k]["seq"] = seq
         meta[k]["start"] = seq[0]
+    return frames, meta
+
+
+def costas(name="isis"):
+    """Refaz só os pontos da arma nas costas, sem desenhar nada."""
+    doll, _, cw, _, ox, oy, cols, own = SHEETS[name]
+    frames, _ = quadros(name)
+    for r in range(0, len(frames), cols):
+        montar(doll, frames[r:r + cols], cw, ox, oy, own)
+    info = json.load(open(f"{OUT}/{name}.json"))
+    info["costas"] = ANCHORS[-len(frames):]
+    json.dump(info, open(f"{OUT}/{name}.json", "w"))
+
+
+def build(name, only=None):
+    doll, _, cw, ch, ox, oy, cols, own = SHEETS[name]
+    frames, meta = quadros(name, only)
     rows = -(-len(frames) // cols)
     sheet = np.zeros((rows * ch, cols * cw, 4), np.uint8)
     parts = np.zeros((rows * ch, cols * cw), np.uint8)
@@ -223,10 +248,10 @@ def build(name, only=None):
         part = frames[r * cols:(r + 1) * cols]
         sheet[r * ch:(r + 1) * ch, :len(part) * cw], parts[r * ch:(r + 1) * ch, :len(part) * cw] = strip(doll, part, cw, ch, ox, oy, own)
         print(name, r + 1, "/", rows, flush=True)
-    costas = ANCHORS[-len(frames):]
+    presas = ANCHORS[-len(frames):]
     info = {"cols": cols, "rows": rows, "w": cw, "h": ch, "ox": ox, "oy": oy, "anims": meta}
-    if any(costas):
-        info["costas"] = costas
+    if any(presas):
+        info["costas"] = presas
     if name in NECK:
         info["neck"] = NECK[name]
     # Folha de peças: o vermelho guarda o número da peça de roupa de cada pixel (vezes 40).
@@ -268,6 +293,9 @@ def roupa(nome, so=None):
 
 
 if __name__ == "__main__":
+    if "--costas" in sys.argv:
+        costas()
+        sys.exit()
     only = next((a[5:].split(",") for a in sys.argv if a.startswith("--so=")), None)
     vestidas = [a[8:] for a in sys.argv if a.startswith("--roupa=")]
     if vestidas:                                            # --roupa=bailarina ou --roupa=todas; o que já existe é pulado

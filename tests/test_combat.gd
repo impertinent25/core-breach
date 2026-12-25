@@ -8,6 +8,7 @@ var game: Node
 var isis: Player
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	call_deferred("_run")
 
 func check(ok: bool, what: String) -> void:

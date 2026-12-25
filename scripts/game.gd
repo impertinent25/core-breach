@@ -133,6 +133,7 @@ var hud: Hud
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.load_all()
+	Save.use(Settings.slot)
 	_setup_input()
 	Input.joy_connection_changed.connect(_on_joy)
 	using_pad = not Input.get_connected_joypads().is_empty()
@@ -168,7 +169,7 @@ func _ready() -> void:
 	flor = Companion.new()
 	flor.setup(34.0, 32.0)
 	world.add_child(flor)
-	dress()
+	wear_saved()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
 	flor.moon_hit.connect(_on_moon_hit)
@@ -733,7 +734,10 @@ func _physics_process(delta: float) -> void:
 	match mode:
 		Mode.TITLE:
 			# O menu principal é da HUD (ver Hud._title_input); aqui as duas só ficam à vontade.
-			_idle_all(delta)
+			if hud.telas.screen == "armas":
+				_tick_shop(delta)
+			else:
+				_idle_all(delta)
 			if bot.is_valid() and confirm:
 				start_game()
 		Mode.TALK:
@@ -742,6 +746,8 @@ func _physics_process(delta: float) -> void:
 		Mode.PLAY:
 			play_time += delta
 			_tick_play(delta, pad)
+			if mode == Mode.PLAY:
+				_tick_save(delta)
 		Mode.CLEAR:
 			_idle_all(delta)
 			if confirm and mode_t > 1.2 and mode_t < Hud.REVEAL:
@@ -758,7 +764,7 @@ func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused and hud.screen == "":
+	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused and hud.telas.screen == "":
 		get_tree().paused = true
 		hud.open_menu()
 		get_viewport().set_input_as_handled()
@@ -802,22 +808,152 @@ func dress() -> void:
 	Outfit.apply(player)
 	Outfit.apply(flor)
 
-## Na tela de roupas as duas vêm para a frente, em tamanho grande.
-func show_wardrobe(on: bool) -> void:
-	player.grow = 2.4 if on else 1.0
-	flor.grow = 2.4 if on else 1.0
-	player.world_x = 44.0 if on else 64.0
-	player.world_z = 6.0 if on else 24.0
-	flor.world_x = 104.0 if on else 34.0
-	flor.world_z = 4.0 if on else 32.0
-	flor.facing = -1 if on else 1
+## Roupa e arma do jogo salvo.
+func wear_saved() -> void:
+	player.wear_outfit(Save.data["outfit"])
+	player.equip(Save.data["weapon"])
+	dress()
+
+## Nas telas da loja elas vêm para a frente, em tamanho grande: "roupas", "armas" ou "" para voltar ao menu.
+func show_stage(what: String) -> void:
+	for s in shots:
+		s["node"].queue_free()
+	shots.clear()
+	var big := {"roupas": 2.4, "armas": 1.6}
+	player.grow = big.get(what, 1.0)
+	flor.grow = 2.4 if what == "roupas" else 1.0
+	flor.visible = what != "armas"
+	player.world_x = {"roupas": 44.0, "armas": 58.0}.get(what, 64.0)
+	player.world_z = {"roupas": 6.0, "armas": 14.0}.get(what, 24.0)
+	player.height = 0.0
+	player.vy = 0.0
+	player.vel = Vector2.ZERO
+	player.facing = 1
+	player.set_state(Actor.State.IDLE, "idle")
+	flor.world_x = 104.0 if what == "roupas" else 34.0
+	flor.world_z = 4.0 if what == "roupas" else 32.0
+	flor.facing = -1 if what == "roupas" else 1
+	if what != "armas":
+		player.wear_outfit(Save.data["outfit"])
+	player.equip(Save.data["weapon"])
 	player.sync_view()
 	flor.sync_view()
+
+## Na loja de armas a Isis mostra os combos de verdade, com os efeitos.
+func _tick_shop(delta: float) -> void:
+	player.tick(delta, hud.telas.demo_pad(delta))
+	# Volta para o lugar dela quando o golpe acaba.
+	if player.state != Actor.State.ATTACK:
+		player.world_x = lerpf(player.world_x, 58.0, minf(1.0, delta * 8.0))
+	player.world_x = clampf(player.world_x, 30.0, 96.0)
+	player.world_z = lerpf(player.world_z, 14.0, minf(1.0, delta * 8.0))
+	player.facing = 1 if player.state != Actor.State.ATTACK else player.facing
+	_tick_shots(delta)
+	player.sync_view()
+
+# --- progresso ---------------------------------------------------------------
+
+## Ponto de salvamento mais longe desta partida; -1 antes de começar.
+var point: int = -1
+var save_t: float = 0.0
+## Moedas de prêmio por terminar a fase.
+var prize: int = 0
+
+## Começa no ponto i. Com resume, volta com a vida, os pontos e a mochila que a Isis tinha.
+func start_from(i: int, resume: bool) -> void:
+	if mode != Mode.TITLE:
+		return
+	var run: Dictionary = Save.data["run"].duplicate(true)
+	if i == 0:
+		start_game()
+	else:
+		_roll_events()
+		Caminho.start_at(self, i)
+		_set_mode(Mode.PLAY)
+		go_timer = 2.0
+		hud.curtain = 1.3
+		_area_music()
+		_show_banner(Caminho.LIST[i][0])
+	if resume:
+		_restore(run)
+	point = i
+	_snapshot()
+	Save.store()
+
+func _snapshot() -> void:
+	Save.data["places"] = maxi(int(Save.data["places"]), point + 1)
+	Save.data["best"] = maxi(int(Save.data["best"]), score)
+	var bag: Array = []
+	for b in player.bag:
+		bag.append({"kind": b["kind"], "uses": b["uses"]})
+	Save.data["run"] = {"at": point, "score": score, "lives": maxi(lives, 1), "hp": maxi(player.hp, 1), "meter": player.meter, "coins": coin_count, "stars": star_count,
+		"continues": continues, "best_hits": best_hits, "rescued": rescued, "time": play_time, "bag": bag}
+
+func _restore(run: Dictionary) -> void:
+	score = int(run["score"])
+	lives = maxi(int(run["lives"]), 1)
+	player.hp = clampi(int(run["hp"]), player.max_hp / 2, player.max_hp)
+	player.meter = mini(int(run["meter"]), Player.METER_MAX)
+	coin_count = int(run["coins"])
+	star_count = mini(int(run["stars"]), Stage.STAR_TOTAL)
+	continues = int(run["continues"])
+	best_hits = int(run["best_hits"])
+	rescued = int(run["rescued"])
+	play_time = float(run["time"])
+	for b in run["bag"]:
+		player.give_toy(b["kind"])
+		player.bag[-1]["uses"] = mini(int(b["uses"]), int(player.bag[-1]["uses"]))
+	player.sync_bag()
+
+## Chegou num ponto novo? Salva a partida dali. Entre um ponto e outro só as moedas vão sendo gravadas.
+func _tick_save(delta: float) -> void:
+	Save.data["time"] += delta
+	if player.dead or player.gone:
+		return
+	var at := Caminho.reached(self)
+	if at > point and point >= 0:
+		point = at
+		_snapshot()
+		Save.store()
+		_show_banner("PROGRESSO SALVO: " + str(Caminho.LIST[at][0]))
+		audio.sfx("energia", 0.0)
+	save_t += delta
+	if save_t > 10.0:
+		save_t = 0.0
+		if Save.dirty:
+			Save.store()
+
+func save_now() -> void:
+	Save.data["best"] = maxi(int(Save.data["best"]), score)
+	Save.store()
+
+func back_to_menu() -> void:
+	save_now()
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud != null:
+		save_now()
+
+func earn(n: int) -> void:
+	Save.earn(n)
+	for i in n:
+		coin_count += 1
+		if coin_count % Stage.COINS_FOR_LIFE == 0:
+			lives += 1
+			audio.sfx("energia", 0.0)
+			_show_banner("%d MOEDAS: VIDA EXTRA!" % coin_count)
+	coin_pop = 0.25
 
 func _begin_play() -> void:
 	audio.say("isis", "v_isis_inicio")
 	_set_mode(Mode.PLAY)
 	go_timer = 2.0
+	if point < 0:
+		point = 0
+		_snapshot()
+		Save.store()
 
 func _idle_all(delta: float) -> void:
 	player.anim_t += delta
@@ -829,7 +965,7 @@ func _idle_all(delta: float) -> void:
 		player.vel = Vector2.ZERO
 		player.play("idle")
 	player.sync_view()
-	if hud.screen == "roupas":
+	if hud.telas.screen == "roupas":
 		flor.anim_t += delta
 		flor.play("idle")
 	else:
@@ -1118,6 +1254,12 @@ func _separate(delta: float) -> void:
 
 func _finish_stage() -> void:
 	score += lives * 1000
+	prize = 50 + lives * 5
+	Save.earn(prize)
+	Save.data["clears"] += 1
+	Save.data["best"] = maxi(int(Save.data["best"]), score)
+	Save.data["run"] = {}
+	Save.store()
 	audio.sfx("vitoria", 0.0)
 	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
 	audio.play_music("tema_menu")
@@ -1223,6 +1365,10 @@ func _on_died(e: Enemy) -> void:
 		# Uma fruta só por zumbi, valendo o que ele dava antes: menos coisa caindo na tela.
 		_add_item("fruta", e.world_x, e.world_z, e.height + e.body_height * 0.5)
 		items[-1]["value"] = int(e.info["fruit"])
+	# Moedas para a loja: uma por zumbi, um punhado por chefe.
+	for i in 5 if e.info.get("boss", false) else 1:
+		_add_item("moeda", e.world_x, e.world_z, e.height + e.body_height * 0.5)
+		items[-1]["value"] = 3 if e.info.get("boss", false) else 1
 
 func _bury() -> void:
 	var kept: Array[Enemy] = []
@@ -1746,13 +1892,18 @@ func _add_item(kind: String, x: float, z: float, h: float) -> void:
 	if kind == "fruta":
 		s = Sheets.sprite("frutas")
 		s.frame = randi() % 4
+	elif kind == "moeda":
+		s = Sprite2D.new()
+		s.texture = preload("res://assets/stage/moeda.png")
+		s.hframes = 8
+		s.scale = Vector2(Sheets.ART, Sheets.ART)
 	elif kind == "maca":
 		s = Sheets.sprite("item_maca")
 	else:
 		s = Sheets.sprite("brinquedos")
 		s.frame = int(Player.TOYS[kind]["icon"])
 	world.add_child(s)
-	items.append({"g": player.ground if player.ground > 60.0 else 0.0, "node": s, "kind": kind, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "h": h, "v": 130.0, "vx": randf_range(-40.0, 40.0) if kind == "fruta" else 0.0, "t": 0.0})
+	items.append({"g": player.ground if player.ground > 60.0 else 0.0, "node": s, "kind": kind, "x": x, "z": clampf(z, Actor.Z_MIN, Actor.Z_MAX), "h": h, "v": 130.0, "vx": randf_range(-40.0, 40.0) if kind in ["fruta", "moeda"] else 0.0, "t": 0.0})
 
 func _tick_items(delta: float) -> void:
 	for it in items.duplicate():
@@ -1775,13 +1926,16 @@ func _tick_items(delta: float) -> void:
 		var d := Vector2(player.world_x - it["x"], player.world_z - it["z"])
 		var alive := not player.dead and not player.gone
 		# As frutas correm para a Isis quando ela chega perto.
-		if it["kind"] == "fruta" and alive and it["t"] > 0.45:
+		var flies: bool = it["kind"] in ["fruta", "moeda"]
+		if flies and alive and it["t"] > 0.45:
 			var pull := d.normalized() * minf(d.length(), (150.0 + it["t"] * 160.0) * delta)
 			it["x"] += pull.x
 			it["z"] += pull.y
 		var node: Sprite2D = it["node"]
 		var y := _ground_y(it["z"], it["g"])
-		var bob := sin(it["t"] * 5.0) * 1.5 if it["kind"] != "fruta" else 0.0
+		var bob := sin(it["t"] * 5.0) * 1.5 if not flies else 0.0
+		if it["kind"] == "moeda":
+			node.frame = int(clock * 10.0) % 8
 		node.position = Sheets.snap(Vector2(it["x"], y - 8.0 - float(it["h"]) + bob))
 		node.z_index = _order(it["z"])
 		var close: bool = absf(d.x) < 14.0 and absf(d.y) < 11.0 and absf(up - player.ground - player.height - 8.0) < 34.0
@@ -1789,12 +1943,16 @@ func _tick_items(delta: float) -> void:
 			_pick(it)
 			node.queue_free()
 			items.erase(it)
-		elif it["kind"] == "fruta" and it["t"] > 12.0:
+		elif flies and it["t"] > 12.0:
 			node.queue_free()
 			items.erase(it)
 
 func _pick(it: Dictionary) -> void:
 	var kind: String = it["kind"]
+	if kind == "moeda":
+		earn(int(it["value"]))
+		audio.sfx("fruta", 0.08, COIN_DB)
+		return
 	if kind == "fruta":
 		var before := player.meter
 		player.meter = mini(player.meter + int(it.get("value", 1)), Player.METER_MAX)
@@ -2140,18 +2298,14 @@ const COIN_DB := -8.0
 func _tick_course(delta: float) -> void:
 	coin_pop = maxf(coin_pop - delta, 0.0)
 	for d in _sweep(coins, Vector2(8, 8), 10.0, 14.0):
-		coin_count += 1
-		coin_pop = 0.25
+		earn(1)
 		score += 30
 		audio.sfx("fruta", 0.08, COIN_DB)
 		if fx.size() < FX_BUDGET:
 			_add_fx("fx_star", d["at"].x, d["at"].y, 500, {"fps": 8.0, "life": 0.35, "vy": -40.0})
-		if coin_count % Stage.COINS_FOR_LIFE == 0:
-			lives += 1
-			audio.sfx("energia", 0.0)
-			_show_banner("%d MOEDAS: VIDA EXTRA!" % coin_count)
 	for d in _sweep(stars, Vector2(13, 12), 7.0, 17.0):
 		star_count += 1
+		earn(10)
 		score += 1000
 		audio.sfx("energia", 0.0)
 		_strip("fx_ring", d["at"].x, d["at"].y + 8.0, 499, 10.0)

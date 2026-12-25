@@ -6,6 +6,7 @@ var game: Node2D
 var input := {"dir": Vector2.ZERO}
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	_run.call_deferred()
 
 func _run() -> void:

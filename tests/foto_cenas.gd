@@ -6,6 +6,7 @@ var game: Node2D
 var dir := "/tmp"
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	_run.call_deferred()
 
 func _shot(nome: String) -> void:

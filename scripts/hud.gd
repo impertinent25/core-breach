@@ -37,6 +37,7 @@ func _ready() -> void:
 	star = load("res://assets/stage/estrela.png")
 	factory = load("res://assets/stage/fabrica.png")
 	factory_window = load("res://assets/stage/fabrica_janela.png")
+	telas = Telas.new(self)
 
 ## Vida e pontos com reação: um rastro claro mostra o dano que acabou de entrar e o placar dá um pulinho.
 var hp_trail: float = 1.0
@@ -48,8 +49,10 @@ var hp_seen: int = 0
 
 func _process(delta: float) -> void:
 	clock += delta
+	curtain = maxf(curtain - delta * 1.4, 0.0)
 	if game == null or game.player == null:
 		return
+	telas.tick(delta)
 	var ratio: float = float(game.player.hp) / float(game.player.max_hp)
 	if game.player.hp < hp_seen:
 		hurt_pop = 0.35
@@ -66,7 +69,7 @@ func _process(delta: float) -> void:
 
 # --- pausa: volume e controle ---------------------------------------------
 
-const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO", "SAIR DO JOGO"]
+const MENU := ["CONTINUAR", "MÚSICA", "EFEITOS", "VOZES", "CONFIGURAR CONTROLE", "CONTROLE PADRÃO", "VOLTAR AO MENU", "SAIR DO JOGO"]
 ## Ordem em que a configuração pede os botões, com o nome mostrado na tela.
 const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", "PULAR"], ["toy", "BRINQUEDO"], ["special", "ESPECIAL"], ["run", "ESQUIVAR E CORRER"], ["pause", "PAUSA"]]
 
@@ -83,99 +86,16 @@ func _close_menu() -> void:
 	Settings.save()
 	get_tree().paused = false
 
-# --- menu principal e roupas ----------------------------------------------
-
-const MAIN := ["JOGAR", "ROUPAS", "COMO JOGAR", "OPÇÕES", "SAIR"]
-
-var main_i: int = 0
-## Tela aberta por cima do menu principal: "" nenhuma, "roupas" ou "ajuda".
-var screen: String = ""
-var wear_i: int = 0
-
-## Linhas da tela de roupas: [personagem, peça] para cada peça, depois luz e voltar.
-func _wear_rows() -> Array:
-	var rows: Array = []
-	for who in ["isis", "flor"]:
-		for i in Outfit.PARTS[who].size():
-			rows.append([who, i])
-		rows.append([who, -1])
-	rows.append(["luz", 0])
-	rows.append(["voltar", 0])
-	return rows
-
-func _title_input(event: InputEvent) -> bool:
-	var ok := event.is_action_pressed("attack") or event.is_action_pressed("jump")
-	var up := event.is_action_pressed("move_up")
-	var down := event.is_action_pressed("move_down")
-	var side := 0
-	if event.is_action_pressed("move_right"):
-		side = 1
-	elif event.is_action_pressed("move_left"):
-		side = -1
-	if not (ok or up or down or side != 0 or event.is_action_pressed("strong")):
-		return false
-	if screen == "ajuda":
-		screen = ""
-		game.audio.sfx("menu", 0.0)
-	elif screen == "roupas":
-		var rows := _wear_rows()
-		if up or down:
-			wear_i = posmod(wear_i + (1 if down else -1), rows.size())
-			game.audio.sfx("menu", 0.0)
-		elif event.is_action_pressed("strong"):
-			_leave_wardrobe()
-		elif ok or side != 0:
-			var row: Array = rows[wear_i]
-			match row[0]:
-				"voltar":
-					_leave_wardrobe()
-				"luz":
-					Settings.light = posmod(Settings.light + (side if side != 0 else 1), Outfit.LIGHTS.size())
-				_:
-					if row[1] < 0:
-						# Liga tudo; se já está tudo ligado, volta para a roupa de sempre.
-						var all_on := true
-						for i in Outfit.PARTS[row[0]].size():
-							all_on = all_on and Outfit.is_on(row[0], i)
-						Outfit.set_all(row[0], not all_on)
-					else:
-						Outfit.toggle(row[0], row[1])
-			if screen == "roupas":
-				game.audio.sfx("pega", 0.0)
-				game.dress()
-	elif up or down:
-		main_i = posmod(main_i + (1 if down else -1), MAIN.size())
-		game.audio.sfx("menu", 0.0)
-	elif ok:
-		match main_i:
-			0:
-				game.start_game()
-			1:
-				screen = "roupas"
-				wear_i = 0
-				game.show_wardrobe(true)
-			2:
-				screen = "ajuda"
-			3:
-				get_tree().paused = true
-				open_menu()
-			4:
-				Settings.save()
-				get_tree().quit()
-		game.audio.sfx("pega", 0.0)
-	return true
-
-func _leave_wardrobe() -> void:
-	screen = ""
-	Settings.save()
-	game.show_wardrobe(false)
-	game.audio.sfx("menu", 0.0)
+## Menu principal, loja e mapa (ver Telas).
+var telas: Telas
+## Cortina que abre devagar quando a partida começa no meio da fase.
+var curtain: float = 0.0
 
 func _input(event: InputEvent) -> void:
 	if not get_tree().paused:
 		if game.mode == 0:
 			game._input(event)      # quem aperta primeiro decide as dicas: teclado ou controle
-		if game.mode == 0 and _title_input(event):
+		if game.mode == 0 and telas.input(event):
 			get_viewport().set_input_as_handled()
 			queue_redraw()
 		return
@@ -206,7 +126,14 @@ func _input(event: InputEvent) -> void:
 				Settings.save()
 				game.audio.sfx("pega", 0.0)
 			6:
+				if game.mode == 0:
+					_close_menu()
+				else:
+					Settings.save()
+					game.back_to_menu()
+			7:
 				Settings.save()
+				game.save_now()
 				get_tree().quit()
 	else:
 		return
@@ -256,7 +183,7 @@ func _draw_menu() -> void:
 		return
 	PixelFont.centered(self, 40, "PAUSA", GOLD, 3)
 	for i in MENU.size():
-		var y := 78 + i * 18
+		var y := 72 + i * 17
 		var on := i == menu_i
 		var color := GOLD if on else CREAM
 		if on:
@@ -289,6 +216,12 @@ func _bar(pos: Vector2, w: float, h: float, ratio: float, color: Color) -> void:
 	draw_rect(Rect2(pos, Vector2(fill, 2)), color.lightened(0.4))
 
 func _portrait(i: int, pos: Vector2) -> void:
+	if i == 0 and Sheets.dressed != "":
+		# Com roupa da loja, o retrato sai da própria folha: a cabeça do primeiro quadro.
+		var m := Sheets.meta("isis")
+		draw_rect(Rect2(pos, Vector2(48, 48)), Color("5a3a78"))
+		draw_texture_rect_region(Sheets.texture("isis"), Rect2(pos, Vector2(48, 48)), Rect2(float(m["ox"]) - 24.0, float(m["oy"]) - 74.0, 48, 48))
+		return
 	draw_texture_rect_region(portraits, Rect2(pos, Vector2(48, 48)), Rect2(i * 48, 0, 48, 48))
 
 func _dim(a: float) -> void:
@@ -297,7 +230,7 @@ func _dim(a: float) -> void:
 func _draw() -> void:
 	match game.mode:
 		0:
-			_draw_title()
+			telas.draw()
 		1:
 			_draw_talk()
 		2:
@@ -310,6 +243,8 @@ func _draw() -> void:
 			PixelFont.centered(self, 130, "A ISIS E A MARIA FLOR PRECISAM DESCANSAR", CREAM)
 			if _blink():
 				PixelFont.centered(self, 160, game.label("attack") + " PARA CONTINUAR DAQUI", GOLD)
+	if curtain > 0.0:
+		_dim(smoothstep(0.0, 1.0, minf(curtain, 1.0)))
 	if get_tree().paused:
 		_draw_menu()
 	elif game.banner_t > 0.0 and game.mode != 1:
@@ -323,28 +258,8 @@ func _draw() -> void:
 		draw_rect(r, Color(PINK, k))
 		PixelFont.centered(self, r.position.y + 2.0, game.banner, Color(CREAM, k))
 
-func _draw_title() -> void:
-	if screen == "roupas":
-		_draw_wardrobe()
-		return
-	_dim(0.55)
-	if screen == "ajuda":
-		_draw_help()
-		return
-	var bob := roundf(sin(clock * 2.0) * 2.0)
-	draw_texture(logo, Vector2(90, 14 + bob))
-	PixelFont.centered(self, 124, "ISIS E MARIA FLOR CONTRA OS ZUMBIS FOFINHOS", Color("ffd0e2"))
-	_box(Rect2(176, 142, 128, 94), Color("2b2036"), CREAM)
-	for i in MAIN.size():
-		var y := 148 + i * 17
-		var on := i == main_i
-		if on:
-			draw_rect(Rect2(180, y - 1, 120, 15), PINK)
-			PixelFont.draw(self, Vector2(186, y), ">", GOLD)
-		PixelFont.draw(self, Vector2(200, y), MAIN[i], GOLD if on else CREAM)
-	PixelFont.centered(self, 246, "%s ESCOLHE   %s: PAUSA E VOLUME" % [game.label("attack"), game.label("pause")], Color("b9a8c9"))
-
 func _draw_help() -> void:
+	_dim(0.55)
 	_box(Rect2(70, 24, 340, 222), Color("2b2036"), CREAM)
 	PixelFont.centered(self, 30, "COMO JOGAR", GOLD, 2)
 	var pad: bool = game.using_pad
@@ -365,44 +280,6 @@ func _draw_help() -> void:
 	PixelFont.centered(self, 200, "A MARIA FLOR AJUDA SOZINHA E UIVA QUANDO APERTA.", TEAL)
 	if _blink():
 		PixelFont.centered(self, 226, "%s PARA VOLTAR" % game.label("attack"), GOLD)
-
-## Roupas: as duas ficam à esquerda, em tamanho grande, e mudam na hora.
-func _draw_wardrobe() -> void:
-	draw_rect(Rect2(214, 0, 266, H), Color(INK, 0.88))
-	draw_rect(Rect2(212, 0, 2, H), CREAM)
-	PixelFont.draw(self, Vector2(228, 8), "ROUPAS", GOLD, 2)
-	var rows := _wear_rows()
-	var y := 34
-	var last := ""
-	for i in rows.size():
-		var row: Array = rows[i]
-		var who: String = row[0]
-		if Outfit.PARTS.has(who) and who != last:
-			PixelFont.draw(self, Vector2(228, y), Outfit.NAMES[who], TEAL)
-			y += 14
-		last = who
-		if who in ["luz", "voltar"] and last != "x":
-			y += 4
-		var on := i == wear_i
-		var color := GOLD if on else CREAM
-		if on:
-			draw_rect(Rect2(224, y - 1, 246, 14), Color("5a3a78"))
-			PixelFont.draw(self, Vector2(228, y), ">", GOLD)
-		if who == "voltar":
-			PixelFont.draw(self, Vector2(242, y), "VOLTAR", color)
-		elif who == "luz":
-			PixelFont.draw(self, Vector2(242, y), "COR DA LUZ", color)
-			draw_rect(Rect2(370, y + 1, 12, 10), INK)
-			draw_rect(Rect2(371, y + 2, 10, 8), Outfit.light())
-			PixelFont.draw(self, Vector2(388, y), str(Outfit.LIGHTS[Settings.light][0]), color)
-		elif row[1] < 0:
-			PixelFont.draw(self, Vector2(242, y), "TUDO NEON / TUDO NORMAL", color)
-		else:
-			PixelFont.draw(self, Vector2(242, y), str(Outfit.PARTS[who][row[1]]), color)
-			var neon := Outfit.is_on(who, row[1])
-			PixelFont.draw(self, Vector2(388, y), "NEON" if neon else "NORMAL", Outfit.light() if neon else Color("b9a8c9"))
-		y += 14
-	PixelFont.draw(self, Vector2(228, 254), "%s: TROCAR   %s: VOLTAR" % [game.label("attack"), game.label("strong")], Color("b9a8c9"))
 
 func _draw_status() -> void:
 	var p: Player = game.player
@@ -484,10 +361,13 @@ func _draw_status() -> void:
 
 ## Moedas, estrelas de luz e a tarefa do lugar, sempre no mesmo canto.
 func _draw_goal() -> void:
-	draw_rect(Rect2(5, 58, 74, 18), Color(INK, 0.6))
+	draw_rect(Rect2(5, 58, 74, 20), Color(INK, 0.6))
 	var lift := 2.0 if game.coin_pop > 0.12 else 0.0
 	draw_texture_rect_region(coin, Rect2(6, 55 - lift, 24, 24), Rect2((int(clock * 8.0) % 8) * 24, 0, 24, 24))
-	PixelFont.draw(self, Vector2(30, 61), "%d/%d" % [game.coin_count % Stage.COINS_FOR_LIFE, Stage.COINS_FOR_LIFE], GOLD if game.coin_pop > 0.0 else CREAM)
+	PixelFont.draw(self, Vector2(30, 60), str(int(Save.data["wallet"])), GOLD if game.coin_pop > 0.0 else CREAM)
+	# Risquinho embaixo: quanto falta para a vida extra.
+	draw_rect(Rect2(30, 73, 44, 2), Color("43324c"))
+	draw_rect(Rect2(30, 73, roundf(44.0 * (game.coin_count % Stage.COINS_FOR_LIFE) / Stage.COINS_FOR_LIFE), 2), TEAL)
 	if game.star_count > 0:
 		for i in Stage.STAR_TOTAL:
 			draw_texture_rect_region(star, Rect2(84 + i * 18, 57, 20, 18), Rect2(0, 0, 40, 36), Color.WHITE if i < game.star_count else Color(0.12, 0.08, 0.22, 0.8))
@@ -615,14 +495,14 @@ func _draw_clear() -> void:
 	PixelFont.draw(self, Vector2(147 - PixelFont.width("MUITO BEM!") * 3 / 2, 16), "MUITO BEM!", GOLD, 3)
 	_mid(58, "O PARQUE ESTÁ LIVRE DOS CAPANGAS.", CREAM)
 	_mid(72, "A MAMÃE ESPERA NA FÁBRICA!", CREAM)
-	var rows := [["PONTOS", "%06d" % game.score], ["MAIOR SEQUÊNCIA", str(game.best_hits)], ["VISITANTES CURADOS", str(game.rescued)], ["MOEDAS E ESTRELAS", "%d E %d/%d" % [game.coin_count, game.star_count, Stage.STAR_TOTAL]],
+	var rows := [["PONTOS", "%06d" % game.score], ["MAIOR SEQUÊNCIA", str(game.best_hits)], ["VISITANTES CURADOS", str(game.rescued)], ["MOEDAS (PRÊMIO: %d)" % game.prize, "%d" % (game.coin_count + game.prize)], ["ESTRELAS", "%d/%d" % [game.star_count, Stage.STAR_TOTAL]],
 		["TEMPO", "%d:%02d" % [int(game.play_time) / 60, int(game.play_time) % 60]]]
 	for k in rows.size():
-		PixelFont.draw(self, Vector2(40, 90 + k * 13), rows[k][0], TEAL)
-		PixelFont.draw(self, Vector2(190, 90 + k * 13), rows[k][1], CREAM)
+		PixelFont.draw(self, Vector2(40, 88 + k * 11), rows[k][0], TEAL)
+		PixelFont.draw(self, Vector2(190, 88 + k * 11), rows[k][1], CREAM)
 	_mid(156, "CONTINUA...", GOLD)
 	if _blink() and t > REVEAL + 1.2:
-		_mid(169, game.label("attack") + " PARA JOGAR DE NOVO", CREAM)
+		_mid(169, game.label("attack") + ": VOLTAR AO MENU", CREAM)
 
 ## Texto centrado no quadro do placar final.
 func _mid(y: float, text: String, color: Color) -> void:
@@ -637,7 +517,7 @@ func _caption(text: String) -> void:
 func _pose(sheet: String, anim: String, at: Vector2, a: float) -> void:
 	var m := Sheets.meta(sheet)
 	var an: Dictionary = m["anims"][anim]
-	var f := int(an["start"]) + int(game.clock * float(an["fps"])) % int(an["n"])
+	var f := Sheets.frame_at(an, int(game.clock * float(an["fps"])) % int(an["n"]))
 	var cell := Vector2(m["w"], m["h"])
 	var from := Vector2(f % int(m["cols"]), f / int(m["cols"])) * cell
 	draw_texture_rect_region(Sheets.texture(sheet), Rect2(at - Vector2(m["ox"], m["oy"]), cell), Rect2(from, cell), Color(1, 1, 1, a))

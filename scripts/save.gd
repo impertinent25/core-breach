@@ -15,8 +15,11 @@ static func blank() -> Dictionary:
 	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
 		"places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
+## Começo do nome dos arquivos; o teste usa outro.
+static var base: String = "user://jogo"
+
 static func _path(i: int) -> String:
-	return "user://jogo%d.json" % (i + 1)
+	return "%s%d.json" % [base, i + 1]
 
 static func _parse(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):

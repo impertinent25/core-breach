@@ -16,6 +16,8 @@ static var pad: Dictionary = {}
 ## Roupa neon: personagem -> lista de peças ligadas (ver Outfit). light é a cor da luz.
 static var outfit: Dictionary = {}
 static var light: int = 0
+## Último espaço de jogo salvo usado (ver Save).
+static var slot: int = 0
 
 static func load_all() -> void:
 	var f := ConfigFile.new()
@@ -32,6 +34,7 @@ static func load_all() -> void:
 	if worn is Dictionary:
 		outfit = worn
 	light = int(f.get_value("roupa", "luz", 0))
+	slot = clampi(int(f.get_value("jogo", "espaco", 0)), 0, Save.SLOTS - 1)
 
 static func save() -> void:
 	var f := ConfigFile.new()
@@ -42,6 +45,7 @@ static func save() -> void:
 	f.set_value("controle", "botoes", pad)
 	f.set_value("roupa", "pecas", outfit)
 	f.set_value("roupa", "luz", light)
+	f.set_value("jogo", "espaco", slot)
 	f.save(PATH)
 
 ## Volume em decibéis: cada passo muda pouco no alto e mais perto do zero, como o ouvido espera.
