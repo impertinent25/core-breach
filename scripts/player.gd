@@ -39,8 +39,8 @@ const MOVES := {
 	"w2": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
 	# Armas: tiro para cima da pistola e os especiais de cada uma (gastam a energia das frutas).
 	"w3": {"anim": "w1", "from": 99, "to": 1, "cancel": 2, "fire": 1, "step": 0.0, "swing": "agua_forte", "up": true, "next": {"t": "w1b"}},
-	"sp_lapis": {"anim": "p2", "from": 99, "to": 2, "cancel": 4, "fire": 1, "step": 0.0, "swing": "giz", "next": {}},
-	"sp_agua": {"anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
+	"sp_lapis": {"onda":true, "anim": "p2", "from": 99, "to": 2, "cancel": 4, "fire": 1, "step": 0.0, "swing": "giz", "next": {}},
+	"sp_agua": {"onda":true, "anim": "w2", "from": 99, "to": 4, "cancel": 8, "fire": 4, "step": 0.0, "swing": "esguicho", "next": {}},
 	"dash": {"anim": "dash", "from": 1, "to": 4, "cancel": 6, "reach": 34.0, "top": 22.0, "tall": 22.0, "dmg": 2, "knock": 110.0, "lift": 150.0, "step": 150.0, "sound": "chute", "swing": "vento_forte", "next": {"s": "s2", "m": "m2"}},
 	"airkick": {"anim": "airkick", "air": true, "from": 1, "to": 3, "cancel": 9, "reach": 36.0, "top": 34.0, "tall": 44.0, "dmg": 2, "knock": 140.0, "lift": 130.0, "step": 0.0, "sound": "chute", "swing": "vento", "next": {}},
 	"pound": {"anim": "pound", "pound": true, "from": 2, "to": 3, "cancel": 9, "reach": 30.0, "top": 26.0, "tall": 56.0, "dmg": 3, "knock": 60.0, "lift": 150.0, "step": 0.0, "sound": "marreta", "swing": "vento_forte", "heavy": true, "kill": "flat", "next": {}},
@@ -92,6 +92,25 @@ signal double_jumped
 signal dodged
 signal toy_fired(kind: String)
 signal special_burst
+
+## Baralho local à partida. A única compra é ao confirmar o gasto de dez frutas.
+var special_deck: Array[int] = []
+var special_card := -1
+var special_rng := RandomNumberGenerator.new()
+
+func _draw_special() -> void:
+	if special_deck.is_empty():
+		special_deck.assign([0,1,2])
+		for i in [2,1]:
+			var j := special_rng.randi_range(0,i)
+			var tmp := special_deck[i]
+			special_deck[i] = special_deck[j]
+			special_deck[j] = tmp
+		if special_deck.back() == special_card:
+			var other := special_rng.randi_range(0,1)
+			special_deck[2] = special_deck[other]
+			special_deck[other] = special_card
+	special_card = special_deck.pop_back()
 ## Hora de uma arma da loja soltar alguma coisa (ver Magias).
 signal casted(what: String)
 signal pound_landed
@@ -777,6 +796,7 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 	if buf == "toy" and toy == "":
 		buf = ""
 	if _take("special"):
+		_draw_special()
 		meter = 0
 		vel = Vector2.ZERO
 		if armed():

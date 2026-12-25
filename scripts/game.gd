@@ -66,6 +66,8 @@ var pass_run: float = 0.0
 var flood: Polygon2D
 var clouds: Polygon2D
 var enemy_shots: Array = []
+var despertar
+var especiais := preload("res://scripts/especiais.gd").new()
 var traje_fx := preload("res://scripts/traje_fx.gd").new()
 var itens_fx := preload("res://scripts/itens_fx.gd").new()
 var contatos := preload("res://scripts/impacto_carga.gd").new()
@@ -197,6 +199,8 @@ func _ready() -> void:
 	world.add_child(contatos)
 	itens_fx.install(self,world,player)
 	traje_fx.install(world,player)
+	despertar = preload("res://scripts/despertar.gd").install(self,world,player)
+	especiais.install(self,world)
 	layer.add_child(cinema)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
@@ -805,7 +809,7 @@ func _input_state() -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	if cinema.visible:
-		traje_fx.reset()
+		_reset_costume()
 		var prev_cell := cinema.cell
 		cinema.tick(delta)
 		if cinema.visible and prev_cell < 24 and cinema.cell >= 24:
@@ -868,8 +872,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_window().size = Vector2i(480, 270) * factor
 			get_window().move_to_center()
 
-func _set_mode(m: Mode) -> void:
+func _reset_costume() -> void:
 	traje_fx.reset()
+	especiais.reset()
+	if despertar != null:
+		despertar.reset()
+
+func _set_mode(m: Mode) -> void:
+	_reset_costume()
 	dupla.cancel()
 	if mode == Mode.PLAY:
 		cancel_strong()
@@ -1183,14 +1193,14 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_strong_down = false
 	_strong_up = false
 	if espelho.busy():
-		traje_fx.reset()
+		_reset_costume()
 		dupla.cancel()
 		cancel_strong()
 		espelho.tick(delta)
 		_view_all()
 		return
 	if torre.busy() or coracao.busy():
-		traje_fx.reset()
+		_reset_costume()
 		dupla.cancel()
 		cancel_strong()
 		torre.tick(delta)
@@ -1254,11 +1264,13 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_tick_course(delta)
 	_tick_runners(delta)
 	_tick_special_show(delta)
+	especiais.step(delta)
 	_bury()
 	_tick_waves()
 	_view_all()
 	if mode == Mode.PLAY and not cinema.visible:
 		traje_fx.advance(start_foot)
+		despertar.step(delta)
 	hits_timer = maxf(hits_timer - delta, 0.0)
 	if hits_timer <= 0.0:
 		hits = 0
@@ -1637,6 +1649,8 @@ func _on_isis_attack(a: Actor) -> void:
 		Colecao.bonus(self,"vacina")
 		player.invuln = maxf(player.invuln,0.1*Colecao.power("vacina",point))
 		audio.say("isis", "v_isis_vacina", 0.9)
+	if a.move.get("onda", false) or (spec and int(a.move["from"]) < 99):
+		especiais.reset()
 	if spec and int(a.move["from"]) < 99:
 		audio.say("isis", "v_isis_especial", 1.0, 0.0, true)
 		flor.howl(player)
@@ -1676,6 +1690,9 @@ func _on_special_burst() -> void:
 	_strip("fx_howl", player.world_x, player.feet_y() - 14.0, player.z_index + 3, 13.0)
 	if player.fancy():
 		magias.cast(Armas.INFO[player.arsenal]["burst"])
+	if player.special_card > 0:
+		especiais.cast(player.special_card,player.arsenal)
+		return
 	# Chuva de frutas na tela toda.
 	for i in 9:
 		_add_fx("frutas", cam_x + randf_range(0.0, VIEW_W), randf_range(-60.0, 0.0) - cam_y, 800, {"frame": i % 4, "life": 1.3, "vx": randf_range(-20.0, 20.0), "vy": randf_range(120.0, 220.0), "g": 200.0})
@@ -1743,6 +1760,9 @@ func _on_toy(kind: String) -> void:
 			# Especial da arma: uma onda larga que atravessa a tela e carrega quem estiver no caminho, no chão ou voando.
 			var water := kind == "onda_agua"
 			audio.sfx("sp_agua" if water else "sp_lapis", 0.0)
+			if player.special_card > 0 and player.move.get("onda",false):
+				especiais.cast(player.special_card,base_kind)
+				return
 			var s := _add_shot("onda", "fx_drop" if water else "fx_rabisco", player.world_x + f * 30.0, z, 20.0, {"vx": f * 230.0, "life": 1.6, "hit": {}, "water": water})
 			s["node"].scale *= 4.2 if water else 2.4
 			if water:

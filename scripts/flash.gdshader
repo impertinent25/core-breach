@@ -2,6 +2,12 @@ shader_type canvas_item;
 // Clarão de quem leva golpe e roupa neon por peças (ver Outfit e a folha *_pecas.png).
 
 uniform vec4 flash_color : source_color = vec4(1.0, 0.98, 0.9, 1.0);
+// A roupa encantada usa as máscaras de peças, sem alterar pele ou cabelo.
+uniform float wake = 0.0;
+uniform float wake_tick = 0.0;
+uniform vec3 wake_dye : source_color;
+uniform vec3 wake_line : source_color;
+
 uniform float flash = 0.0;
 // O vermelho desta folha guarda o número da peça de cada pixel, vezes 40.
 uniform sampler2D parts : filter_nearest, hint_default_black;
@@ -45,6 +51,17 @@ void fragment() {
 		float line = smoothstep(edge[p], edge[p] + 0.06, lum);
 		COLOR.rgb = mix(cloth, glow * pulse, line);
 	}
+	if (wake > 0.0 && p > 0 && p < 6) {
+		float lum = dot(COLOR.rgb,vec3(0.3,0.55,0.15));
+		vec2 xy = floor(UV / TEXTURE_PIXEL_SIZE);
+		float stitch = mod(xy.x + 2.0*xy.y + wake_tick, 19.0);
+		float braid = step(15.0,stitch);
+		vec3 silk = mix(vec3(0.10,0.07,0.25),wake_dye,smoothstep(0.1,0.68,lum));
+		silk = mix(silk,wake_line,0.76*braid);
+		silk = mix(silk,vec3(1.0,0.99,0.90),0.82*step(0.72,lum));
+		COLOR.rgb = mix(COLOR.rgb,silk,wake*(0.75-0.24*neon[p])*smoothstep(0.08,0.27,lum));
+	}
+
 	float lightness = dot(COLOR.rgb, vec3(0.30,0.55,0.15));
 	COLOR.rgb += light_tint.rgb * (light_tint.a * min(lightness * 2.0, 1.0));
 	COLOR.rgb = mix(COLOR.rgb, flash_color.rgb, flash);
