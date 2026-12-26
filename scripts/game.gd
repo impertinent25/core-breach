@@ -126,6 +126,7 @@ var chevrons: Array[Polygon2D] = []
 var runners: Array[Dictionary] = []
 var specials: int = 0
 var segunda := preload("res://scripts/segunda_fase.gd").new()
+var arena := preload("res://scripts/arena_chefes.gd").new()
 var night: Sprite2D
 var night_top: Polygon2D
 var indoor: Array[CanvasItem] = []
@@ -216,6 +217,8 @@ func _ready() -> void:
 	despertar = preload("res://scripts/despertar.gd").install(self,world,player)
 	especiais.install(self,world)
 	segunda.install(self)
+	arena.install(self)
+	preload("res://scripts/chefes_visuais.gd").new().install(self)
 	layer.add_child(cinema)
 	video.game=self
 	layer.add_child(video)
@@ -603,6 +606,8 @@ func boss() -> Enemy:
 
 ## Fase nova do chefe: uma onda de choque sem clarão, reforços na segunda fase e a arena muda na terceira.
 func _on_phase_up(e: Enemy) -> void:
+	if arena.chief==e:
+		arena.reset()
 	audio.sfx("uivo", 0.0)
 	audio.boss_phase(e.phase)
 	shake = maxf(shake, 2.0)
@@ -932,6 +937,7 @@ func _reset_costume() -> void:
 		despertar.reset()
 
 func _set_mode(m: Mode) -> void:
+	arena.reset()
 	segunda.reset()
 	_reset_costume()
 	dupla.cancel()
@@ -1332,6 +1338,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	especiais.step(delta)
 	amizade.step(delta)
 	segunda.step(delta)
+	arena.step(delta,pad)
 	_bury()
 	_tick_waves()
 	_view_all()
@@ -1537,7 +1544,7 @@ func _assign_tokens() -> void:
 	var ready: Array[Enemy] = []
 	for e in enemies:
 		e.has_token = e.state == Actor.State.ATTACK
-		if not e.is_busy():
+		if not e.is_busy() and arena.state!="warning":
 			ready.append(e)
 	ready.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return absf(a.world_x - player.world_x) + a.cooldown * 40.0 < absf(b.world_x - player.world_x) + b.cooldown * 40.0)

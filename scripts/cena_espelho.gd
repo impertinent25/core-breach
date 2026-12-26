@@ -333,7 +333,7 @@ func _tick_madame(delta: float) -> void:
 		copying = false
 		return
 	real.body.modulate = Color(0.62, 0.82, 1.25) if copying else Color.WHITE
-	if real.phase < 1 or not copies.is_empty() or trapped:
+	if real.phase < 1 or not copies.is_empty() or trapped or g.arena.chief==real:
 		return
 	fakes_t -= delta
 	if fakes_t <= 0.0 and not real.is_busy():

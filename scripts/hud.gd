@@ -616,7 +616,7 @@ func _draw_status() -> void:
 	var jumping:bool=p.height>0.0 or (p.feet_y()-p.body_height+game.cam_y<27 and (p.world_x-game.cam_x)*Sheets.PX<164)
 	if not jumping:
 		badge.draw(p)
-		badge.info()
+		if game.arena.state=="idle":badge.info()
 	var chief: Enemy=game.boss()
 	if chief!=null:
 		_draw_boss(chief)
@@ -653,12 +653,17 @@ func _draw_boss(e:Enemy) -> void:
 	elif e.casting>0:
 		note="Suba no pudim!" if e.kind=="canudo" else "Cuidado com o chão!"
 		color=GOLD
+	if game.arena.chief==e and not game.arena.hint.is_empty():
+		note=game.arena.hint
+		color=TEAL if game.arena.success else GOLD
 	var mobile:=_mobile()
-	var w:=195 if mobile else 302
-	var x:=105 if mobile else 89
-	var two_lines:=mobile and PixelFont.width(_name(e.display_name()))+PixelFont.width(note)+30>w
-	var y:=222 if two_lines else 233
-	_round_panel(Rect2(x,y,w,266-y),NIGHT,PINK)
+	var top:bool=game.arena.chief==e and game.arena.state!="idle"
+	var w:=326 if top else (195 if mobile else 302)
+	var x:=146 if top else (105 if mobile else 89)
+	var two_lines:=PixelFont.width(_name(e.display_name()))+PixelFont.width(note)+30>w
+	var y:=6 if top else (222 if two_lines else 233)
+	var gauge:=y+(30 if two_lines else 18) if top else 252
+	_round_panel(Rect2(x,y,w,gauge+13-y),NIGHT,PINK)
 	var title:=_name(e.display_name())
 	if note==note.to_upper():
 		note=_sentence(note)
@@ -669,9 +674,9 @@ func _draw_boss(e:Enemy) -> void:
 	else:
 		_right(x+w-10,y+5,note,color)
 	var fill:Color=[CORAL,Color("ff9a50"),PINK][e.phase]
-	_meter(x+10,252,w-20,8,float(e.hp)/e.max_hp,boss_trail,fill)
+	_meter(x+10,gauge,w-20,8,float(e.hp)/e.max_hp,boss_trail,fill)
 	for i in [1,2]:
-		draw_rect(Rect2(x+9+roundi((w-20)*i/3.0),251,2,10),INK)
+		draw_rect(Rect2(x+9+roundi((w-20)*i/3.0),gauge-1,2,10),INK)
 
 const MEDAL:=preload("res://assets/ui_v021/medalhao.png")
 const RIBBON:=preload("res://assets/ui_v021/fita.png")

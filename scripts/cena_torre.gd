@@ -293,6 +293,8 @@ func _dock() -> void:
 	t = 0.0
 	level = 0.0
 	kick = 0.0
+	# Sincronize a colisão com o piso plano, inclusive ao retomar no topo.
+	_balance(0.0)
 	g.goal = {}
 	Terrain.base = 0.0
 	for c in cables:

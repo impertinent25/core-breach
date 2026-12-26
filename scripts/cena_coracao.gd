@@ -218,7 +218,7 @@ func _fight(delta: float) -> void:
 	match act:
 		"pausa":
 			boss.play("idle")
-			if act_t <= 0.0:
+			if act_t <= 0.0 and not g.arena.try_core(boss):
 				_next()
 		"engrenagem":
 			gear_t -= delta
@@ -269,6 +269,10 @@ func _next() -> void:
 		"inclina":
 			act_t = 6.0
 			g.torre.start_lean(-1.0, 0.1, 5.4)
+
+func open_circuit(seconds:float)->void:
+	_open(seconds)
+	boss.shut=false
 
 func _open(secs: float) -> void:
 	act = "aberta"

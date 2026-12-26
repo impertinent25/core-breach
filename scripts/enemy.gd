@@ -103,6 +103,8 @@ var combo_left: int = 0
 var phase_t: float = 0.0
 var casting: float = 0.0
 var special_cd: float = 4.0
+var exposed:=false
+const TITAN_SIZE:={"manivela":1.95,"canudo":1.85,"reflexo":1.80,"barao":1.60,"coracao":1.07}
 ## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
 var fake: bool = false
 var copy: String = ""
@@ -126,6 +128,13 @@ func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	cooldown = randf_range(0.3, 1.0)
 	fly_t = randf_range(0.0, 3.0)
 	grow = float(info.get("size", 1.0))
+	if kind in TITAN_SIZE:
+		var ratio:=float(TITAN_SIZE[kind])/grow
+		grow=TITAN_SIZE[kind]
+		half_width*=ratio
+		body_height*=ratio
+		if not Settings.relaxed:
+			max_hp=roundi(max_hp*1.08)
 	height = float(info.get("hover", 0.0))
 	bubble_node = Sheets.sprite("fx_bolha")
 	bubble_node.visible = false
@@ -160,6 +169,8 @@ func sync_view() -> void:
 # --- dano --------------------------------------------------------------
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	if exposed and damage>0:
+		damage+=maxi(1,roundi(damage*0.25))
 	if state == State.OUTRO:
 		return
 	if info.get("still", false):
