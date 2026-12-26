@@ -14,7 +14,6 @@ const ZONES := [[0.0, "PARQUE LUA DOCE", Color(1, 1, 1), 0], [940.0, "BASTIDORES
 ## O capanga de cada tema.
 const BOSSES := ["manivela", "canudo", "reflexo", "barao"]
 ## Paredes da fase, da esquerda para a direita, uma a cada 550 unidades. No meio, o trilho repete três peças.
-const TILE := 550.0
 const WALLS_IN := ["parede_p0", "parede_p1", "parede0", "parede1", "parede_t0"]
 const WALLS_RIDE := ["parede_t1", "parede_t3", "parede_t2"]
 const WALLS_OUT := ["parede_t4", "poco", "parede_v0", "parede_v1", "parede_e0", "parede_e1", "parede_e2", "parede_a0", "", "", "", "", "", "coracao", "parede_m0", "parede_p0"]
@@ -62,17 +61,17 @@ static func zone_of(cam: float) -> int:
 const WAVES := [
 	# --- 1. portão e feira ---
 	{"cam": 40.0, "groups": [
-		[["bocejo", "D", 16.0], ["bocejo", "D", 38.0], ["bolinha", "T", 28.0]],
-		[["rodinha", "D", 12.0], ["bocejo", "E", 40.0]]]},
+		[["bocejo", "D", 16.0], ["mordeficha", "D", 38.0], ["bolinha", "T", 28.0]],
+		[["rodinha", "D", 12.0], ["pisca", "E", 40.0]]]},
 	{"cam": 640.0, "groups": [
-		[["pipoca", "T", 12.0], ["pipoca", "T", 30.0], ["pipoca", "T", 44.0], ["bocejo", "D", 26.0]],
+		[["pipoca", "T", 12.0], ["pipoca", "T", 30.0], ["pipoca", "T", 44.0], ["caramelo", "D", 26.0]],
 		[["gelado", "D", 30.0], ["rodinha", "E", 14.0], ["algodao", "D", 24.0]]]},
 	# --- 2. bastidores do carrossel ---
 	{"cam": 1190.0, "talk": [
 		[0, "ISIS", "MORCEGOMAS! SOBE NO ANDAIME E BATE!"],
 		[1, "MARIA FLOR", "AU! (A SOMBRA MOSTRA ONDE ELES ESTÃO.)"]],
 		"groups": [
-		[["morcegoma", "T", 14.0], ["morcegoma", "T", 40.0], ["pirulito", "D", 28.0]]]},
+		[["morcegoma", "T", 14.0], ["morcegoma", "T", 40.0], ["rodaranha", "D", 28.0]]]},
 	{"cam": 1880.0, "talk": [
 		[1, "MARIA FLOR", "GRRR! (CHEIRO DE GRAXA: É A DONA MANIVELA!)"],
 		[0, "ISIS", "A ESTRELA DELA! É DO CHAVEIRO DA MAMÃE!"]],
@@ -95,7 +94,7 @@ const WAVES := [
 		[1, "MARIA FLOR", "AU AU! (CALMA! AGORA QUEM LUTA SOU EU!)"]],
 		"groups": [
 		[["pipoca", "D", 14.0], ["pipoca", "D", 38.0], ["bolinha", "E", 26.0]],
-		[["bocejo", "D", 26.0], ["rodinha", "E", 20.0]]]},
+		[["suspiro", "D", 26.0], ["rodinha", "E", 20.0]]]},
 	{"cam": 13960.0, "talk": [
 		[0, "ISIS", "É A MADAME REFLEXO! ELA IMITA TUDO!"],
 		[1, "MARIA FLOR", "GRRR! (ENTÃO EU MUDO DE GOLPE TODA HORA!)"]],
@@ -129,11 +128,11 @@ const WAVES := [
 ## Caixas de brindes: [x, z, item]. "maca" cura; os outros são brinquedos; "sorte" sorteia um brinquedo.
 const PROPS := [[250.0, 49.0, "vacina"], [490.0, 48.0, "lapis"], [860.0, 49.0, "maca"], [905.0, 48.0, "pato"], [1160.0, 49.0, "agua"], [1255.0, 48.0, "maca"],
 	[1465.0, 49.0, "bolhas"], [1685.0, 48.0, "vacina"], [1850.0, 49.0, "maca"], [1980.0, 48.0, "sorte"], [2160.0, 49.0, "maca"], [2300.0, 48.0, "sorte"],
-	[11165.0, 48.0, "maca"], [12660.0, 48.0, "maca"], [12740.0, 49.0, "agua"], [13060.0, 48.0, "maca"], [13290.0, 49.0, "sorte"], [13950.0, 48.0, "maca"], [14330.0, 48.0, "maca"]]
+	[11214.0, 9.0, "maca"], [12660.0, 48.0, "maca"], [12740.0, 49.0, "agua"], [13060.0, 48.0, "maca"], [13290.0, 49.0, "sorte"], [13950.0, 48.0, "maca"], [14330.0, 48.0, "maca"]]
 
 ## Peças de subir: [tipo, x, z, altura do pé]. As que se mexem levam o vaivém: [eixo, tamanho, segundos por volta].
 const PLATS := [
-	["andaime", 1330.0, 30.0, 0.0], ["caixote", 1286.0, 32.0, 0.0], ["engrenagem", 1500.0, 26.0, 24.0, ["y", 22.0, 5.0]], ["caixote", 1620.0, 32.0, 0.0],
+	["andaime", 1330.0, 30.0, 0.0], ["caixote", 1286.0, 32.0, 0.0], ["engrenagem", 1500.0, 26.0, 56.0, ["y", 22.0, 5.0]], ["caixote", 1620.0, 32.0, 0.0],
 	["andaime", 1720.0, 30.0, 0.0], ["engrenagem", 1836.0, 28.0, 60.0, ["x", 14.0, 6.0]],
 	["caixote", 14440.0, 32.0, 0.0], ["andaime", 14482.0, 30.0, 0.0], ["balcao", 14658.0, 31.0, 0.0]]
 
@@ -144,7 +143,7 @@ const GOALS := {
 	"poco": ["FECHE AS 3 VÁLVULAS", "VÁLVULAS FECHADAS! A TAMPA DO TOPO ABRIU!"],
 	"disfarce": ["ACHE OS ZUMBIS PELO ESPELHO", ""], "espelho": ["QUEBRE O ESPELHO DO CONTRA", ""], "caixinha": ["JUNTE AS 3 PEÇAS", ""],
 	"elevador": ["SUBA OS 4 ANDARES", ""], "corda": ["PROTEJA A CAIXINHA", ""], "engate": ["SOLTE O ENGATE", "TCHAU, HORDA!"]}
-const COINS_FOR_LIFE := 25
+const COINS_FOR_LIFE := 50
 ## Fileiras de moedas: [x, z, altura, quantas, passo, arco]. O arco levanta o meio da fileira.
 const COINS := [[180.0, 20.0, 0.0, 5, 18.0, 0.0], [405.0, 26.0, 0.0, 4, 20.0, 34.0], [600.0, 14.0, 0.0, 5, 18.0, 30.0], [750.0, 34.0, 0.0, 4, 20.0, 0.0],
 	[1025.0, 26.0, 0.0, 5, 20.0, 30.0], [1345.0, 38.0, 36.0, 4, 22.0, 0.0], [1512.0, 36.0, 62.0, 3, 18.0, 0.0], [1660.0, 16.0, 0.0, 5, 18.0, 30.0], [1735.0, 38.0, 36.0, 4, 22.0, 0.0],
@@ -181,4 +180,4 @@ const SONG_TALK := [
 	[1, "MARIA FLOR", "AU! (E OS CANOS RESPONDERAM. ELA ESCUTOU?)"],
 ]
 ## Estrelas de luz da fase: bastidores, trilho, torre da calda e voo.
-const STAR_TOTAL := 4
+const STAR_TOTAL := 30

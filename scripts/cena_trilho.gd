@@ -27,7 +27,6 @@ var blocks: Array[Dictionary] = []
 var wheel: Sprite2D
 var wheel_x: float = -200.0
 var wheel_on: bool = false
-var hint_t: float = 0.0
 var dust_t: float = 0.0
 
 func _init(game: Node2D) -> void:
@@ -72,8 +71,9 @@ func _mount() -> void:
 	p.height = 0.0
 	p.buf = ""
 	p.set_state(Actor.State.IDLE, "ride")
+	_sync_saddle(0.0)
 	start_x = g.cam_x
-	g._show_banner("SEGURA FIRME! %s PULA, %s DESVIA" % [g.label("jump"), g.label("dodge")])
+	g._show_banner("SETA PARA PULAR, ESCUDO PARA DESVIAR!" if g.hud.touch_hints() else "SEGURA FIRME! %s PULA, %s DESVIA" % [g.label("jump"), g.label("dodge")])
 	g.audio.sfx("vai", 0.0)
 	g.audio.play_music("area1_carrossel")
 	g.goal = {}
@@ -104,6 +104,17 @@ func _tick_ride(delta: float) -> void:
 	while next < SCRIPT.size() and run + Stage.VIEW_W + 60.0 >= float(SCRIPT[next][0]):
 		_put(SCRIPT[next])
 		next += 1
+	_sync_saddle(delta)
+	dust_t -= delta
+	if dust_t <= 0.0 and p.height <= 0.0 and v > 60.0:
+		dust_t = 0.22
+		g._add_fx("fx_dust", p.world_x - 22.0, p.feet_y() - 3.0, p.z_index - 2, {"fps": 12.0, "life": 0.35, "vx": -40.0})
+	for b in blocks.duplicate():
+		_tick_block(b)
+	_tick_wheel(delta)
+
+func _sync_saddle(delta: float) -> void:
+	var p: Player = g.player
 	# O cavalinho vai embaixo dela, com a Maria Flor na garupa.
 	horse_x = p.world_x
 	horse_z = p.world_z
@@ -113,21 +124,16 @@ func _tick_ride(delta: float) -> void:
 	horse.z_index = int(p.depth_y()) - 1
 	p.seat = 17.0 + (1.0 if horse.frame in [1, 2] else 0.0)
 	var f: Companion = g.flor
-	f.world_x = p.world_x - 17.0
-	f.world_z = minf(p.world_z + 0.6, Actor.Z_MAX)
+	f.world_x = p.world_x - 21.0
+	f.world_z = p.world_z
 	f.height = p.height
 	f.ground = p.ground
-	f.seat = 27.0
+	f.seat = p.seat + 9.0
+	f.vy = 0.0
+	f.plat = null
 	f.facing = 1
 	f.play("idle")
 	f.anim_t += delta
-	dust_t -= delta
-	if dust_t <= 0.0 and p.height <= 0.0 and v > 60.0:
-		dust_t = 0.22
-		g._add_fx("fx_dust", p.world_x - 22.0, p.feet_y() - 3.0, p.z_index - 2, {"fps": 12.0, "life": 0.35, "vx": -40.0})
-	for b in blocks.duplicate():
-		_tick_block(b)
-	_tick_wheel(delta)
 
 func _put(s: Array) -> void:
 	var x: float = start_x + float(s[0]) + 124.0
@@ -237,9 +243,12 @@ func _arrive() -> void:
 	p.riding = false
 	p.seat = 0.0
 	g.flor.seat = 0.0
+	g.flor.height = maxf(g.flor.height+26.0,0.1)
+	g.flor.vy = 135.0
+	g.flor.play("jump",true)
 	p.vel = Vector2(60.0, 0.0)
 	p.vy = 170.0
-	p.height = maxf(p.height, 0.1)
+	p.height = maxf(p.height+17.0, 0.1)
 	p.jump_cut = true
 	p.set_state(Actor.State.JUMP, "jump")
 	horse.visible = true

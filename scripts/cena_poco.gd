@@ -5,10 +5,12 @@ extends RefCounted
 
 const X := 11000.0
 const RISE := 34.0
+## Altura do pé da primeira tampa. Não há tampa rente ao piso: a primeira fica bem no alto e se alcança com o pulo duplo.
+const BASE := 75.0
 ## Tampas da subida: [x, tipo, vaivém]. A última só abre com as três válvulas fechadas.
-const LIDS := [[130.0, ""], [226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [236.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [212.0, "x"], [114.0, ""]]
-const VALVES := [2, 4, 8]
-const GUESTS := {3: ["morcegoma"], 6: ["morcegoma", "morcegoma"], 7: ["bolinha"], 9: ["morcegoma"]}
+const LIDS := [[226.0, ""], [322.0, ""], [230.0, "y"], [132.0, ""], [236.0, "x"], [322.0, ""], [226.0, ""], [130.0, ""], [212.0, "x"], [114.0, ""]]
+const VALVES := [1, 3, 7]
+const GUESTS := {2: ["morcegoma"], 5: ["morcegoma", "morcegoma"], 6: ["bolinha"], 8: ["morcegoma"]}
 ## Voo: quanto tempo leva e o que aparece em cada momento.
 const FLIGHT := 28.0
 const SKY := [[2.0, "moedas"], [4.0, "bando", 2], [9.0, "vento"], [10.0, "fogos"], [11.5, "fogos"], [13.0, "moedas"], [15.0, "bando", 3], [18.0, "fogos"], [19.5, "fogos"], [20.0, "vento"], [21.0, "estrela"], [24.0, "bando", 2]]
@@ -24,8 +26,11 @@ var called: Dictionary = {}
 ## A calda em três pedaços: a superfície (atrás de quem está de pé), a espuma da beirada e a massa da frente.
 var goo: Polygon2D
 var foam: Polygon2D
+var drops: Node2D
 var pool: Polygon2D
 var gate: Dictionary = {}
+var roof: Dictionary = {}
+var roof_note: float = 0.0
 var tanks: Array[Dictionary] = []
 var tide_t: float = -1.0
 var basket: Dictionary = {}
@@ -57,6 +62,10 @@ func _init(game: Node2D) -> void:
 	pool.color = Color(0.5, 0.88, 0.5)
 	pool.z_index = 100
 	g.world.add_child(pool)
+	drops = Node2D.new()
+	drops.z_index = 102
+	g.world.add_child(drops)
+	drops.draw.connect(_sparkle)
 	pool.visible = false
 	goo.visible = false
 	foam.visible = false
@@ -66,26 +75,40 @@ func start() -> void:
 	for i in LIDS.size():
 		var l: Array = LIDS[i]
 		var x := X + float(l[0])
-		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, RISE * (i + 1) - 9.0)
+		var p: Dictionary = g.add_platform("tampa" if l[1] == "" else "engrenagem", x, 22.0, BASE + RISE * i)
 		if l[1] != "":
 			g.set_mover(p, [l[1], 7.0 if l[1] == "x" else 5.0, 4.5])
 		lids.append(p)
-		if i % 2 == 1:
+		if i < 2:
+			# Sombra no piso embaixo das duas tampas mais baixas, mais fraca na segunda: mostra que elas estão no ar.
+			var sh := Polygon2D.new()
+			var rim := PackedVector2Array()
+			for k in 20:
+				rim.append(Vector2(cos(k * TAU / 20.0) * (24.0 - i * 5.0), sin(k * TAU / 20.0) * (5.0 - i)))
+			sh.polygon = rim
+			sh.color = Color(0.08, 0.04, 0.14, 0.45 - i * 0.15)
+			# Bem embaixo do bico do funil, que é desenhado na linha da frente da tampa.
+			sh.position = Sheets.snap(Vector2(x + float(p["w"]) * 0.5, g._ground_y(float(p["z"])) + 3.0))
+			sh.z_index = -4
+			g.world.add_child(sh)
+		if i % 2 == 0:
 			g.add_coins(x + 18.0, 38.0, float(p["top"]), 3, 18.0, 0.0)
 	for i in VALVES:
 		var p: Dictionary = lids[i]
 		g.add_task("poco", "valvula", p["x"] + 37.0, 44.0, p["top"])
 	g._add_item("maca", X + 358.0, 36.0, 0.0)
-	g.items[-1]["g"] = RISE * 7.0
-	g.add_star(X + 330.0, 38.0, RISE * 9.0 + 26.0)
+	g.items[-1]["g"] = BASE + RISE * 5.0 + 9.0
+	g.add_star(X + 330.0, 38.0, BASE + RISE * 7.0 + 35.0)
 	_show(lids[-1], false)
 	# O piso do topo: arena do Capitão Canudo, com dois pudins de menta para fugir da calda.
-	g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
+	roof = g.add_platform("piso", X + 184.0, 2.0, Stage.SHAFT_TOP - 12.0)
+	# Com o pulo duplo daria para chegar ao topo sem fechar as válvulas: até lá o piso não segura ninguém.
+	roof["on"] = false
 	gate = g.add_platform("piso2", X + 30.0, 2.0, Stage.SHAFT_TOP - 12.0)
 	_show(gate, false)
 	g.goal = {"set": "poco"}
 	g.player.plat = null
-	g._show_banner("A CALDA ESTÁ SUBINDO: SOBE!")
+	g._show_banner("A CALDA SOBE! PULE DUAS VEZES!")
 	g.audio.play_music("area2_calda")
 
 func _show(p: Dictionary, on: bool) -> void:
@@ -121,7 +144,12 @@ func _tick_climb(delta: float) -> void:
 					called[k] = true
 					_guests(int(k))
 	var closed: int = g.tasks_done("poco")
+	roof_note = maxf(roof_note - delta, 0.0)
+	if closed < VALVES.size() and roof_note <= 0.0 and p.ground + p.height > float(roof["top"]) - 6.0:
+		roof_note = 4.0
+		g._show_banner("FECHE AS 3 VÁLVULAS PRIMEIRO!")
 	if closed >= VALVES.size() and not lids[-1]["on"]:
+		roof["on"] = true
 		_show(lids[-1], true)
 		g._strip("fx_boom", lids[-1]["x"] + 37.0, 160.0 - 40.0 * Actor.DEPTH - lids[-1]["top"] + 8.0, 90, 14.0)
 	# A calda sobe devagar, dá um respiro a cada válvula fechada e nunca cobre a válvula que ainda falta.
@@ -365,15 +393,18 @@ func _leave(delta: float) -> void:
 
 func _draw_goo(delta: float) -> void:
 	var on: bool = (climbing or at_top) and not flying and not landed and level > -30.0 and g.cam_x < Stage.SHAFT_CAM + 200.0
+	drops.visible = on
+	if on:
+		drops.queue_redraw()
 	for n: Polygon2D in [goo, foam, pool]:
 		n.visible = on
 	if not on:
 		return
 	var back := Actor.FRONT_Y - Actor.Z_MAX * Actor.DEPTH - level
 	var edge := Actor.FRONT_Y - Actor.Z_MIN * Actor.DEPTH - level
-	_sheet(pool, back, edge + 6.0, 1.6, 0.8)
-	_sheet(foam, back, back + 3.0, 1.6, 0.8)
-	_sheet(goo, edge, edge + 260.0, 2.4, 0.55)
+	_sheet(pool, back, edge + 6.0, 3.0, 0.8)
+	_sheet(foam, back, back + 3.0, 3.0, 0.8)
+	_sheet(goo, edge, edge + 260.0, 3.4, 0.55)
 	bub_t -= delta
 	if bub_t <= 0.0 and g.fx.size() < 18:
 		bub_t = 0.35
@@ -382,12 +413,50 @@ func _draw_goo(delta: float) -> void:
 ## Faixa horizontal com a borda de cima ondulada.
 func _sheet(n: Polygon2D, top: float, bottom: float, amp: float, wave: float) -> void:
 	var pts := PackedVector2Array()
-	for i in 31:
-		var w := (sin(i * wave + g.clock * 2.0) + sin(i * wave * 0.46 - g.clock * 1.3)) * amp * 0.5
-		pts.append(Sheets.snap(Vector2(X + 70.0 + i * 14.0, top + w)))
-	pts.append(Vector2(X + 490.0, bottom))
-	pts.append(Vector2(X + 70.0, bottom))
+	for i in 106:
+		var x := X + 70.0 + i * 4.0
+		pts.append(Sheets.snap(Vector2(x, top + _wave(x,amp,wave))))
+	for i in range(105,-1,-1):
+		var x := X + 70.0 + i * 4.0
+		var dy := _wave(x,amp,wave) if n == foam else 0.0
+		pts.append(Sheets.snap(Vector2(x,bottom+dy)))
 	n.polygon = pts
+
+func _wave(x: float, amp: float, wave: float) -> float:
+	var t: float = g.clock
+	return amp * (sin(x*wave*0.10+t*3.0)*0.67+sin(x*0.14-t*2.4)*0.36+sin(x*0.41+t*4.0)*0.15)
+
+func _sparkle() -> void:
+	var back := Actor.FRONT_Y - Actor.Z_MAX * Actor.DEPTH - level
+	var t: float = g.clock
+	# Dois filetes intermitentes escorrem junto aos canos laterais.
+	for j in 2:
+		var edge_x := X + (142.0 if j == 0 else 385.0)
+		var end_y := back + _wave(edge_x,3.0,0.8)
+		var length := 25.0 + 9.0*sin(t*2.5+j)
+		for k in 5:
+			var advance := fposmod(t*1.25+j*0.51+k*0.073,1.0)
+			var h := 2.0+advance*4.5
+			var dy := end_y-length*(1.0-advance*advance)-h
+			var wet := Sheets.snap(Vector2(edge_x+sin(t*2.0+j),dy))
+			drops.draw_rect(Rect2(wet,Vector2(3.33,h)),Color("65ce8e"))
+			drops.draw_rect(Rect2(wet,Vector2(1.33,h)),Color("daffca"))
+		var radius := fposmod(t*15.0+j*7.0,12.0)
+		for side in [-1,1]:
+			drops.draw_rect(Rect2(Sheets.snap(Vector2(edge_x+side*radius,end_y+4.0+radius*0.25)),Vector2(4.0,1.33)),Color("f4ffc7"))
+	for j in 28:
+		var x := X+90.0+fposmod(j*67.0+t*11.0,370.0)
+		var y := back+6.0+(j%5)*6+_wave(x,2.4,0.8)
+		drops.draw_rect(Rect2(Sheets.snap(Vector2(x,y)), Vector2(3+j%6,1.33)),Color("d5ffb3a8"))
+	for j in 18:
+		var f := fposmod(t*0.84+j*0.347,1.0)
+		var x := X+90.0+fposmod(j*53.0,370.0)
+		var y := back+_wave(x,3.0,0.8)
+		var pos := Vector2(x+(f-0.5)*(10 if j%2 else -10),y-f*(1.0-f)*(21+j%5*6))
+		drops.draw_rect(Rect2(Sheets.snap(pos),Vector2(2,2+absf(2*f-1)*2)), Color("bffff1"))
+		if f > 0.76:
+			for side in [-1,1]:
+				drops.draw_rect(Rect2(Sheets.snap(Vector2(pos.x+side*(f-0.76)*21,y+2.0)),Vector2(3,1.33)),Color("efffcd"))
 
 func revive() -> bool:
 	var p: Player = g.player

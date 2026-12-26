@@ -4,7 +4,6 @@ extends RefCounted
 ## na caixinha e os brinquedos ajudam a defender. A melodia é da mamãe; no fim a parede cai e a sala era um vagão.
 
 const X := 14300.0
-const CAM := 14420.0
 const BOX := Vector2(14590.0, 45.0)
 ## Onde cada peça espera: [x, z, altura].
 const PARTS := [[14535.0, 40.0, 38.0], [14700.0, 40.0, 36.0], [14462.0, 38.0, 62.0]]
@@ -267,3 +266,11 @@ func _tick_fall() -> void:
 		g.audio.sfx("explosao", 0.0)
 		for i in 7:
 			g._strip("fx_dust", g.cam_x + 20.0 + i * 46.0, 112.0, 2, 9.0)
+
+## Partida que começa do trem fantasma: a sala já foi vencida e a parede já caiu.
+func skip() -> void:
+	step = "fim"
+	wall.visible = false
+	for d in parts:
+		(d["node"] as Node2D).visible = false
+	parts.clear()

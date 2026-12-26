@@ -26,18 +26,25 @@ def flat_mat(key):
         ids.append(key)
         n = len(ids)
         m = bpy.data.materials.new("id%d" % n)
-        _emit(m, (n % 256 / 255, n // 256 / 255, 0))
+        _emit(m, (n % 256 / 255, n // 256 / 255, 0), True)
         _mats[key] = m
     return _mats[key]
 
 
-def _emit(m, color=None):
+def _emit(m, color=None, depth=False):
+    """Emissão pura. Com depth, o azul guarda a profundidade, e um só render traz o número e a distância."""
     m.use_nodes = True
     nt = m.node_tree
     nt.nodes.clear()
     out, em = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeEmission")
     nt.links.new(em.outputs[0], out.inputs[0])
-    if color:
+    if color and depth:
+        g, s, r, c = (nt.nodes.new("ShaderNode" + k) for k in ("NewGeometry", "SeparateXYZ", "MapRange", "CombineColor"))
+        r.inputs["From Min"].default_value = -12; r.inputs["From Max"].default_value = 12
+        c.inputs[0].default_value, c.inputs[1].default_value = color[:2]
+        nt.links.new(g.outputs["Position"], s.inputs[0]); nt.links.new(s.outputs[1], r.inputs["Value"])
+        nt.links.new(r.outputs[0], c.inputs[2]); nt.links.new(c.outputs[0], em.inputs[0])
+    elif color:
         em.inputs[0].default_value = (*color, 1)
     return nt, em
 
@@ -46,7 +53,10 @@ def clear():
     t3.reset(); ids.clear(); _mats.clear()
 
 
-def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp=f"/tmp/pass{os.getpid()}"):
+TMP = ("/dev/shm" if os.path.isdir("/dev/shm") else "/tmp") + f"/pass{os.getpid()}"
+
+
+def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp=TMP):
     """Devolve id, luz (0 a 1) e profundidade em w*SUB por h*SUB."""
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -54,7 +64,7 @@ def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp=f"/tmp/pass{os.getpid()}")
     c.use_denoising = False; c.max_bounces = 0; c.pixel_filter_type = "BOX"; c.filter_width = .01
     sc.render.film_transparent = True
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w * SUB, h * SUB, 100
-    sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"; sc.render.image_settings.color_depth = "16"
+    sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"; sc.render.image_settings.color_depth = "16"; sc.render.image_settings.compression = 0
     sc.view_settings.view_transform = "Raw"
     wd = bpy.data.worlds.new("w"); sc.world = wd; wd.use_nodes = True
     next(n for n in wd.node_tree.nodes if n.type == "BACKGROUND").inputs[1].default_value = 0
@@ -63,18 +73,12 @@ def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp=f"/tmp/pass{os.getpid()}")
     t3.camera(cx, cz, width)
     vl = bpy.context.view_layer
     out = {}
-    for name in ("id", "luz", "fundo"):
-        c.samples = 4 if name == "luz" else 1
+    for name in ("id", "luz"):
+        c.samples = 1                                       # sol sem tamanho e filtro mínimo: mais amostras dão o mesmo valor
         if name == "luz":
             m = bpy.data.materials.new("luz"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
             a, b = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeBsdfDiffuse")
             b.inputs[0].default_value = (1, 1, 1, 1); nt.links.new(b.outputs[0], a.inputs[0]); vl.material_override = m
-        elif name == "fundo":
-            m = bpy.data.materials.new("fundo"); nt, em = _emit(m)
-            g, s, r = nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeSeparateXYZ"), nt.nodes.new("ShaderNodeMapRange")
-            r.inputs["From Min"].default_value = -12; r.inputs["From Max"].default_value = 12
-            nt.links.new(g.outputs["Position"], s.inputs[0]); nt.links.new(s.outputs[1], r.inputs["Value"]); nt.links.new(r.outputs[0], em.inputs[0])
-            vl.material_override = m
         sc.render.filepath = f"{tmp}_{name}.png"
         bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(f"{tmp}_{name}.png", check_existing=False); im.colorspace_settings.name = "Raw" if "Raw" in bpy.types.Image.bl_rna.properties else "Non-Color"
@@ -84,7 +88,7 @@ def passes(w, h, cx, cz, width, sun=(38, 0, -28), tmp=f"/tmp/pass{os.getpid()}")
     i = out["id"]
     num = (np.round(i[..., 0] * 255) + 256 * np.round(i[..., 1] * 255)).astype(np.int32)
     num[i[..., 3] < .5] = 0
-    return num, out["luz"][..., 0], out["fundo"][..., 0] * 24 - 12
+    return num, out["luz"][..., 0], i[..., 2] * 24 - 12
 
 
 def reduce(num, lit, dep, cover=.5):

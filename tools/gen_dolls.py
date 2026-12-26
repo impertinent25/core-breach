@@ -164,75 +164,149 @@ def watergun(d, hand, ang, s=1.0, y=0.0):
     tube(d, p(8, -2), p(8, -8), 1.5 * s, mat("#ffe14d", .4))                 # gatilho
 
 
+pular = None                # a corda de pular entra por armas.py
 ITEMS = {"seringa": syringe, "lapis": pencil, "agua": watergun}
 
 
+LOOK = {}                   # roupa em uso; vazio é o vestido rosa de sempre. Ver roupas.py.
+
+
+def hair_back(d, h, style, dark, light):
+    """Cabelo atrás da cabeça. O balanço h joga as pontas para trás."""
+    m0, m1 = M(dark), M(light)
+    if style == "longo":
+        locks = ((-13, 34, 6.6), (-8, 40, 7.4), (0, 43, 8), (8, 40, 7.4), (13, 33, 6.4))
+    elif style == "medio":
+        locks = ((-14, 23, 7), (-8, 26, 7.6), (0, 27, 8), (8, 26, 7.6), (14, 22, 6.8))
+    elif style == "curto":
+        locks = ((-14, 15, 7.4), (-7, 17, 8), (0, 17, 8.4), (7, 17, 8), (14, 15, 7.4))
+    else:
+        locks = ()
+    for j, (y, ln, rr) in enumerate(locks):
+        pts, rad = [], []
+        for i in range(7):
+            t = i / 6
+            w = sin(t * 7 + j * 1.9) * 2.6 * t
+            pts.append((-9 - 5 * sin(t * 2.6) - h * 11 * t * t + w * .6, y * (1 + .12 * t) + w * .7, 8 - ln * t + abs(h) * 9 * t * t))
+            rad.append(rr * (1 - .62 * t ** 2))
+        d.chain(pts, rad, m0 if j % 2 else m1)
+    tie = M(LOOK.get("tie", DEEP))
+    if style == "marias":                                 # duas marias-chiquinhas altas
+        for s in (-1, 1):
+            d.ell((-3, s * 19, 9), (3.4, 3, 3.4), tie)
+            pts = [(-3 - h * 9 * t * t - 3 * t, s * (20 + 9 * sin(t * 2.6)), 9 + 5 * sin(t * 3) - 27 * t * t + abs(h) * 7 * t * t) for t in [i / 6 for i in range(7)]]
+            d.chain(pts, [4, 6.4, 7.4, 7.2, 6, 4.2, 1.6], m1 if s < 0 else m0)
+    if style == "trancas":                                # duas tranças com gominhos
+        for s in (-1, 1):
+            for i in range(7):
+                t = i / 6
+                q = (4 - 6 * t - h * 13 * t * t, s * (18.5 + 2 * sin(t * 3)), -5 - 27 * t + abs(h) * 10 * t * t)
+                d.ell(q, (5.2 - t * 1.3, 4.9 - t * 1.3, 4), m1 if i % 2 else m0)
+            q = (-3 - h * 16, s * 19, -36 + abs(h) * 12)
+            d.ell((q[0], q[1], q[2] + 2.4), (3.3, 3.3, 1.9), tie)
+            d.ell(q, (3, 2.8, 4), m0)
+    if style == "coque":                                  # coque no alto, com anel
+        d.ell((-9, 0, 21.5), (9, 9.6, 8.4), m1)
+        d.ell((-10.5, 2, 24), (6, 6.6, 6.6), m0)
+        d.obj(unit("torus"), T(-7.6, 0, 16.5) @ R("Y", -18) @ S(8.4, 9, 8), tie)
+    if style == "rabo":                                   # rabo de cavalo
+        d.ell((-15, 0, 14), (3.4, 4.2, 4.2), tie)
+        pts = [(-16 - 9 * sin(t * 2.4) - h * 12 * t * t, 3 * sin(t * 5), 15 + 6 * sin(t * 3) - 36 * t * t + abs(h) * 10 * t * t) for t in [i / 7 for i in range(8)]]
+        d.chain(pts, [4, 7, 8.4, 8.4, 7.6, 6.2, 4.2, 1.2], m1)
+
+
 def isis(d, p):
-    g = dict(hip=(0, 0), lean=0, head=0, la=(18, 55), ra=(-14, 45), ll=(8, 2), rl=(-8, -12), arm=1.0, face="on", tool="back",
-             tool_ang=0, reach=20, rot=0, off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False)
+    g = dict(hip=(0, 0), lean=0, head=0, la=(18, 55), ra=(-14, 45), ll=(8, 2), rl=(-8, -12), arm=1.0, arml=1.0, face="on", tool="back",
+             tool_ang=0, reach=20, rot=0, off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False, rock=0.0)
     g.update(p)
+    L = LOOK
+    d.g = g
+    skin, dark, light = L.get("skin", SKIN), *L.get("hair", (HAIR, ("#642a16", .45, 0, .12)))
     hip = (g["hip"][0], 0, 20 + g["hip"][1])
     d.m = T(g["off"][0], 0, g["off"][1]) @ T(*hip) @ R("Y", g["rot"]) @ R("Z", g["turn"]) @ T(-hip[0], 0, -hip[2])
     chest = pol(hip, 180 - g["lean"], 16 + g["br"])
     neck = pol(chest, 180 - g["lean"], 4)
     head = pol(neck, 180 - g["lean"] - g["head"], 17)
+    root = d.m.copy()
     # pernas com meia-calça e sapatinho
     for ang, y in ((g["ll"], 5), (g["rl"], -5)):
         k = g.get("legk", 1.0) if y < 0 else 1.0          # perna da frente estica no chute
-        f = limb(d, (hip[0], y, hip[2]), *ang, 9.5 * k, 9 * k, (4.4, 3.8, 3.4), TIGHTS)
+        far = y > 0
+        tig = L.get("tights", TIGHTS)
+        thigh, shin = (tig[1] if far else tig[0], None) if isinstance(tig, list) else (tig, None)
+        kn = pol((hip[0], y, hip[2]), ang[0], 9.5 * k)
+        f = limb(d, (hip[0], y, hip[2]), *ang, 9.5 * k, 9 * k, L.get("legr", (4.4, 3.8, 3.4)), thigh, shin)
         fa = radians(ang[1] * .6)
-        d.obj(unit("sphere"), T(f[0] + 2.4 * cos(fa), y, f[2] - .4) @ R("Y", -ang[1] * .6) @ S(6.2, 4.2, 3.7), M(SHOE))
-        d.ell((f[0] + 4.5, y, f[2] + 2.6), (1.5, 2.2, 1.2), M(SHOE_W))
-    # saia de tule em camadas, na inclinação do quadril
-    keep = d.m.copy()
-    d.m = d.m @ T(*hip) @ R("Y", g["lean"] * .5)
-    for i, (r1, z, c) in enumerate(((16.5, -10.5, "#f49fb4"), (18.5, -8.2, "#ffbcc4"), (17, -4.6, "#ffd3d2"))):
-        d.frill(6.5 - i * .3, z, 6.4, r1, mat(c, .8), 9 + i * 2, .13, g["phase"] + i * 1.7, g["sway"])
-    d.ell((0, 0, 6), (7.2, 7.4, 2.6), M(WAIST))
-    d.m = keep
-    # tronco: blusa clara, colete com babados e brilhos
-    d.cap(pol(hip, 180 - g["lean"], 6), chest, 7.2, 6.8, M(ROSE))
-    for i in range(4):
-        q = pol(hip, 180 - g["lean"], 7 + i * 3.7)
-        for y, dx in ((-3.4, 6.6), (1.2, 7.4)):
-            d.ell((q[0] + dx - i * .15, y + (i % 2) * .8, q[2]), (2.0, 3.0, 2.1), mat("#ffa9b4" if i % 2 else "#ffc4c4", .85))
-    for i in range(5):
-        q = pol(hip, 180 - g["lean"], 9 + i * 2.6)
-        d.ell((q[0] + 3.4 - i * .3, -6.7, q[2] + (i % 2)), .8, M(SPARK))
-    d.cap((chest[0], 0, chest[2] + 1), neck, 4.6, 3.6, M(CREAM))
-    # cabelo comprido e ondulado nas costas
+        shoe = L.get("shoe", SHOE)
+        big = L.get("foot", 1.0)
+        d.obj(unit("sphere"), T(f[0] + 2.4 * cos(fa), y, f[2] - .4) @ R("Y", -ang[1] * .6) @ S(6.2 * big, 4.2 * big, 3.7 * big), M(shoe))
+        if "leg" in L:
+            d.m = root @ T(*f) @ R("Y", -ang[1])          # +Z sobe pela canela, a partir do tornozelo
+            L["leg"](d, 9 * k)
+            d.m = root.copy()
+        if L.get("shoe_w", SHOE_W):
+            d.ell((f[0] + 4.5, y, f[2] + 2.6), (1.5, 2.2, 1.2), M(L.get("shoe_w", SHOE_W)))
+    # saia, na inclinação do quadril
+    d.m = root @ T(*hip) @ R("Y", g["lean"] * .5)
+    if "skirt" in L:
+        L["skirt"](d, g)
+    else:
+        for i, (r1, z, c) in enumerate(((16.5, -10.5, "#f49fb4"), (18.5, -8.2, "#ffbcc4"), (17, -4.6, "#ffd3d2"))):
+            d.frill(6.5 - i * .3, z, 6.4, r1, mat(c, .8), 9 + i * 2, .13, g["phase"] + i * 1.7, g["sway"])
+        d.ell((0, 0, 6), (7.2, 7.4, 2.6), M(WAIST))
+    d.m = root.copy()
+    # tronco
+    d.cap(pol(hip, 180 - g["lean"], 6), chest, 7.2, 6.8, M(L.get("top", ROSE)))
+    if L:
+        d.m = root @ T(*chest) @ R("Y", g["lean"])
+        for k in ("chest", "back"):
+            if k in L:
+                L[k](d, g)
+        d.m = root.copy()
+    else:
+        for i in range(4):
+            q = pol(hip, 180 - g["lean"], 7 + i * 3.7)
+            for y, dx in ((-3.4, 6.6), (1.2, 7.4)):
+                d.ell((q[0] + dx - i * .15, y + (i % 2) * .8, q[2]), (2.0, 3.0, 2.1), mat("#ffa9b4" if i % 2 else "#ffc4c4", .85))
+        for i in range(5):
+            q = pol(hip, 180 - g["lean"], 9 + i * 2.6)
+            d.ell((q[0] + 3.4 - i * .3, -6.7, q[2] + (i % 2)), .8, M(SPARK))
+    d.cap((chest[0], 0, chest[2] + 1), neck, 4.6, 3.6, M(L.get("collar", CREAM)))
+    # A arma escolhida vai nas costas como desenho à parte; aqui só fica anotado onde e com que ângulo.
     h = g["hair"]
     if g["tool"] == "back":
-        mallet(d, (chest[0] - 9, 2, chest[2] - 2), -28 - g["lean"], .72)
+        q = d.base @ d.m
+        d.anchor = (q @ Vector((chest[0] - 9, 2, chest[2] - 2)), -28 - g["lean"] - g["rot"], q.to_3x3() @ Vector((-1, 0, 0)))
     with at_head(d, (head[0], 0, head[2] + 2), g["lean"] * .5 + g["head"], 0, 1.16):
-        for j, (y, ln, rr) in enumerate(((-13, 34, 6.6), (-8, 40, 7.4), (0, 43, 8), (8, 40, 7.4), (13, 33, 6.4))):
-            pts, rad = [], []
-            for i in range(7):
-                t = i / 6
-                w = sin(t * 7 + j * 1.9) * 2.6 * t
-                pts.append((-9 - 5 * sin(t * 2.6) - h * 11 * t * t + w * .6, y * (1 + .12 * t) + w * .7, 8 - ln * t + abs(h) * 9 * t * t))
-                rad.append(rr * (1 - .62 * t ** 2))
-            d.chain(pts, rad, M(HAIR) if j % 2 else mat("#642a16", .45, 0, .12))
+        hair_back(d, h, L.get("style", "longo"), dark, light)
         r = (17.5, 17.5, 16.8)
-        d.ell((0, 0, 0), r, M(SKIN))
-        d.ell((3.5, 0, -7), (13, 13.8, 9.5), M(SKIN))          # bochechas e queixo
-        d.ell((-3.6, 0, 3.6), (18.6, 19.2, 17.8), M(HAIR))       # touca de cabelo
+        d.ell((0, 0, 0), r, M(skin))
+        d.ell((3.5, 0, -7), (13, 13.8, 9.5), M(skin))          # bochechas e queixo
+        if L.get("cap", True):
+            d.ell((-3.6, 0, 3.6), (18.6, 19.2, 17.8), M(dark))   # touca de cabelo
         # franja penteada para o lado, aberta na testa
-        for q, m in (((9.5, -6, 12.2, 8.6, 13.5, 6.0, -17), HAIR), ((10.8, -2.5, 13.6, 7.4, 11, 4.6, -13), ("#642a16", .45, 0, .12)), ((9, 11.5, 10.6, 8, 7.4, 7.6, 24), HAIR)):
-            d.ell(q[:3], q[3:6], M(m), R("X", q[6]))
-        for y, s in ((-16.5, -1), (16.5, 1)):                    # mechas ao lado do rosto
-            d.chain([(6, y, 7), (7 - h * 2, y * 1.06, -4), (4 - h * 5, y * 1.02 + s, -15), (6 - h * 8, y * .98, -23)], [5.4, 4.6, 3.6, 1.2], M(HAIR))
+        if L.get("fringe", True):
+            for q, m in (((9.5, -6, 12.2, 8.6, 13.5, 6.0, -17), dark), ((10.8, -2.5, 13.6, 7.4, 11, 4.6, -13), light), ((9, 11.5, 10.6, 8, 7.4, 7.6, 24), dark)):
+                d.ell(q[:3], q[3:6], M(m), R("X", q[6]))
+        if L.get("locks", True):
+            for y, s in ((-16.5, -1), (16.5, 1)):                # mechas ao lado do rosto
+                d.chain([(6, y, 7), (7 - h * 2, y * 1.06, -4), (4 - h * 5, y * 1.02 + s, -15), (6 - h * 8, y * .98, -23)], [5.4, 4.6, 3.6, 1.2], M(dark))
         fr = (17.4, 17.2, 16.4)
         mark(d, "isis", fr, g["face"])
-        # laço rosa
-        bow = T(6.5, -14.5, 14.5) @ R("X", 40) @ R("Z", 52) @ S(1.15, 1.15, 1.15)
-        for s in (-1, 1):
-            d.obj(unit("sphere"), bow @ T(s * 6, 0, 1) @ R("Y", s * 24) @ S(6.4, 2.8, 5), M(BOW_A))
-            d.obj(unit("sphere"), bow @ T(s * 4, 0, -5) @ R("Y", s * -30) @ S(2, 1.6, 5), M(BOW_B))
-        d.obj(unit("sphere"), bow @ S(2.7, 3.2, 2.9), M(BOW_B))
-    # braços: manga clara com pintinhas coloridas
+        if "head" in L:
+            L["head"](d, g)
+        elif not L:                                              # laço rosa
+            bow = T(6.5, -14.5, 14.5) @ R("X", 40) @ R("Z", 52) @ S(1.15, 1.15, 1.15)
+            for s in (-1, 1):
+                d.obj(unit("sphere"), bow @ T(s * 6, 0, 1) @ R("Y", s * 24) @ S(6.4, 2.8, 5), M(BOW_A))
+                d.obj(unit("sphere"), bow @ T(s * 4, 0, -5) @ R("Y", s * -30) @ S(2, 1.6, 5), M(BOW_B))
+            d.obj(unit("sphere"), bow @ S(2.7, 3.2, 2.9), M(BOW_B))
+    # braços
+    sleeve = L.get("sleeve", SLEEVE)
+    upper, lower = sleeve if isinstance(sleeve, list) else (sleeve, sleeve)
+    ar = L.get("armr", (4, 3.5, 3.1))
     ls, rs = (chest[0], 7.4, chest[2] - 2), (chest[0], -7.4, chest[2] - 2)
-    hands = []
+    hands, elbows = [], []
     if g["tool"] == "two":
         a = radians(g["tool_ang"])
         hx, hz = chest[0] + sin(a) * g["reach"], chest[2] - 2 - cos(a) * g["reach"]
@@ -241,13 +315,44 @@ def isis(d, p):
             e = (hx + sin(a) * u, -3 + (1.5 if s is ls else -1.5), hz - cos(a) * u)
             mid = [(s[i] + e[i]) / 2 for i in range(3)]
             mid[1] += 3 if s is ls else -3
-            d.cap(s, mid, 4, 3.6, M(SLEEVE)); d.cap(mid, e, 3.6, 3, M(SLEEVE)); hands.append(e)
+            d.cap(s, mid, ar[0], ar[1] + .1, M(upper)); d.cap(mid, e, ar[1] + .1, ar[2] - .1, M(lower)); hands.append(e); elbows.append(mid)
+    elif g["tool"] == "play":                                    # guitarra atravessada na frente, tocando
+        keep = d.m.copy()
+        c = T(chest[0] + 10.5, -1, chest[2] - 9) @ R("Z", 62)
+        d.m = d.m @ c
+        ITEMS["guitarra"](d, (17, 0, 9), 298 + g["tool_ang"], .92)
+        d.m = keep
+        for s, q in ((ls, c @ Vector((13 + 3 * sin(g["phase"] * 2), -4, 6))), (rs, c @ Vector((-12, -8, 1 + 5 * g["rock"])))):
+            e = tuple(q)
+            mid = [(s[i] + e[i]) / 2 for i in range(3)]
+            mid[1] += 4 if s is ls else -5
+            mid[2] -= 3
+            d.cap(s, mid, ar[0], ar[1], M(upper)); d.cap(mid, e, ar[1], ar[2], M(lower)); hands.append(e); elbows.append(mid)
     else:
         for s, ang, y in ((ls, g["la"], 3), (rs, g["ra"], -4)):
-            k = g["arm"] if s is rs else 1.0
-            hands.append(limb(d, s, *ang, 9 * k, 9 * k, (4, 3.5, 3.1), SLEEVE, None, y))
+            k = g["arm"] if s is rs else g["arml"]
+            if g["tool"] in ("duas", "one"):                     # braço erguido com arma: estica e abre para não tapar o rosto
+                up = max(0.0, -cos(radians(ang[1]))) * max(0.0, -cos(radians(ang[0])))
+                k *= 1 + (.62 if g["tool"] == "duas" else .4) * up
+                y *= 1 + 2.6 * up
+            elbows.append(pol(s, ang[0], 9 * k, y * .5))
+            hands.append(limb(d, s, *ang, 9 * k, 9 * k, ar, upper, lower if lower is not upper else None, y))
+        if g["tool"] == "one":                                   # na mão da frente
+            ITEMS[g["item"]](d, hands[1], g["tool_ang"], 1.12, -1.5)
+        elif g["tool"] == "duas":                                # uma em cada mão
+            for e, ang in zip(hands, (g["la"], g["ra"])):
+                ITEMS[g["item"]](d, e, ang[1], 1.05, 0)
+        elif g["tool"] == "pular":
+            pular(d, *hands, g["tool_ang"])
+    paws = g["tool"] == "duas"
     for i, e in enumerate(hands):
-        d.ell(e, (3.7, 3.4, 3.6), M(SKIN))
+        if not paws:
+            d.ell(e, (3.7, 3.4, 3.6), M(L.get("hand", skin)))
+        if "arm" in L:
+            v = Vector(e) - Vector(elbows[i])
+            d.m = root @ T(*e) @ Vector((0, 0, 1)).rotation_difference(-v.normalized()).to_matrix().to_4x4()   # +Z sobe pelo braço
+            L["arm"](d, v.length)
+            d.m = root.copy()
 
 
 def leg_cycle(i, n, amp=34, lift=52):

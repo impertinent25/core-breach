@@ -8,6 +8,7 @@ var game: Node
 var isis: Player
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	call_deferred("_run")
 
 func check(ok: bool, what: String) -> void:
@@ -114,6 +115,25 @@ func _run() -> void:
 	step(40)
 	check(isis.height == 0.0, "mergulho termina no chão")
 	step(40)
+
+	# Pulo duplo: um impulso a mais no ar, só uma vez, e vale de novo depois de pisar.
+	var twice := 0.0
+	step(1, {}, {"jump": true})
+	step(16, {"jump_held": true})
+	step(1, {"jump_held": true}, {"jump": true})
+	check(isis.air_jumped and isis.vy > 150.0, "pular de novo no ar dá o pulo duplo")
+	for i in 16:
+		step(1, {"jump_held": true})
+		twice = maxf(twice, isis.height)
+	var third := isis.vy
+	step(1, {"jump_held": true}, {"jump": true})
+	check(isis.vy <= third, "não existe terceiro pulo")
+	for i in 90:
+		step(1, {"jump_held": true})
+		twice = maxf(twice, isis.height)
+	check(twice > top * 1.4, "o pulo duplo vai mais alto (%.0f contra %.0f)" % [twice, top])
+	step(20)
+	check(isis.height == 0.0 and not isis.air_jumped, "pisou: o pulo duplo volta")
 
 	# Combo médio: quatro apertos seguidos encadeiam quatro golpes.
 	reset()
@@ -241,6 +261,8 @@ func _run() -> void:
 	check(isis.anim == "p3", "e o golpe forte é o golpe de cima do bastão")
 	step(60)
 	isis.meter = Player.METER_MAX
+	# O baralho sorteia três especiais. Aqui o teste exige o Rabisco Gigante.
+	isis.special_deck.assign([2, 1, 0])
 	var waves0: int = game.shots.size()
 	step(1, {}, {"special": true})
 	step(30)

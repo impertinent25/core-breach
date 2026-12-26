@@ -38,7 +38,6 @@ var hook_t: float = 0.0
 var loco: Sprite2D
 var loco_x: float = -260.0
 var chasing: bool = false
-var boast: float = 0.0
 var signs: Array[Dictionary] = []
 var sign_t: float = 3.0
 var sign_n: int = 0

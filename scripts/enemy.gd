@@ -2,7 +2,20 @@ class_name Enemy
 extends Actor
 ## Zumbis comuns: cercam a Isis, atacam em turnos (ver Game._assign_tokens) e somem de vários jeitos.
 
+const Pattern = preload("res://scripts/ataques.gd")
+var pattern: Pattern
+var in_view := true
 const TYPES := {
+	"mordeficha": {"name": "MORDEFICHA", "hp": 6, "speed": 39.0, "range": 50.0, "windup": 0.54, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 115, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 36.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 65.0, "lift": 0.0, "step": 70.0, "sound": "mordida"}},
+	"pisca": {"name": "PISCA", "fly": true, "hover": 23.0, "hp": 5, "speed": 68.0, "range": 104.0, "windup": 0.58, "cool": 1.35, "half": 9.0, "tall": 44.0, "score": 125, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 39.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 78.0, "lift": 0.0, "step": 102.0, "sound": "mordida"}},
+	"caramelo": {"name": "CARAMELO", "hp": 8, "speed": 30.0, "range": 103.0, "windup": 0.62, "cool": 1.3, "half": 9.0, "tall": 44.0, "score": 120, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 31.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 85.0, "lift": 40.0, "step": 45.0, "sound": "mordida"}},
+	"rodaranha": {"name": "RODARANHA", "hp": 5, "speed": 59.0, "range": 70.0, "windup": 0.48, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 135, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 33.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 54.0, "lift": 0.0, "step": 80.0, "sound": "mordida"}},
+	"suspiro": {"name": "SUSPIRO", "fly": true, "hover": 16.0, "hp": 8, "speed": 37.0, "range": 106.0, "windup": 0.7, "cool": 1.45, "half": 9.0, "tall": 44.0, "score": 145, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 38.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 90.0, "lift": 54.0, "step": 60.0, "sound": "mordida"}},
 	"bocejo": {"name": "BOCEJO", "hp": 7, "speed": 36.0, "range": 26.0, "windup": 0.45, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 100, "fruit": 1, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 34.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 50.0, "sound": "mordida"}},
 	"rodinha": {"name": "RODINHA", "hp": 5, "speed": 84.0, "range": 38.0, "windup": 0.36, "cool": 1.4, "half": 8.0, "tall": 40.0, "score": 150, "fruit": 1, "cures": true,
@@ -90,6 +103,8 @@ var combo_left: int = 0
 var phase_t: float = 0.0
 var casting: float = 0.0
 var special_cd: float = 4.0
+var exposed:=false
+const TITAN_SIZE:={"manivela":1.95,"canudo":1.85,"reflexo":1.80,"barao":1.60,"coracao":1.07}
 ## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
 var fake: bool = false
 var copy: String = ""
@@ -113,11 +128,22 @@ func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	cooldown = randf_range(0.3, 1.0)
 	fly_t = randf_range(0.0, 3.0)
 	grow = float(info.get("size", 1.0))
+	if kind in TITAN_SIZE:
+		var ratio:=float(TITAN_SIZE[kind])/grow
+		grow=TITAN_SIZE[kind]
+		half_width*=ratio
+		body_height*=ratio
+		if not Settings.relaxed:
+			max_hp=roundi(max_hp*1.08)
 	height = float(info.get("hover", 0.0))
 	bubble_node = Sheets.sprite("fx_bolha")
 	bubble_node.visible = false
 	build(kind, x, z)
 	add_child(bubble_node)
+	if kind in Pattern.TIMING:
+		pattern = Pattern.new()
+		pattern.setup(self)
+		add_child(pattern)
 
 func score_value() -> int:
 	return info["score"]
@@ -126,7 +152,11 @@ func display_name() -> String:
 	return info["name"]
 
 func sync_view() -> void:
+	if pattern != null:
+		pattern.restore(self)
 	super.sync_view()
+	if pattern != null:
+		pattern.sync(self)
 	if death == "splat" and step > 0:
 		z_index = -5          # grudado na parede, atrás de todo mundo
 	bubble_node.visible = state == State.BUBBLE or death == "bubble"
@@ -139,6 +169,8 @@ func sync_view() -> void:
 # --- dano --------------------------------------------------------------
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	if exposed and damage>0:
+		damage+=maxi(1,roundi(damage*0.25))
 	if state == State.OUTRO:
 		return
 	if info.get("still", false):
@@ -170,7 +202,7 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 				winding = false
 				casting = 0.0
 				combo_left = 0
-				special_cd = 2.5
+				special_cd = 0.0 if phase==1 else 2.5
 				speed *= 1.12
 				set_state(State.ATTACK, "windup")
 				phase_up.emit(self)
@@ -330,6 +362,13 @@ func tick(delta: float, target: Player) -> void:
 		flash = maxf(flash - delta, 0.0)
 		jolt = maxf(jolt - delta, 0.0)
 		return
+	if pattern != null:
+		if state != State.ATTACK:
+			winding = false
+		elif not in_view or target.gone or target.dead:
+			winding = false
+			set_state(State.IDLE,"idle")
+			cooldown = 0.6
 	grounded = maxf(grounded - delta, 0.0)
 	_shape(delta)
 	match state:
@@ -382,6 +421,10 @@ func tick(delta: float, target: Player) -> void:
 		return
 	var flier: bool = info.get("fly", false) and grounded <= 0.0
 	if height > 0.0 and state != State.FLY and not flier:
+		if pattern != null and state == State.ATTACK:
+			winding = false
+			cooldown = 0.55
+			set_state(State.IDLE,"idle")
 		_drop(delta)
 		return
 	if tick_common(delta):
@@ -402,6 +445,10 @@ func tick(delta: float, target: Player) -> void:
 func _tick_flier(delta: float, target: Player) -> void:
 	fly_t += delta
 	var low := fmod(fly_t, 5.6) > 3.2
+	if kind == "pisca":
+		low = fmod(fly_t, 3.8) > 1.55
+	elif kind == "suspiro":
+		low = fmod(fly_t, 6.0) > 2.1
 	if low and not was_low and not info.get("boss", false):
 		dive.emit(self)
 	was_low = low
@@ -432,6 +479,9 @@ func _drop(delta: float) -> void:
 		landed.emit(self)
 
 func _tick_attack(delta: float) -> void:
+	if pattern != null:
+		pattern.advance(self)
+		return
 	if winding:
 		if state_t >= float(info["windup"]):
 			winding = false
@@ -477,6 +527,8 @@ func _copied() -> Dictionary:
 	return m
 
 func begin_windup() -> void:
+	if pattern != null:
+		pattern.start(self)
 	growled.emit(self)
 	winding = true
 	shot_done = false
@@ -490,7 +542,7 @@ func _think(delta: float, target: Player) -> void:
 	facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
-	if info.get("boss", false) and not fake and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
+	if info.get("boss", false) and not fake and phase >= 1 and special_cd <= 0.0 and not target.is_busy() and (phase>=2 or (in_view and not target.gone)):
 		casting = CAST
 		walk_v = Vector2.ZERO
 		set_state(State.ATTACK, "windup")
@@ -504,7 +556,7 @@ func _think(delta: float, target: Player) -> void:
 			dir.x = signf(dx)
 		elif absf(dx) < reach * 0.45:
 			dir.x = -signf(dx)
-		if absf(dx) <= reach + 4.0 and absf(dz) <= Z_TOL - 3.0 and cooldown <= 0.0:
+		if (pattern == null or in_view) and absf(dx) <= reach + 4.0 and absf(dz) <= Z_TOL - 3.0 and cooldown <= 0.0:
 			combo_left = phase if info.get("boss", false) else 0
 			begin_windup()
 			return
@@ -516,6 +568,32 @@ func _think(delta: float, target: Player) -> void:
 		var to := Vector2(goal_x - world_x, goal_z - world_z)
 		if to.length() > 5.0:
 			dir = to.normalized() * 0.75
+	# Visitantes do parque. Cada aproximação preserva o aviso e a vez de atacar.
+	if has_token and absf(dx) > reach + 3.0:
+		match kind:
+			"mordeficha":
+				if absf(dx) > 48.0:
+					dir.y = sin(wander * 2.5) * 0.8
+					wander += delta * 3.0
+			"pisca":
+				dir.x *= 1.28 if absf(dx) > 64.0 else 0.68
+			"caramelo":
+				if absf(dz) > 8.0:
+					dir.x *= 0.25
+					dir.y = signf(dz)
+			"rodaranha":
+				if in_view and absf(dx) > 84.0 and cooldown <= 0.0 and height <= 0.0:
+					cooldown = 1.1
+					vy = 106.0
+					height = 0.1
+					hop = Vector2(signf(dx) * 86.0, clampf(dz * 2.0, -30.0, 30.0))
+					return
+			"suspiro":
+				if cooldown > 0.55 and absf(dx) < 54.0:
+					dir.x = -signf(dx)
+	if pattern != null and not in_view:
+		# Perto da borda não recua para fora da câmera buscando distância de tiro.
+		dir.x = signf(dx)
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	if bumped != null and height <= 0.0 and dir != Vector2.ZERO and not info.get("fly", false):

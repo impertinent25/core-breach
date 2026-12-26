@@ -6,6 +6,15 @@ extends Node
 ## numa pasta "sons" ao lado do executável. A lista de nomes está no README.
 
 const DIR := "res://assets/audio/"
+const STUDIO := "res://assets/som_v005/"
+const TRACKS := {
+	"tema_menu":"menu", "area1_carrossel":"parque", "area2_calda":"calda",
+	"area3_espelhos":"espelhos", "area4_torre":"torre", "area_achados":"achados",
+	"musica_final":"trem", "chefe_base":"chefe_base", "chefe_camada2":"chefe_ritmo",
+	"chefe_camada3":"chefe_brilho", "vitoria":"vitoria"
+}
+const CLIPS := ["pulo","pouso","vento","vento_forte","soco","batida","marreta","final","escudo",
+	"menu","pega","moeda","estrela","magia","magia_forte","energia","bolha","cura","fruta","mordida"]
 const VOICES := 6
 const BOSS_LAYERS := ["chefe_base", "chefe_camada2", "chefe_camada3"]
 const TYPES := ["wav", "ogg", "mp3"]
@@ -13,9 +22,9 @@ const TYPES := ["wav", "ogg", "mp3"]
 const SAME_GAP := 0.07
 
 ## Volume da música e quanto dura a troca suave de um tema para outro.
-const MUSIC_DB := -15.0
+const MUSIC_DB := -5.5
 const SILENT := -50.0
-const FADE := 1.6
+const FADE := 0.88
 
 var music: AudioStreamPlayer
 ## O tema que está saindo.
@@ -36,9 +45,97 @@ var own_count: Dictionary = {}
 var speakers: Dictionary = {}
 var quiet_until: Dictionary = {}
 
+## Pacote opcional. As falas de ação só entram quando não há substituição do jogador.
+const EXTRA_DIR := DIR + "extras/"
+var extras: Array[String] = []
+var sample_index := 0
+var next_extra := 0.0
+
+## Um único aviso pode esperar pelo fim de uma frase. O desfecho tem prioridade.
+const VOICE_GAP := 0.16
+const MUSIC_UNDER_VOICE := -4.5
+var speech_bank: Dictionary = {}
+var pending_speech: AudioStream
+var speech_gap := 0.0
+var speech_mix := 0.0
+var previewing := false
+var preview_next := false
+
+func _warm_voices() -> void:
+	for key in extras:
+		speech_bank[key] = load(EXTRA_DIR + key + ".wav")
+	for key in ["v_isis_inicio","v_isis_vida_baixa"]:
+		if ResourceLoader.exists(DIR + key + ".wav"):
+			stream(key)
+
+func stop_preview() -> void:
+	preview_next = false
+	if previewing:
+		speakers["isis"].stop()
+		speech_gap = 0.0
+		previewing = false
+
+func preview() -> void:
+	if extras.is_empty() or not Settings.extra_voice or Settings.voice == 0:
+		return
+	var p: AudioStreamPlayer = speakers["isis"]
+	if p.playing or (previewing and speech_gap > 0.0):
+		preview_next = previewing
+		return
+	var key := extras[sample_index % extras.size()]
+	var clip: AudioStream = speech_bank.get(key)
+	if clip == null:
+		clip = load(EXTRA_DIR + key + ".wav")
+	previewing = true
+	preview_next = false
+	sample_index = (sample_index + 1) % extras.size()
+	_speak(clip)
+
+func _speak(clip: AudioStream) -> void:
+	var p: AudioStreamPlayer = speakers["isis"]
+	p.stream_paused = false
+	p.stream = clip
+	p.pitch_scale = 1.0
+	p.play()
+	speech_gap = VOICE_GAP
+
+func _music_level() -> void:
+	var base := Settings.db(Settings.music)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), base + MUSIC_UNDER_VOICE * speech_mix if Settings.music > 0 else base)
+
+func _process(delta: float) -> void:
+	var p: AudioStreamPlayer = speakers["isis"]
+	var q: AudioStreamPlayer = speakers["dupla"]
+	var hold := get_tree().paused and not previewing
+	if p.stream_paused != hold:
+		p.stream_paused = hold
+	if not hold:
+		if p.playing or q.playing:
+			speech_gap = VOICE_GAP
+		else:
+			speech_gap = maxf(0.0, speech_gap - delta)
+			if speech_gap == 0.0:
+				if pending_speech != null:
+					_speak(pending_speech)
+					pending_speech = null
+				elif preview_next:
+					preview()
+				else:
+					previewing = false
+	# A música não volta a subir na pausa curta entre duas frases.
+	var linked := speech_mix > 0.0 and (preview_next or pending_speech != null)
+	var speaking := not hold and (p.playing or linked) and Settings.voice > 0
+	var level := move_toward(speech_mix, 1.0 if speaking else 0.0, delta / (0.085 if speaking else 0.38))
+	if level != speech_mix:
+		speech_mix = level
+		_music_level()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_buses()
+	for group in ["v_isis_pega","v_isis_golpe","v_isis_vacina","v_isis_especial","v_isis_vitoria"]:
+		if ResourceLoader.exists(EXTRA_DIR + group + ".wav"):
+			extras.append(group)
 	folders = [OS.get_executable_path().get_base_dir().path_join("sons"), "user://sons"]
 	music = AudioStreamPlayer.new()
 	music.bus = "Musica"
@@ -54,7 +151,7 @@ func _ready() -> void:
 		p.volume_db = SFX_DB
 		add_child(p)
 		voices.append(p)
-	for who in ["isis", "outros", "locutor"]:
+	for who in ["isis", "outros", "locutor", "dupla"]:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Vozes"
 		p.volume_db = -6.0
@@ -62,6 +159,7 @@ func _ready() -> void:
 		speakers[who] = p
 	if FileAccess.file_exists(DIR + "sons.json"):
 		variants = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sons.json"))
+	_warm_voices()
 	apply_volume()
 
 ## Música e efeitos em canais separados, e um limitador no fim para a soma nunca estourar.
@@ -78,16 +176,36 @@ func _setup_buses() -> void:
 		lim.pre_gain_db = 0.0
 		AudioServer.add_bus_effect(0, lim)
 
+const SFX_BUS_DB := -3.0
+
 func apply_volume() -> void:
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), Settings.db(Settings.music))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx))
+	for bus: String in ["Musica","Efeitos","Vozes"]:
+		var level: int = {"Musica":Settings.music,"Efeitos":Settings.sfx,"Vozes":Settings.voice}[bus]
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(bus),level == 0)
+	if Settings.voice == 0:
+		speakers["isis"].stop()
+		speakers["dupla"].stop()
+		pending_speech = null
+		preview_next = false
+		previewing = false
+		speech_gap = 0.0
+		speech_mix = 0.0
+	_music_level()
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Efeitos"), Settings.db(Settings.sfx) + (SFX_BUS_DB if Settings.sfx > 0 else 0.0))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Vozes"), Settings.db(Settings.voice))
 
 func _exit_tree() -> void:
-	music.stop()
-	old.stop()
-	for p in voices:
-		p.stop()
+	pending_speech = null
+	speech_bank.clear()
+	speech_mix = 0.0
+	_music_level()
+	if fade != null:
+		fade.kill()
+	for player in get_children():
+		if player is AudioStreamPlayer:
+			player.stop()
+			player.stream = null
+	cache.clear()
 
 ## Procura primeiro um arquivo do jogador na pasta "sons"; se não houver, usa o som que vem no jogo.
 func stream(sound: String) -> AudioStream:
@@ -106,6 +224,10 @@ func stream(sound: String) -> AudioStream:
 					"mp3":
 						s = AudioStreamMP3.load_from_file(path)
 	if s == null:
+		if TRACKS.has(sound):
+			s = load(STUDIO + TRACKS[sound] + ".ogg")
+		elif sound in CLIPS and not _own_file(sound + "1"):
+			s = load(STUDIO + sound + ".wav")
 		for type in ["wav", "ogg"]:
 			if s == null and ResourceLoader.exists(DIR + sound + "." + type):
 				s = load(DIR + sound + "." + type)
@@ -156,7 +278,7 @@ func sfx(sound: String, pitch_spread: float = 0.06, db: float = 0.0) -> void:
 	var p := voices[next_voice]
 	next_voice = (next_voice + 1) % VOICES
 	p.stream = s
-	p.volume_db = SFX_DB + db
+	p.volume_db = (-6.0 if sound in CLIPS else SFX_DB) + db
 	p.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
 	p.play()
 
@@ -168,12 +290,50 @@ func say(who: String, group: String, chance: float = 1.0, rest: float = 0.0, mus
 	if (p.playing and not must) or now < float(quiet_until.get(group, 0.0)) or randf() > chance:
 		return
 	var s := pick(group)
+	var extra := s == null and group in extras and Settings.extra_voice
+	if extra:
+		if group != "v_isis_vitoria" and now < next_extra:
+			return
+		s = speech_bank.get(group)
+		if s == null:
+			s = load(EXTRA_DIR + group + ".wav")
+		rest = maxf(rest, 10.0)
 	if s == null:
+		return
+	if who == "isis" and (extra or s.resource_path.begins_with(DIR + "v_")):
+		if Settings.voice == 0:
+			return
+		if p.playing or speakers["dupla"].playing or speech_gap > 0.0 or pending_speech != null:
+			if (not must and group != "v_isis_inicio") or (pending_speech != null and group != "v_isis_vitoria"):
+				return
+			pending_speech = s
+		else:
+			_speak(s)
+		if extra:
+			next_extra = now + 3.5
+		quiet_until[group] = now + rest
 		return
 	quiet_until[group] = now + rest
 	p.stream = s
-	p.pitch_scale = randf_range(0.97, 1.03)
+	p.pitch_scale = 1.0 if s.resource_path.begins_with(DIR + "v_") else randf_range(0.97, 1.03)
 	p.play()
+
+## A vitória pertence ao canal de música e cede lugar ao tema ao terminar.
+func victory() -> void:
+	if current == "vitoria":
+		return
+	current = "vitoria"
+	var win := stream(current)
+	if win == null:
+		play_music("tema_menu")
+		return
+	_swap(win)
+	music.volume_db = MUSIC_DB
+	music.finished.connect(_after_victory, CONNECT_ONE_SHOT)
+
+func _after_victory() -> void:
+	if current == "vitoria":
+		play_music("tema_menu")
 
 func play_music(track: String) -> void:
 	if track == current:
@@ -199,13 +359,16 @@ func _swap(s: AudioStream) -> void:
 		fade.kill()
 	fade = create_tween().set_parallel()
 	fade.tween_property(old, "volume_db", SILENT, FADE)
-	fade.chain().tween_callback(old.stop)
+	fade.tween_callback(old.stop).set_delay(FADE)
 	if s == null:
+		# A troca anterior pode ter sido interrompida antes de liberar este canal.
+		music.stop()
+		music.stream = null
 		return
 	music.stream = s
-	music.volume_db = -30.0
+	music.volume_db = MUSIC_DB if current == "vitoria" else -26.0
 	music.play()
-	create_tween().tween_property(music, "volume_db", MUSIC_DB, FADE * 0.6)
+	fade.tween_property(music, "volume_db", MUSIC_DB, FADE * 0.75)
 
 ## Chefe: três camadas do mesmo tema tocam juntas, e cada fase de vida abre mais uma.
 func play_boss() -> void:
@@ -224,3 +387,39 @@ func boss_phase(phase: int) -> void:
 	if current != "chefe" or sync == null or phase >= BOSS_LAYERS.size():
 		return
 	create_tween().tween_method(func(db: float) -> void: sync.set_sync_stream_volume(phase, db), -30.0, 0.0, 2.0)
+
+## Uma reação curta por legenda. O canal compartilhado evita sobreposição ao pular falas.
+var next_reply_ms := 0
+var last_reply := {}
+
+func react(speaker: String, line: String) -> void:
+	if speaker != "ISIS" and speaker != "MARIA FLOR":
+		return
+	var p: AudioStreamPlayer = speakers["dupla"]
+	var now := Time.get_ticks_msec()
+	if now < next_reply_ms or p.playing or Settings.voice == 0 or speakers["isis"].playing or pending_speech != null:
+		return
+	var flor := speaker == "MARIA FLOR"
+	var key := "flor" if flor else "isis"
+	var index := 0
+	if "?" in line:
+		index = 1 if flor else 0
+	elif "..." in line or "TCHAU" in line or "CUIDO" in line:
+		index = 3
+	elif "GRRR" in line or "SUSTO" in line or "SOCORRO" in line:
+		index = 2
+	elif "!" in line:
+		index = (4 if "AU AU" in line or "AUUU" in line else 0) if flor else 1
+	else:
+		index = 3 if flor else 4
+	if last_reply.get(key,-1) == index:
+		index = (2 if index == 4 else 4)
+	var file := STUDIO + key + "_" + str(index) + ".wav"
+	if not cache.has(file):
+		cache[file] = load(file)
+	p.stream = cache[file]
+	p.volume_db = -9.5 if flor else -10.0
+	p.pitch_scale = 1.0
+	p.play()
+	last_reply[key] = index
+	next_reply_ms = now + 450

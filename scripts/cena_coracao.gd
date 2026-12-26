@@ -32,7 +32,6 @@ var varied: int = 0
 var beat_t: float = 0.0
 var pad: Dictionary = {}
 var held: Dictionary = {"attack": -9.0, "strong": -9.0}
-var end_t: float = 0.0
 var clang_t: float = 0.0
 var fed: int = 0
 var opened: bool = false
@@ -74,6 +73,7 @@ func active() -> bool:
 
 ## Chega por trás da cortina de nuvens, que termina de abrir aqui dentro.
 func enter() -> void:
+	g.cinema.warm(2)
 	step = "chega"
 	t = 0.0
 	g.cam_x = X
@@ -150,6 +150,11 @@ func _grow(delta: float) -> void:
 			g.audio.sfx("fruta", 0.1, -4.0)
 	if t > 1.3 and t - delta <= 1.3:
 		g.audio.sfx("cresce", 0.0)
+		g._film(2)
+		if g.cinema.visible:
+			# O último quadro já mostra a dupla montada. Retoma na luta.
+			_mount()
+			return
 	f.play("howl" if t > 1.0 else "happy")
 	# Cresce em três soluços, como massa de bolo, e não de uma vez.
 	var k := clampf((t - 1.3) / 1.5, 0.0, 1.0)
@@ -212,7 +217,7 @@ func _fight(delta: float) -> void:
 	match act:
 		"pausa":
 			boss.play("idle")
-			if act_t <= 0.0:
+			if act_t <= 0.0 and not g.arena.try_core(boss):
 				_next()
 		"engrenagem":
 			gear_t -= delta
@@ -263,6 +268,10 @@ func _next() -> void:
 		"inclina":
 			act_t = 6.0
 			g.torre.start_lean(-1.0, 0.1, 5.4)
+
+func open_circuit(seconds:float)->void:
+	_open(seconds)
+	boss.shut=false
 
 func _open(secs: float) -> void:
 	act = "aberta"
@@ -438,7 +447,7 @@ func _finale(delta: float) -> void:
 	_tick_syrup(delta)
 	_tick_core(delta)
 	if g.banner_t <= 0.1:
-		g._show_banner("AS DUAS JUNTAS! %s + %s" % [g.label("attack"), g.label("strong")])
+		g._show_banner("TOQUE NA ESPADA E NO MARTELO JUNTOS!" if g.hud.touch_hints() else "AS DUAS JUNTAS! %s + %s" % [g.label("attack"), g.label("strong")])
 	for k: String in ["attack", "strong"]:
 		if pad.get(k, false):
 			held[k] = t

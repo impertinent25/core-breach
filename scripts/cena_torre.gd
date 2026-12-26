@@ -95,6 +95,7 @@ func _init(game: Node2D) -> void:
 		p["on"] = false
 		p["node"] = g._picture("nuvem", g.world)
 		p["node"].hframes = 5
+		preload("res://scripts/piso.gd").install(p,p.node,Vector2(1.0,4.0))
 		p["node"].visible = false
 		p["gone"] = 0.0
 		p["lift"] = 0.0
@@ -292,6 +293,8 @@ func _dock() -> void:
 	t = 0.0
 	level = 0.0
 	kick = 0.0
+	# Sincronize a colisão com o piso plano, inclusive ao retomar no topo.
+	_balance(0.0)
 	g.goal = {}
 	Terrain.base = 0.0
 	for c in cables:
@@ -333,22 +336,28 @@ func _puff(p: Dictionary, i: int, delta: float) -> void:
 	p["on"] = p["gone"] <= 0.0 and enter < 0.1
 	n.visible = p["gone"] <= 0.0 or p["gone"] > 5.7
 	n.frame = 4 if p["gone"] > 0.0 else (3 if g.player.plat == p and g.player.height <= 0.0 else [0, 1, 2, 1][int(g.clock * 3.0 + i) % 4])
-	n.position = Sheets.snap(Vector2(float(p["x"]) - 1.0, g._ground_y(float(p["z"]) + 8.0, p["foot"]) - 32.0))
+	n.position = Sheets.snap(Vector2(float(p["x"]) - 1.0, g._ground_y(p.z+p.d,p.top) - 4.0))
 	n.z_index = g._order(float(p["z"]) + 24.0) - 1
-	if p["gone"] > 0.0:
+	n.get_node("Piso").visible=p.on
+	if not p.on:
 		return
-	if _wet(p["x"] + 40.0, p["foot"] + 8.0, 36.0, 16.0):
+	if _wet(p.x+40.0,p.foot+8.0,36.0,16.0,p.z+p.d*0.5,p.d*0.5+3.0):
 		p["gone"] = 6.0
+		p.on=false
+		n.frame=4
+		n.get_node("Piso").visible=false
 		g.audio.sfx("nuvem_puf")
 		return
 	var pl: Player = g.player
-	if p["lift"] <= 0.0 and pl.attack_active() and pl.plat != p and pl.attack_box().intersects(Rect2(p["x"], -float(p["top"]) - 6.0, 80.0, 24.0)):
+	if p["lift"] <= 0.0 and pl.attack_active() and pl.plat != p and pl.world_z>=p.z-3 and pl.world_z<=p.z+p.d+3 and pl.attack_box().intersects(Rect2(p["x"], -float(p["top"]) - 6.0, 80.0, 24.0)):
 		p["lift"] = 14.0
 		g.audio.sfx("nuvem_puf")
 
-func _wet(x: float, h: float, rx: float, rh: float) -> bool:
+func _wet(x: float, h: float, rx: float, rh: float, z:float, rz:float) -> bool:
 	for s: Dictionary in g.shots:
-		if s["kind"] in ["agua", "jato", "onda"] and absf(float(s["x"]) - x) < rx and absf(float(s["g"]) + float(s["h"]) - h) < rh:
+		if absf(float(s.z)-z)>rz:
+			continue
+		if (s.kind in ["agua","jato"] or (s.kind=="onda" and s.get("water",false))) and absf(float(s["x"]) - x) < rx and absf(float(s["g"]) + float(s["h"]) - h) < rh:
 			return true
 	return false
 
@@ -378,7 +387,7 @@ func _boss_cloud(delta: float) -> void:
 		var hit := last_hp - b.hp
 		last_hp = b.hp
 		if hit > 0:
-			ride_hp -= 2 if _wet(b.world_x, b.ground + b.height + 18.0, 60.0, 60.0) else 1
+			ride_hp -= 2 if _wet(b.world_x, b.ground + b.height + 18.0, 60.0, 60.0,b.world_z,Actor.Z_TOL) else 1
 			g.audio.sfx("nuvem_puf")
 		ride.visible = true
 		ride.frame = 3 if b.jolt > 0.0 else [0, 1, 2, 1][int(g.clock * 5.0) % 4]

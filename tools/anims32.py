@@ -3,7 +3,8 @@ saem da mistura entre poses-chave, com aceleração e freada."""
 from math import sin, cos, pi
 
 ISIS = dict(hip=(0, 0), lean=0, head=0, la=(35, 100), ra=(-6, 92), ll=(8, 2), rl=(-8, -12), arm=1.0, face="on", tool="back", tool_ang=0, reach=20, rot=0,
-            off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False, sq=0.0, item="", legk=1.0)
+            off=(0, 0), hair=0.0, sway=0.0, br=0.0, turn=0.0, phase=0.0, hurt=False, sq=0.0, item="", legk=1.0,
+            arml=1.0, opn=0.0, rlen=1.0, curl=0.0, wav=3.0, rock=0.0)
 ZUMBI = dict(hip=(0, 0), lean=6, head=0, la=(70, 84), ra=(60, 78), ll=(8, 2), rl=(-8, -12), face="sleepy", rot=0, off=(0, 0), mouth=.4, br=0.0, turn=0.0, swing=0.0, prop=170.0,
              sq=0.0, cured=False)
 FLOR = dict(z=0.0, fl=0, bl=0, tail=30, head=0, face="on", rot=0, off=(0, 0), ears=0, sit=0, sq=0.0)
@@ -283,7 +284,183 @@ def isis():
         (dict(r2, tool_ang=110, reach=16, lean=8, face="mad"), 2, "io"),
         (dict(sit, hair=.9), 1)]))
     A["ride_jump"] = (10, False, [dict(ISIS, ll=(58, -20), rl=(64, -14), la=(150, 168), ra=(48, 88), lean=2, face="yell", hair=-.5, sway=-3)])
+    for f in (patas, sombrinha, foice, corda, varinha, guitarra):
+        A.update(f())
     return A
+
+
+# ------------------------------------------------------------------ ARMAS DA LOJA
+# Cada arma tem sete golpes: x1 x2 x3 (médios em sequência) e f1 (forte), f2 (médio e forte), f3 (dois médios e forte),
+# f4 (dois fortes). Mais o pulo com pancada (pd, pl), o especial (sp gira, sf termina no alto) e o golpe montada (rh).
+CROUCH = dict(ll=(48, -40), rl=(16, -54))
+STEP = dict(ll=(42, 2), rl=(-36, -48))
+WIDE = dict(ll=(30, -2), rl=(-26, -36))
+BACK_ = dict(ll=(24, -10), rl=(-18, -30))
+AIR = dict(ll=(34, -40), rl=(-6, -56))
+SIT = dict(ll=(66, -8), rl=(72, -2))
+
+
+def arma(p, tool, item, moves, rest=None):
+    """moves: {nome: [(pose, quadros, ease)]}. A volta para a guarda entra sozinha no fim."""
+    base = dict(ISIS, tool=tool, item=item, face="mad", **(rest or {}))
+    A = {}
+    for k, keys in moves.items():
+        fps, loop, back = 24, False, True
+        if isinstance(keys, tuple):
+            fps, loop, back, keys = keys
+        fr = tw(base, keys)
+        if back:                                                # dois quadros de volta, já com a arma guardada
+            fr += tw(ISIS, [(dict(lean=5, hip=(2, 0), ll=(16, 0), rl=(-12, -14), la=(40, 80), ra=(12, 78), face="mad", hair=.15), 1, "out"), (dict(GUARD), 1)])[:1]
+        A[p + "_" + k] = (fps, loop, fr)
+    return A
+
+
+def patas():
+    o = dict(tool="duas", item="pata")
+    return arma("pt", "duas", "pata", {
+        "x1": [(dict(lean=-6, turn=-24, ra=(-70, -20), la=(60, 110), hip=(-2, 0), **BACK_), 1, "snap"), (dict(lean=20, turn=26, ra=(98, 62), arm=1.5, la=(-40, 20), hip=(8, -2), hair=.8, face="yell", **STEP), 1, "lin"),
+               (dict(lean=18, turn=34, ra=(66, 40), arm=1.4, la=(-44, 16), hip=(8, -2), hair=.4, **STEP), 2, "out"), (dict(lean=8, turn=14, ra=(30, 70), la=(0, 60), hip=(4, 0), **WIDE), 1)],
+        "x2": [(dict(lean=6, turn=40, la=(-60, -10), ra=(20, 60), hip=(2, 0), **WIDE), 1, "snap"), (dict(lean=20, turn=-30, la=(112, 84), arml=1.55, ra=(-50, 0), hip=(10, -1), hair=.9, face="yell", **STEP), 1, "lin"),
+               (dict(lean=18, turn=-40, la=(80, 56), arml=1.45, ra=(-54, -4), hip=(10, -2), hair=.4, **STEP), 2, "out"), (dict(lean=8, turn=-10, la=(40, 80), ra=(-10, 50), hip=(4, 0), **WIDE), 1)],
+        "x3": [(dict(lean=-16, la=(170, 190), ra=(160, 186), hip=(-4, 4), hair=-.3, sq=-.06, face="yell", **BACK_), 2, "out"), (dict(lean=30, la=(84, 40), ra=(74, 34), arm=1.5, arml=1.5, hip=(12, -5), hair=1.2, face="yell", sq=.06, **STEP), 1, "lin"),
+               (dict(lean=32, la=(44, 10), ra=(36, 4), arm=1.4, arml=1.4, hip=(12, -6), hair=.6, face="yell", sq=.08, **STEP), 2, "out"), (dict(lean=14, la=(30, 50), ra=(20, 40), hip=(6, -2), **WIDE), 1)],
+        "f1": [(dict(lean=26, la=(-20, 20), ra=(-30, 14), hip=(0, -8), **CROUCH), 2, "out"), (dict(lean=-6, la=(150, 162), ra=(138, 152), arm=1.5, arml=1.5, hip=(7, 9), hair=-.6, sq=-.12, face="yell", **AIR), 1, "lin"),
+               (dict(lean=-14, la=(176, 190), ra=(166, 180), arm=1.4, arml=1.4, hip=(7, 13), hair=-.2, sq=-.08, face="yell", **AIR), 3, "out"), (dict(lean=6, la=(80, 100), ra=(60, 90), hip=(4, -3), hair=.8, sq=.08, **CROUCH), 1)],
+        "f2": [(dict(lean=30, la=(-30, 10), ra=(-40, 0), hip=(-4, -9), hair=.2, **CROUCH), 2, "out"), (dict(lean=58, la=(112, 116), ra=(100, 108), arm=1.4, arml=1.4, hip=(8, 10), hair=1.3, face="yell", ll=(-40, -70), rl=(-54, -86)), 3, "lin"),
+               (dict(lean=52, la=(84, 70), ra=(76, 60), arm=1.4, arml=1.4, hip=(12, 2), hair=1.1, face="yell", ll=(-20, -60), rl=(-44, -80)), 1, "lin"), (dict(lean=32, la=(40, 10), ra=(30, 0), hip=(12, -8), hair=.7, sq=.14, **CROUCH), 2, "out"), (dict(lean=12, hip=(6, -2), **WIDE), 1)],
+        "f3": [(dict(lean=10, turn=-60, la=(60, 60), ra=(-60, -30), hip=(0, -4), **CROUCH), 2, "in")] + [(dict(lean=4, turn=i * 60, la=(96, 92), ra=(-92, -90), arm=1.4, arml=1.4, hip=(0, 2 + i % 2), hair=1.2, sway=6, phase=i * pi / 3, face="yell", ll=(22, -4), rl=(-22, -34)), 1, "lin") for i in range(12)] +
+              [(dict(lean=14, turn=732, la=(60, 60), ra=(40, 50), hip=(4, -4), hair=.4, **WIDE), 1)],
+        "f4": [(dict(lean=20, la=(150, 170), ra=(20, 60), hip=(2, -2), **WIDE), 1, "snap")] + [(dict(lean=26 + 4 * (i % 2), turn=(-14, 14)[i % 2], la=((70, 40), (150, 170))[i % 2], ra=((150, 170), (64, 34))[i % 2], arm=1.35, arml=1.35, hip=(9 + i * .5, -3 + i % 2), hair=.7, face="yell", **STEP), 1, "lin") for i in range(8)] +
+              [(dict(lean=34, la=(40, 10), ra=(30, 0), arm=1.4, arml=1.4, hip=(14, -7), hair=1, face="yell", sq=.1, **STEP), 2, "out"), (dict(lean=14, hip=(6, -2), **WIDE), 1)],
+        "pd": (18, False, False, [(dict(lean=-8, la=(170, 188), ra=(160, 180), hair=-.4, sq=-.05, face="yell", **AIR), 2, "in"), (dict(lean=24, la=(40, 20), ra=(30, 10), arm=1.4, arml=1.4, hair=-1.1, sq=-.1, face="yell", ll=(-30, -70), rl=(-50, -90)), 1)]),
+        "pl": (20, False, True, [(dict(lean=34, la=(50, 20), ra=(40, 8), arm=1.4, arml=1.4, hip=(8, -9), hair=1.2, sq=.16, face="yell", **CROUCH), 2, "out"), (dict(lean=24, la=(46, 40), ra=(36, 30), hip=(6, -5), hair=.3, sq=.06, **CROUCH), 1)]),
+        "sp": (20, True, False, [(dict(lean=4, turn=i * 45, la=(96, 92), ra=(-92, -90), arm=1.45, arml=1.45, hip=(0, 2 + i % 2), hair=1.1, sway=6, phase=i * pi / 4, face="yell", ll=(28, -4), rl=(-28, -38)), 1, "lin") for i in range(8)]),
+        "sf": (20, False, True, [(dict(lean=10, la=(20, 60), ra=(10, 50), hip=(0, -5), hair=.5, face="yell", **CROUCH), 2, "in"), (dict(lean=-8, la=(112, 146), ra=(-112, -150), arm=1.3, arml=1.3, hip=(0, 10), hair=-.5, sq=-.1, face="happy", **AIR), 4, "out"), (dict(la=(104, 138), ra=(-104, -142), arm=1.2, arml=1.2, face="happy", hair=.4), 1)]),
+        "rh": [(dict(SIT, lean=-6, turn=-16, ra=(150, 176), la=(50, 80), hair=.9), 1, "snap"), (dict(SIT, lean=22, turn=20, ra=(74, 44), arm=1.55, la=(-20, 40), hair=1.4, face="yell"), 2, "out"), (dict(SIT, lean=20, turn=-14, la=(80, 50), arml=1.55, ra=(-20, 40), hair=1, face="yell"), 2, "out"), (dict(SIT, lean=8, hair=.9), 1)]})
+
+
+def sombrinha():
+    return arma("sb", "two", "sombrinha", {
+        "x1": [(dict(tool_ang=92, reach=4, lean=-10, hip=(-6, -2), turn=-20, **BACK_), 1, "snap"), (dict(tool_ang=90, reach=27, lean=20, hip=(12, -4), turn=10, hair=1, face="yell", **STEP), 1, "lin"), (dict(tool_ang=89, reach=26, lean=18, hip=(11, -4), turn=8, hair=.5, **STEP), 2, "out"),
+               (dict(tool_ang=96, reach=14, lean=6, hip=(4, -1), **WIDE), 1)],
+        "x2": [(dict(tool_ang=52, reach=14, lean=14, hip=(2, -4), turn=-10, **CROUCH), 1, "snap"), (dict(tool_ang=112, reach=25, lean=6, hip=(9, 2), turn=16, hair=.4, face="yell", **STEP), 1, "lin"), (dict(tool_ang=158, reach=22, lean=-6, hip=(8, 4), turn=22, hair=-.2, **WIDE), 2, "out"),
+               (dict(tool_ang=120, reach=14, lean=2, hip=(4, 0), **WIDE), 1)],
+        "x3": [(dict(tool_ang=92, reach=6, lean=-8, hip=(-2, -2), turn=-16, **BACK_), 1, "snap")] + [(dict(tool_ang=(78, 100, 90)[i // 2], reach=(27, 11)[i % 2], lean=(20, 10)[i % 2], hip=(9 + i, -3), turn=(10, -8)[i % 2], hair=.8 - .3 * (i % 2), face="yell", **STEP), 1, "lin") for i in range(6)] +
+              [(dict(tool_ang=90, reach=29, lean=24, hip=(16, -5), turn=12, hair=1.1, face="yell", **STEP), 2, "out"), (dict(tool_ang=96, reach=14, lean=6, hip=(6, -1), **WIDE), 1)],
+        "f1": [(dict(tool_ang=88, reach=6, lean=-12, hip=(-5, -4), turn=-12, **BACK_), 2, "out"), (dict(tool_ang=90, reach=18, lean=12, hip=(6, -3), opn=.5, hair=.5, face="yell", **STEP), 1, "lin"), (dict(tool_ang=90, reach=23, lean=16, hip=(9, -3), opn=1.0, hair=1.1, sway=-4, face="yell", **STEP), 3, "out"),
+               (dict(tool_ang=90, reach=20, lean=10, hip=(7, -2), opn=1.0, hair=.4, **STEP), 1, "lin"), (dict(tool_ang=94, reach=12, lean=4, hip=(3, 0), opn=.1, **WIDE), 1)],
+        "f2": [(dict(tool_ang=150, reach=14, lean=14, hip=(0, -7), hair=.1, **CROUCH), 2, "out"), (dict(tool_ang=180, reach=20, lean=0, hip=(0, 6), opn=.7, hair=-.5, sq=-.1, face="yell", **AIR), 1, "lin")] +
+              [(dict(tool_ang=180, reach=21, lean=0, hip=(0, 9 + i % 2), turn=i * 60, opn=1.0, hair=.8, sway=6, phase=i * pi / 3, face="happy", ll=(30, 10), rl=(-30, -10)), 1, "lin") for i in range(9)] + [(dict(tool_ang=170, reach=16, lean=8, hip=(2, -5), turn=540, opn=.4, hair=.9, **CROUCH), 1)],
+        "f3": [(dict(tool_ang=90, reach=10, lean=-6, hip=(-4, -3), opn=.4, **BACK_), 2, "out")] + [(dict(tool_ang=90 + 3 * (i % 2), reach=20, lean=26, hip=(8, -4 + i % 2), opn=1.0, hair=1.1, sway=-5, phase=i, face="yell", ll=((52, -10), (-10, -60))[i % 2], rl=((-40, -70), (46, -6))[i % 2]), 1, "lin") for i in range(8)] +
+              [(dict(tool_ang=90, reach=26, lean=22, hip=(12, -4), opn=1.0, hair=.8, face="yell", **STEP), 2, "out"), (dict(tool_ang=94, reach=12, lean=4, hip=(4, 0), opn=.1, **WIDE), 1)],
+        "f4": [(dict(tool_ang=214, reach=16, lean=-14, hip=(-3, 0), **BACK_), 2, "out"), (dict(tool_ang=180, reach=17, lean=-10, hip=(2, 11), opn=1.0, hair=-.7, sq=-.1, face="yell", **AIR), 3, "io"), (dict(tool_ang=84, reach=22, lean=26, hip=(11, -2), opn=.2, hair=1.2, face="yell", **STEP), 1, "lin"),
+               (dict(tool_ang=74, reach=21, lean=28, hip=(12, -4), opn=1.0, hair=.6, sq=.08, face="yell", **STEP), 3, "out"), (dict(tool_ang=90, reach=14, lean=8, hip=(5, -1), opn=.1, **WIDE), 1)],
+        "pd": (18, False, False, [(dict(tool_ang=180, reach=20, lean=-6, opn=1.0, hair=-.4, sq=-.05, face="yell", **AIR), 2, "in"), (dict(tool_ang=20, reach=4, lean=8, opn=0, hair=-1.1, sq=-.1, face="yell", ll=(-30, -70), rl=(-50, -90)), 1)]),
+        "pl": (20, False, True, [(dict(tool_ang=72, reach=19, lean=24, hip=(8, -6), opn=.9, hair=1.2, sq=.16, face="yell", **CROUCH), 3, "out"), (dict(tool_ang=66, reach=17, lean=20, hip=(6, -5), opn=.4, hair=.3, **CROUCH), 1)]),
+        "sp": (20, True, False, [(dict(tool_ang=92, reach=20, lean=5, turn=i * 45, opn=1.0, hip=(0, 2 + i % 2), hair=1.1, sway=6, phase=i * pi / 4, face="yell", ll=(28, -4), rl=(-28, -38)), 1, "lin") for i in range(8)]),
+        "sf": (20, False, True, [(dict(tool_ang=120, reach=16, lean=6, hip=(0, -4), hair=.5, face="yell", **CROUCH), 2, "in"), (dict(tool_ang=184, reach=15, lean=-6, hip=(0, 9), opn=1.0, hair=-.5, sq=-.1, face="happy", **AIR), 4, "out"), (dict(tool_ang=178, reach=16, opn=1.0, face="happy", hair=.4), 1)]),
+        "rh": [(dict(SIT, tool_ang=98, reach=6, lean=-8, turn=-16, hair=.9), 1, "snap"), (dict(SIT, tool_ang=84, reach=28, lean=18, turn=10, hair=1.3, face="yell"), 2, "out"), (dict(SIT, tool_ang=86, reach=22, lean=16, turn=10, opn=1.0, hair=1.2, face="yell"), 3, "out"), (dict(SIT, tool_ang=100, reach=14, lean=6, opn=.1, hair=.9), 1)]})
+
+
+def foice():
+    return arma("fc", "two", "foice", {
+        "x1": [(dict(tool_ang=196, reach=14, lean=-8, hip=(-3, 0), turn=-34, **BACK_), 1, "in"), (dict(tool_ang=160, reach=16, lean=-4, hip=(0, 1), turn=-20, **BACK_), 1, "lin"), (dict(tool_ang=92, reach=20, lean=16, hip=(9, -2), turn=16, hair=1, sway=-5, face="yell", **STEP), 1, "lin"),
+               (dict(tool_ang=64, reach=18, lean=18, hip=(9, -3), turn=40, hair=.5, **STEP), 2, "out"), (dict(tool_ang=90, reach=13, lean=6, hip=(4, 0), turn=20, **WIDE), 1)],
+        "x2": [(dict(tool_ang=58, reach=15, lean=12, hip=(4, -4), turn=50, **CROUCH), 1, "snap"), (dict(tool_ang=104, reach=20, lean=10, hip=(9, 0), turn=0, hair=.9, sway=5, face="yell", **STEP), 1, "lin"), (dict(tool_ang=150, reach=18, lean=-6, hip=(8, 3), turn=-34, hair=.2, **WIDE), 2, "out"),
+               (dict(tool_ang=130, reach=13, lean=0, hip=(4, 0), turn=-10, **WIDE), 1)],
+        "x3": [(dict(tool_ang=96, reach=13, lean=8, hip=(0, -4), turn=-40, **CROUCH), 1, "in")] + [(dict(tool_ang=88, reach=17, lean=6, hip=(5, 1), turn=i * 60 - 10, hair=1.1, sway=7, phase=i * pi / 3, face="yell", ll=(26, -4), rl=(-24, -36)), 1, "lin") for i in range(7)] +
+              [(dict(tool_ang=84, reach=17, lean=16, hip=(9, -3), turn=390, hair=.5, **STEP), 2, "out"), (dict(tool_ang=100, reach=13, lean=6, hip=(4, 0), turn=370, **WIDE), 1)],
+        "f1": [(dict(tool_ang=224, reach=13, lean=-16, hip=(-5, -2), hair=-.1, **BACK_), 2, "out"), (dict(tool_ang=186, reach=18, lean=-10, hip=(0, 7), hair=-.4, sq=-.07, face="yell", **AIR), 2, "in"), (dict(tool_ang=96, reach=20, lean=24, hip=(11, -2), hair=1.3, sway=-6, face="yell", **STEP), 1, "lin"),
+               (dict(tool_ang=66, reach=18, lean=30, hip=(12, -6), hair=.6, sq=.07, face="yell", **STEP), 3, "out"), (dict(tool_ang=110, reach=13, lean=6, hip=(4, 0), **WIDE), 1)],
+        "f2": [(dict(tool_ang=120, reach=16, lean=14, hip=(6, -2), turn=10, **STEP), 1, "snap"), (dict(tool_ang=88, reach=22, lean=24, hip=(12, -4), turn=6, hair=.9, face="yell", **STEP), 2, "out"), (dict(tool_ang=74, reach=22, lean=22, hip=(11, -5), hair=.3, face="mad", **STEP), 1, "lin"),
+               (dict(tool_ang=66, reach=6, lean=-16, hip=(-8, -4), turn=-24, hair=-.8, sway=6, face="yell", **BACK_), 3, "out"), (dict(tool_ang=90, reach=12, lean=0, hip=(-2, 0), **WIDE), 1)],
+        "f3": [(dict(tool_ang=120, reach=13, lean=10, hip=(0, -7), turn=-50, **CROUCH), 2, "in")] + [(dict(tool_ang=90 + 10 * sin(i * pi / 3), reach=18, lean=8, hip=(4, 2 + 2 * (i % 2)), turn=i * 60, hair=1.2, sway=8, phase=i * pi / 3, face="yell", ll=(30, -6), rl=(-28, -40)), 1, "lin") for i in range(13)] +
+              [(dict(tool_ang=80, reach=17, lean=18, hip=(8, -4), turn=750, hair=.4, **STEP), 1)],
+        "f4": [(dict(tool_ang=206, reach=-4, lean=18, hip=(2, -5), **CROUCH), 2, "out"), (dict(tool_ang=190, reach=-15, lean=-20, hip=(8, 10), turn=6, hair=.7, face="yell", ll=(70, 50), rl=(84, 76), legk=1.4), 1, "lin"),
+               (dict(tool_ang=180, reach=-20, lean=-36, hip=(12, 14), turn=10, hair=1.2, face="yell", ll=(84, 80), rl=(96, 94), legk=1.6), 3, "io"), (dict(tool_ang=166, reach=-19, lean=-24, hip=(15, 12), turn=6, hair=1, face="yell", ll=(76, 70), rl=(92, 90), legk=1.5), 2, "out"),
+               (dict(tool_ang=140, reach=6, lean=16, hip=(9, -6), hair=.8, sq=.1, **CROUCH), 1)],
+        "pd": (18, False, False, [(dict(tool_ang=190, reach=18, lean=-10, hair=-.4, sq=-.05, face="yell", **AIR), 2, "in"), (dict(tool_ang=74, reach=16, lean=14, hair=-1.1, sq=-.1, face="yell", ll=(-30, -70), rl=(-50, -90)), 1)]),
+        "pl": (20, False, True, [(dict(tool_ang=74, reach=18, lean=30, hip=(8, -8), hair=1.2, sq=.16, face="yell", **CROUCH), 2, "out"), (dict(tool_ang=84, reach=16, lean=22, hip=(6, -5), hair=.3, sq=.06, **CROUCH), 1)]),
+        "sp": (20, True, False, [(dict(tool_ang=92, reach=18, lean=5, turn=i * 45, hip=(0, 2 + i % 2), hair=1.1, sway=6, phase=i * pi / 4, face="yell", ll=(28, -4), rl=(-28, -38)), 1, "lin") for i in range(8)]),
+        "sf": (20, False, True, [(dict(tool_ang=110, reach=14, lean=6, hip=(0, -4), hair=.5, face="yell", **CROUCH), 2, "in"), (dict(tool_ang=180, reach=15, lean=-6, hip=(0, 9), hair=-.5, sq=-.1, face="happy", **AIR), 4, "out"), (dict(tool_ang=176, reach=15, face="happy", hair=.4), 1)]),
+        "rh": [(dict(SIT, tool_ang=214, reach=14, lean=-10, turn=-20, hair=.9), 1, "snap"), (dict(SIT, tool_ang=150, reach=17, lean=0, turn=-4, hair=1, face="yell"), 1, "lin"), (dict(SIT, tool_ang=86, reach=20, lean=20, turn=16, hair=1.4, face="yell"), 2, "out"), (dict(SIT, tool_ang=70, reach=18, lean=20, turn=26, hair=1, face="yell"), 1, "io"), (dict(SIT, tool_ang=110, reach=13, lean=6, hair=.9), 1)]})
+
+
+def corda():
+    return arma("cd", "one", "corda", {
+        "x1": [(dict(ra=(-80, -130), la=(60, 90), tool_ang=-130, rlen=.7, curl=-60, lean=-10, hip=(-4, 0), turn=-20, **BACK_), 1, "in"), (dict(ra=(70, 120), la=(20, 60), tool_ang=150, rlen=.8, curl=60, lean=6, hip=(4, 0), turn=0, face="yell", **WIDE), 1, "lin"),
+               (dict(ra=(88, 92), arm=1.3, la=(-40, 0), tool_ang=94, rlen=1.0, curl=-4, wav=2, lean=20, hip=(9, -2), turn=10, hair=1, face="yell", **STEP), 1, "lin"), (dict(ra=(80, 84), arm=1.25, la=(-36, 6), tool_ang=84, rlen=.96, curl=-14, wav=5, phase=2, lean=17, hip=(8, -2), hair=.4, **STEP), 2, "out"),
+               (dict(ra=(40, 80), la=(0, 60), tool_ang=70, rlen=.5, curl=-90, lean=6, hip=(4, 0), **WIDE), 1)],
+        "x2": [(dict(ra=(130, 200), la=(50, 80), tool_ang=230, rlen=.8, curl=90, lean=-10, hip=(-2, 2), turn=-10, **BACK_), 1, "in"), (dict(ra=(140, 160), la=(20, 50), tool_ang=176, rlen=.95, curl=20, lean=0, hip=(2, 5), hair=-.3, face="yell", **AIR), 1, "lin"),
+               (dict(ra=(100, 100), arm=1.3, la=(-40, 0), tool_ang=120, rlen=1.0, curl=-46, wav=1, lean=18, hip=(8, -2), hair=1, face="yell", **STEP), 1, "lin"), (dict(ra=(70, 66), arm=1.25, la=(-40, 0), tool_ang=78, rlen=.98, curl=8, lean=26, hip=(10, -5), hair=.6, sq=.05, face="yell", **STEP), 2, "out"),
+               (dict(ra=(40, 80), tool_ang=70, rlen=.5, curl=-90, lean=6, hip=(4, 0), **WIDE), 1)],
+        "x3": [(dict(ra=(120, 170), la=(40, 70), tool_ang=200, rlen=.6, curl=70, lean=-4, hip=(0, -2), **BACK_), 1, "in")] + [(dict(ra=(100, 130), la=(-20, 30), tool_ang=100 + i * 90, rlen=.72, curl=46, wav=0, lean=10, hip=(4 + i * .5, -1), hair=.6, face="yell", **STEP), 1, "lin") for i in range(8)] +
+              [(dict(ra=(94, 98), arm=1.35, la=(-50, -10), tool_ang=814, rlen=1.0, curl=-6, wav=1, lean=22, hip=(12, -3), turn=10, hair=1.1, face="yell", **STEP), 2, "out"), (dict(ra=(40, 80), tool_ang=790, rlen=.5, curl=-90, lean=6, hip=(4, 0), **WIDE), 1)],
+        "f1": [(dict(ra=(130, 176), la=(40, 70), tool_ang=190, rlen=.5, curl=250, wav=0, lean=-6, hip=(-2, 0), **BACK_), 2, "lin"), (dict(ra=(130, 176), la=(40, 70), tool_ang=260, rlen=.55, curl=250, wav=0, lean=-4, hip=(-2, 1), hair=.3, **BACK_), 1, "lin"),
+               (dict(ra=(92, 94), arm=1.35, la=(-40, 0), tool_ang=94, rlen=1.0, curl=-6, wav=1, lean=22, hip=(11, -3), hair=1.1, face="yell", **STEP), 2, "out"), (dict(ra=(88, 90), arm=1.3, la=(70, 90), tool_ang=88, rlen=1.0, curl=0, wav=0, lean=16, hip=(9, -3), hair=.3, **STEP), 1, "in"),
+               (dict(ra=(-20, 60), la=(40, 80), tool_ang=88, rlen=.7, curl=0, wav=0, lean=-24, hip=(-9, -5), turn=-20, hair=-.8, sway=6, face="yell", **BACK_), 3, "out"), (dict(ra=(10, 70), tool_ang=60, rlen=.5, curl=-90, lean=-4, hip=(-2, 0), **WIDE), 1)],
+        "f2": [(dict(tool="pular", ra=(-30, 30), la=(-20, 40), tool_ang=250, lean=8, hip=(0, -5), **CROUCH), 1, "lin")] +
+              [(dict(tool="pular", ra=(-10 + 8 * (i % 3), 60), la=(-4 + 8 * (i % 3), 66), tool_ang=205 - i * 60, lean=4, hip=(0, (9, 11, 4, -5, -3, 3)[i % 6]), sq=(-.08, -.05, 0, .1, .04, -.04)[i % 6], hair=(-.3, .2, .8, 1, .3, -.2)[i % 6], face="happy", ll=((30, -30), (30, -34), (24, -20), (40, -34), (30, -24), (16, -6))[i % 6],
+                     rl=((-6, -50), (-4, -54), (-4, -34), (14, -46), (4, -34), (-10, -24))[i % 6]), 1, "lin") for i in range(18)] + [(dict(tool="pular", ra=(10, 60), la=(20, 66), tool_ang=-870, hip=(0, 0), face="happy"), 1)],
+        "f3": [(dict(ra=(150, 178), la=(30, 60), tool_ang=150, rlen=.6, curl=40, wav=0, lean=4, hip=(0, -4), **CROUCH), 1, "in")] + [(dict(ra=(150, 178), la=(20, 50), tool_ang=98, rlen=.92, curl=-10, wav=0, turn=i * 60, lean=0, hip=(0, 2 + i % 2), hair=1, sway=6, phase=i * pi / 3, face="yell", ll=(24, -4), rl=(-22, -34)), 1, "lin") for i in range(12)] +
+              [(dict(ra=(90, 94), arm=1.3, la=(-30, 10), tool_ang=94, rlen=1.0, curl=0, turn=720, lean=18, hip=(8, -3), hair=.8, face="yell", **STEP), 2, "out"), (dict(ra=(40, 80), tool_ang=70, rlen=.5, curl=-90, lean=6, turn=720, hip=(4, 0), **WIDE), 1)],
+        "f4": [(dict(ra=(-20, -10), la=(40, 70), tool_ang=10, rlen=.4, curl=-60, lean=24, hip=(2, -8), **CROUCH), 2, "out"), (dict(ra=(120, 140), arm=1.3, la=(-30, 20), tool_ang=110, rlen=.85, curl=70, wav=1, lean=2, hip=(7, 2), hair=.2, face="yell", **STEP), 1, "lin"),
+               (dict(ra=(160, 168), arm=1.3, la=(-40, 10), tool_ang=150, rlen=.68, curl=8, wav=2, lean=-10, hip=(7, 8), hair=-.5, sq=-.08, face="yell", **AIR), 3, "out"), (dict(ra=(60, 90), tool_ang=120, rlen=.6, curl=-120, lean=4, hip=(4, -3), hair=.7, sq=.06, **CROUCH), 1)],
+        "pd": (18, False, False, [(dict(ra=(150, 190), la=(60, 90), tool_ang=214, rlen=.8, curl=70, lean=-8, hair=-.4, face="yell", **AIR), 2, "in"), (dict(ra=(50, 40), arm=1.3, la=(-40, 0), tool_ang=34, rlen=.6, curl=10, wav=0, lean=16, hair=-1.1, sq=-.1, face="yell", ll=(-30, -70), rl=(-50, -90)), 1)]),
+        "pl": (20, False, True, [(dict(ra=(60, 50), arm=1.3, la=(-40, 0), tool_ang=74, rlen=1.0, curl=16, wav=5, lean=30, hip=(8, -8), hair=1.2, sq=.16, face="yell", **CROUCH), 2, "out"), (dict(ra=(50, 60), tool_ang=70, rlen=.8, curl=10, wav=6, phase=2, lean=22, hip=(6, -5), hair=.3, **CROUCH), 1)]),
+        "sp": (20, True, False, [(dict(ra=(150, 178), la=(20, 50), tool_ang=98, rlen=.95, curl=-10, wav=0, turn=i * 45, lean=2, hip=(0, 2 + i % 2), hair=1.1, sway=6, phase=i * pi / 4, face="yell", ll=(28, -4), rl=(-28, -38)), 1, "lin") for i in range(8)]),
+        "sf": (20, False, True, [(dict(ra=(20, 50), la=(30, 60), tool_ang=60, rlen=.5, curl=60, lean=8, hip=(0, -5), hair=.5, face="yell", **CROUCH), 2, "in"), (dict(ra=(160, 176), la=(140, 168), tool_ang=182, rlen=.55, curl=330, wav=0, lean=-6, hip=(0, 9), hair=-.5, sq=-.1, face="happy", **AIR), 4, "out"),
+                                 (dict(ra=(156, 174), la=(140, 168), tool_ang=182, rlen=.55, curl=330, wav=0, face="happy", hair=.4), 1)]),
+        "rh": [(dict(SIT, ra=(150, 200), la=(58, 86), tool_ang=230, rlen=.8, curl=80, lean=-8, turn=-10, hair=.9), 1, "in"), (dict(SIT, ra=(120, 130), la=(50, 86), tool_ang=150, rlen=.95, curl=20, lean=4, hair=1, face="yell"), 1, "lin"),
+               (dict(SIT, ra=(80, 78), arm=1.35, la=(40, 86), tool_ang=82, rlen=1.0, curl=-4, wav=1, lean=20, turn=10, hair=1.4, face="yell"), 3, "out"), (dict(SIT, ra=(46, 88), la=(58, 86), tool_ang=70, rlen=.5, curl=-90, lean=6, hair=.9), 1)]})
+
+
+def varinha():
+    return arma("vr", "one", "varinha", {
+        "x1": [(dict(ra=(60, 150), la=(-10, 40), tool_ang=200, lean=-6, hip=(-2, 0), turn=-12, **BACK_), 1, "snap"), (dict(ra=(88, 92), arm=1.35, la=(-40, 0), tool_ang=92, lean=14, hip=(7, -1), turn=12, hair=.8, face="yell", **STEP), 1, "lin"),
+               (dict(ra=(84, 90), arm=1.3, la=(-40, 0), tool_ang=84, lean=12, hip=(6, -1), turn=10, hair=.4, **STEP), 2, "out"), (dict(ra=(40, 100), la=(0, 60), tool_ang=120, lean=4, hip=(3, 0), **WIDE), 1)],
+        "x2": [(dict(ra=(30, 50), la=(30, 80), tool_ang=58, lean=10, hip=(0, -3), turn=-8, **CROUCH), 1, "snap"), (dict(ra=(94, 110), arm=1.35, la=(-50, -10), tool_ang=108, lean=4, hip=(6, 1), turn=14, hair=.4, face="yell", **STEP), 1, "lin"),
+               (dict(ra=(110, 130), arm=1.3, la=(-50, -10), tool_ang=140, lean=0, hip=(6, 2), turn=16, hair=.1, **WIDE), 2, "out"), (dict(ra=(40, 100), tool_ang=120, lean=4, hip=(3, 0), **WIDE), 1)],
+        "x3": [(dict(ra=(70, 120), la=(60, 100), tool_ang=140, lean=0, hip=(0, -3), turn=-20, **CROUCH), 1, "in"), (dict(ra=(110, 130), la=(90, 80), tool_ang=230, lean=0, hip=(2, 2), turn=140, hair=.9, sway=6, face="happy", ll=(10, -4), rl=(20, -40)), 1, "lin"),
+               (dict(ra=(110, 130), la=(90, 80), tool_ang=320, lean=0, hip=(3, 3), turn=270, hair=1, sway=6, face="happy", ll=(10, -4), rl=(20, -40)), 1, "lin"), (dict(ra=(94, 94), arm=1.4, la=(-60, -30), tool_ang=450, lean=18, hip=(9, -2), turn=370, hair=1, face="yell", **STEP), 3, "out"),
+               (dict(ra=(50, 100), tool_ang=470, lean=5, turn=360, hip=(4, 0), **WIDE), 1)],
+        "f1": [(dict(ra=(-60, -90), la=(70, 100), tool_ang=-120, lean=-12, hip=(-5, -3), turn=-24, **BACK_), 3, "out"), (dict(ra=(50, 80), arm=1.2, la=(10, 40), tool_ang=66, lean=8, hip=(4, 1), hair=.8, face="yell", **STEP), 1, "lin"),
+               (dict(ra=(130, 140), arm=1.35, la=(-50, -20), tool_ang=140, lean=-4, hip=(8, 5), hair=0, sq=-.06, face="yell", **WIDE), 3, "out"), (dict(ra=(50, 100), tool_ang=120, lean=4, hip=(4, 0), **WIDE), 1)],
+        "f2": [(dict(ra=(60, 120), la=(60, 110), tool_ang=170, lean=10, hip=(0, -7), hair=.1, face="blink", **CROUCH), 3, "out"), (dict(ra=(150, 176), la=(140, 166), tool_ang=182, lean=-6, hip=(0, 6), hair=-.5, sq=-.08, face="yell", **AIR), 2, "out")] +
+              [(dict(ra=(150 + 8 * (i % 2), 176), la=(100, 100), tool_ang=182 + (-14, 14)[i % 2], lean=0, turn=i * 60, hip=(0, 3 + i % 2), hair=.6, sway=4, phase=i * pi / 3, face="happy", ll=(14, 0), rl=(-14, -20)), 1, "lin") for i in range(7)] + [(dict(ra=(50, 100), tool_ang=130, lean=4, turn=360, hip=(2, 0), **WIDE), 1)],
+        "f3": [(dict(ra=(30, 40), la=(40, 70), tool_ang=60, lean=16, hip=(0, -7), **CROUCH), 2, "out"), (dict(ra=(164, 178), arm=1.3, la=(-60, -40), tool_ang=182, lean=-12, hip=(2, 10), hair=-.6, sq=-.1, face="yell", **AIR), 2, "out"),
+               (dict(ra=(160, 176), arm=1.3, la=(-60, -40), tool_ang=170, lean=-10, hip=(2, 6), hair=.2, face="yell", **WIDE), 3, "io"), (dict(ra=(90, 90), arm=1.35, la=(-50, -20), tool_ang=88, lean=20, hip=(9, -3), hair=1.1, face="yell", **STEP), 3, "out"), (dict(ra=(50, 100), tool_ang=120, lean=5, hip=(4, 0), **WIDE), 1)],
+        "f4": [(dict(ra=(40, 120), la=(40, 120), tool_ang=176, lean=-10, hip=(-3, -4), face="blink", **BACK_), 3, "out"), (dict(ra=(96, 110), arm=1.2, la=(110, 124), arml=1.3, tool_ang=120, lean=20, hip=(8, -2), hair=1.1, face="yell", sq=-.05, **STEP), 1, "lin"),
+               (dict(ra=(104, 122), arm=1.25, la=(118, 134), arml=1.35, tool_ang=132, lean=16, hip=(8, -1), hair=.7, face="yell", **STEP), 4, "io"), (dict(ra=(50, 100), tool_ang=120, lean=5, hip=(4, 0), **WIDE), 1)],
+        "pd": (18, False, False, [(dict(ra=(160, 186), la=(60, 90), tool_ang=196, lean=-8, hair=-.4, face="yell", **AIR), 2, "in"), (dict(ra=(60, 60), arm=1.2, la=(-50, -10), tool_ang=52, lean=16, hair=-1.1, sq=-.1, face="yell", ll=(-30, -70), rl=(-50, -90)), 1)]),
+        "pl": (20, False, True, [(dict(ra=(60, 50), arm=1.2, la=(-50, -10), tool_ang=54, lean=30, hip=(8, -8), hair=1.2, sq=.16, face="yell", **CROUCH), 2, "out"), (dict(ra=(50, 60), tool_ang=66, lean=22, hip=(6, -5), hair=.3, **CROUCH), 1)]),
+        "sp": (20, True, False, [(dict(ra=(96, 96), arm=1.3, la=(-90, -90), arml=1.3, tool_ang=94, turn=i * 45, lean=4, hip=(0, 2 + i % 2), hair=1.1, sway=6, phase=i * pi / 4, face="yell", ll=(28, -4), rl=(-28, -38)), 1, "lin") for i in range(8)]),
+        "sf": (20, False, True, [(dict(ra=(30, 60), la=(30, 60), tool_ang=80, lean=8, hip=(0, -5), hair=.5, face="yell", **CROUCH), 2, "in"), (dict(ra=(160, 176), arm=1.2, la=(130, 160), tool_ang=184, lean=-6, hip=(0, 10), hair=-.5, sq=-.1, face="happy", **AIR), 4, "out"), (dict(ra=(156, 174), la=(130, 160), tool_ang=180, face="happy", hair=.4), 1)]),
+        "rh": [(dict(SIT, ra=(120, 180), la=(58, 86), tool_ang=210, lean=-6, hair=.9), 1, "snap"), (dict(SIT, ra=(84, 80), arm=1.35, la=(40, 86), tool_ang=80, lean=16, turn=10, hair=1.3, face="yell"), 3, "out"), (dict(SIT, ra=(60, 90), la=(50, 86), tool_ang=100, lean=10, hair=1), 2, "io"), (dict(SIT, ra=(46, 88), la=(58, 86), tool_ang=130, lean=6, hair=.9), 1)]})
+
+
+def guitarra():
+    t = dict(tool="play")
+    strum = lambda i, **k: dict(t, tool_ang=k.pop("ta", 0) + (3, -3)[i % 2], rock=(1.0, -1.0)[i % 2], phase=i, face=("yell", "happy")[i // 2 % 2], hair=(1.0, .2)[i % 2], **k)
+    return arma("gt", "two", "guitarra", {
+        "x1": [(dict(tool_ang=250, reach=13, lean=-10, hip=(-4, -1), turn=-26, **BACK_), 1, "in"), (dict(tool_ang=210, reach=15, lean=-6, hip=(-1, 0), turn=-16, **BACK_), 1, "lin"), (dict(tool_ang=94, reach=22, lean=20, hip=(10, -2), turn=18, hair=1.1, sway=-5, face="yell", **STEP), 1, "lin"),
+               (dict(tool_ang=62, reach=20, lean=22, hip=(10, -3), turn=30, hair=.5, **STEP), 2, "out"), (dict(tool_ang=90, reach=13, lean=6, hip=(4, 0), turn=10, **WIDE), 1)],
+        "x2": [(dict(tool_ang=46, reach=15, lean=14, hip=(3, -4), turn=34, **CROUCH), 1, "snap"), (dict(tool_ang=108, reach=22, lean=6, hip=(9, 1), turn=0, hair=.7, sway=5, face="yell", **STEP), 1, "lin"), (dict(tool_ang=170, reach=19, lean=-8, hip=(8, 4), turn=-24, hair=0, **WIDE), 2, "out"),
+               (dict(tool_ang=130, reach=13, lean=0, hip=(4, 0), **WIDE), 1)],
+        "x3": [(dict(tool_ang=226, reach=14, lean=-16, hip=(-4, -1), **BACK_), 2, "out"), (dict(tool_ang=188, reach=19, lean=-10, hip=(1, 9), hair=-.4, sq=-.08, face="yell", **AIR), 1, "in"), (dict(tool_ang=80, reach=22, lean=26, hip=(11, -3), hair=1.3, sway=-6, face="yell", **STEP), 1, "lin"),
+               (dict(tool_ang=56, reach=20, lean=32, hip=(12, -7), hair=.6, sq=.08, face="yell", **STEP), 3, "out"), (dict(tool_ang=100, reach=13, lean=6, hip=(4, 0), **WIDE), 1)],
+        "f1": [(dict(t, tool_ang=-6, lean=-14, hip=(-4, -3), hair=-.2, rock=-1.6, **BACK_), 3, "out"), (dict(t, tool_ang=12, lean=14, hip=(5, -3), hair=1.2, rock=1.8, face="yell", sq=.05, **STEP), 1, "lin"), (dict(t, tool_ang=16, lean=4, hip=(5, 0), hair=.5, rock=-1, face="yell", **WIDE), 3, "out"),
+               (dict(t, tool_ang=4, lean=2, hip=(3, 0), rock=0, face="happy", **WIDE), 1)],
+        "f2": [(dict(t, tool_ang=0, lean=20, hip=(-2, -4), **CROUCH), 1, "lin")] + [(strum(i, lean=-22 - 4 * (i % 2), ta=16, hip=(6, -11), ll=(78, -40), rl=(66, -76), sway=5), 1, "lin") for i in range(10)] + [(dict(t, tool_ang=6, lean=0, hip=(4, -4), face="happy", **CROUCH), 1)],
+        "f3": [(dict(tool_ang=110, reach=14, lean=8, hip=(0, -5), turn=-40, **CROUCH), 2, "in")] + [(dict(tool_ang=90, reach=21, lean=8, turn=i * 60, hip=(4, 2 + i % 2), hair=1.2, sway=7, phase=i * pi / 3, face="yell", ll=(28, -4), rl=(-26, -38)), 1, "lin") for i in range(9)] +
+              [(dict(t, tool_ang=14, turn=540, lean=14, hip=(5, -3), rock=1.8, hair=1, face="yell", **STEP), 1, "lin"), (dict(t, tool_ang=18, turn=720, lean=2, hip=(5, 0), rock=-1.4, hair=.4, face="yell", **WIDE), 3, "out"), (dict(t, turn=720, tool_ang=4, lean=2, hip=(3, 0), face="happy", **WIDE), 1)],
+        "f4": [(dict(tool_ang=150, reach=13, lean=22, hip=(0, -9), hair=.1, **CROUCH), 2, "out"), (dict(tool_ang=200, reach=20, lean=-16, hip=(4, 16), hair=-.8, sway=-5, sq=-.12, face="yell", ll=(50, -40), rl=(10, -70)), 3, "io"), (dict(tool_ang=88, reach=23, lean=26, hip=(12, 2), hair=1.4, face="yell", **STEP), 1, "lin"),
+               (dict(tool_ang=52, reach=20, lean=36, hip=(13, -9), hair=.8, sq=.16, face="yell", **STEP), 3, "out"), (dict(t, tool_ang=10, lean=0, hip=(5, 0), rock=1.4, face="happy", hair=.4, **WIDE), 2, "io"), (dict(t, tool_ang=4, lean=0, hip=(3, 0), rock=-1, face="happy", **WIDE), 1)],
+        "pd": (18, False, False, [(dict(tool_ang=190, reach=19, lean=-10, hair=-.4, sq=-.05, face="yell", **AIR), 2, "in"), (dict(tool_ang=36, reach=6, lean=12, hair=-1.1, sq=-.1, face="yell", ll=(-30, -70), rl=(-50, -90)), 1)]),
+        "pl": (20, False, True, [(dict(tool_ang=58, reach=19, lean=30, hip=(8, -8), hair=1.2, sq=.16, face="yell", **CROUCH), 2, "out"), (dict(tool_ang=64, reach=18, lean=24, hip=(7, -5), hair=.3, sq=.06, **CROUCH), 1)]),
+        "sp": (20, True, False, [(dict(tool_ang=92, reach=21, lean=5, turn=i * 45, hip=(0, 2 + i % 2), hair=1.1, sway=6, phase=i * pi / 4, face="yell", ll=(28, -4), rl=(-28, -38)), 1, "lin") for i in range(8)]),
+        "sf": (20, False, True, [(dict(t, tool_ang=-4, lean=8, hip=(0, -5), hair=.5, rock=-1, face="yell", **CROUCH), 2, "in"), (dict(t, tool_ang=18, lean=-16, hip=(0, 10), hair=-.5, sq=-.1, rock=1.8, face="happy", **AIR), 4, "out"), (dict(t, tool_ang=10, lean=-6, rock=-1, face="happy", hair=.4), 1)]),
+        "rh": [(dict(SIT, tool_ang=226, reach=14, lean=-10, turn=-20, hair=.9), 1, "snap"), (dict(SIT, tool_ang=160, reach=18, lean=0, turn=-4, hair=1, face="yell"), 1, "lin"), (dict(SIT, tool_ang=80, reach=22, lean=20, turn=16, hair=1.4, face="yell"), 2, "out"), (dict(SIT, tool_ang=62, reach=20, lean=22, turn=24, hair=1, face="yell"), 1, "io"), (dict(SIT, tool_ang=110, reach=13, lean=6, hair=.9), 1)]})
 
 
 # ----------------------------------------------------------- MARIA FLOR

@@ -65,6 +65,60 @@ var shadow: Sprite2D
 var mat: ShaderMaterial
 var _info: Dictionary = {}
 var _hurt_alt: bool = false
+var _close_name := ""
+var _close_frame := -1
+
+## Preserva body.frame, o ponto de apoio, o encaixe da arma e as colisões.
+## Cada roupa tem apenas as 16 poses ampliadas do provador. Mantém só
+## a seleção ativa em memória durante os golpes da loja de armas.
+var _look_path := ""
+var _look_color: Texture2D
+var _look_parts: Texture2D
+
+func _sync_close() -> void:
+	var zoom := grow > 1.1
+	var source := ""
+	var look := ""
+	if sheet == "loba" and Sheets.dressed.is_empty():
+		source = sheet
+	elif zoom and sheet == "flor" and body.frame <= 31 and body.texture == preload("res://assets/sprites/flor.png"):
+		source = sheet
+	elif zoom and sheet == "isis":
+		if Sheets.dressed.is_empty():
+			if body.frame <= 50:
+				source = sheet
+		else:
+			look = "roupas/isis_" + Sheets.dressed
+	if _look_path != look:
+		_look_path = look
+		_look_color = null
+		_look_parts = null
+		if not look.is_empty():
+			var base := "res://assets/close/" + look
+			if ResourceLoader.exists(base+".png") and ResourceLoader.exists(base+"_pecas.png"):
+				_look_color = load(base+".png")
+				_look_parts = load(base+"_pecas.png")
+	var dressed := _look_color != null and anim == "idle" and body.frame < 16
+	if dressed:
+		source = look
+	if source != _close_name:
+		_close_frame = -1
+		_close_name = source
+		if source.is_empty():
+			mat.set_shader_parameter("close_grid", Vector2.ZERO)
+			mat.set_shader_parameter("close_color", null)
+			mat.set_shader_parameter("close_parts", null)
+		else:
+			var path := "res://assets/close/" + source
+			mat.set_shader_parameter("close_color", _look_color if dressed else load(path+".png"))
+			mat.set_shader_parameter("close_parts", _look_parts if dressed else load(path+"_pecas.png"))
+			mat.set_shader_parameter("close_grid", Vector2(body.hframes,body.vframes))
+	body.texture_filter = TEXTURE_FILTER_LINEAR if zoom and source.is_empty() else TEXTURE_FILTER_NEAREST
+	if not source.is_empty() and _close_frame != body.frame:
+		_close_frame = body.frame
+		var cols := 4 if dressed else 8
+		var rows := 4.0 if dressed or sheet=="flor" else 7.0
+		mat.set_shader_parameter("close_rect",Vector4(float(body.frame%cols)/cols,floorf(float(body.frame)/cols)/rows,1.0/cols,1.0/rows))
 
 func build(p_sheet: String, x: float, z: float) -> void:
 	sheet = p_sheet
@@ -124,16 +178,23 @@ func sync_view() -> void:
 	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
 	z_index = int(depth_y())
+	if plat!=null and plat.get("on",false) and plat.has("node") and is_instance_valid(plat.node):
+		# A tolerância da beirada não pode colocar pés ou sombra atrás da peça.
+		z_index=maxi(z_index,plat.node.z_index+1)
 	var a: Dictionary = _info["anims"][anim]
-	body.frame = int(a["start"]) + frame_index()
+	body.frame = Sheets.frame_at(a, frame_index())
+	if sheet in ["isis","flor","loba"]:
+		_sync_close()
 	var flip := flipped()
 	body.flip_h = flip
 	var k := Sheets.ART * grow
 	var ox := float(_info["ox"])
 	# "stretch" amassa e estica o corpo a partir dos pés (preparo e soltura de golpe, pouso).
-	var kv := Vector2(k * stretch.x, k * stretch.y)
+	# Não reamostrar as mechas e as orelhas durante um passo ou pouso.
+	var kv := Vector2(k,k) if sheet in ["isis","flor","loba"] else Vector2(k * stretch.x, k * stretch.y)
 	body.scale = kv
 	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * kv - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
+	body.position = Sheets.snap(body.position)
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART
