@@ -50,16 +50,6 @@ static func twinkle(ci:CanvasItem, at:Vector2,c:Color,r:int=3) -> void:
 	if r>=3:
 		ci.draw_rect(Rect2(p-Vector2.ONE,Vector2(3,3)),c)
 
-static func _run(ci: CanvasItem, piece: Texture2D, from: Vector2, length: float, way: Vector2) -> void:
-	var size := piece.get_size()
-	var step := size.x if way.x > 0.0 else size.y
-	var k := 0.0
-	while k < length:
-		var part := minf(step, length - k)
-		var area := Vector2(part, size.y) if way.x > 0.0 else Vector2(size.x, part)
-		ci.draw_texture_rect_region(piece, Rect2((from + way * k).round(), area), Rect2(Vector2.ZERO, area))
-		k += step
-
 ## Lâmpadas em volta de um retângulo. A luz caminha devagar, sem piscar.
 static func bulbs(ci: CanvasItem, r: Rect2, t: float, gap: float) -> void:
 	var around := 2.0 * (r.size.x + r.size.y)

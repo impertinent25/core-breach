@@ -4,7 +4,6 @@ extends RefCounted
 ## na caixinha e os brinquedos ajudam a defender. A melodia é da mamãe; no fim a parede cai e a sala era um vagão.
 
 const X := 14300.0
-const CAM := 14420.0
 const BOX := Vector2(14590.0, 45.0)
 ## Onde cada peça espera: [x, z, altura].
 const PARTS := [[14535.0, 40.0, 38.0], [14700.0, 40.0, 36.0], [14462.0, 38.0, 62.0]]

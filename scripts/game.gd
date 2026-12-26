@@ -140,7 +140,7 @@ var gears: Array[Sprite2D] = []
 var horses: Array[Sprite2D] = []
 var falls: Array[Sprite2D] = []
 var front: Sprite2D
-var string: Line2D
+var yoyo_line: Line2D
 var audio: GameAudio
 var hud: Hud
 var missoes := preload("res://scripts/missoes.gd").new()
@@ -227,11 +227,11 @@ func _ready() -> void:
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
 	flor.moon_hit.connect(_on_moon_hit)
-	string = Line2D.new()
-	string.width = 1.0 / Sheets.PX
-	string.default_color = Color("fff3d1")
-	string.visible = false
-	world.add_child(string)
+	yoyo_line = Line2D.new()
+	yoyo_line.width = 1.0 / Sheets.PX
+	yoyo_line.default_color = Color("fff3d1")
+	yoyo_line.visible = false
+	world.add_child(yoyo_line)
 	_build_course()
 	trilho = CenaTrilho.new(self)
 	poco = CenaPoco.new(self)
@@ -247,66 +247,16 @@ func _ready() -> void:
 	show_stage("menu")
 	_update_camera(1.0)
 
-const KEYS := {
-	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-	"attack": [KEY_J, KEY_Z], "strong": [KEY_K, KEY_X], "jump": [KEY_SPACE], "toy": [KEY_I, KEY_V], "special": [KEY_L, KEY_C],
-	"run": [KEY_SHIFT], "dodge": [KEY_F, KEY_CTRL], "pause": [KEY_ENTER, KEY_ESCAPE, KEY_P], "toy_prev": [KEY_Q, KEY_U], "toy_next": [KEY_E, KEY_O]}
-## Gatilhos do controle (L2 e R2) trocam o brinquedo da mão.
-const TRIGGERS := {"toy_prev": JOY_AXIS_TRIGGER_LEFT, "toy_next": JOY_AXIS_TRIGGER_RIGHT}
-const PAD_MOVES := {"move_left": JOY_BUTTON_DPAD_LEFT, "move_right": JOY_BUTTON_DPAD_RIGHT, "move_up": JOY_BUTTON_DPAD_UP, "move_down": JOY_BUTTON_DPAD_DOWN}
-const STICKS := {"move_left": [JOY_AXIS_LEFT_X, -1.0], "move_right": [JOY_AXIS_LEFT_X, 1.0], "move_up": [JOY_AXIS_LEFT_Y, -1.0], "move_down": [JOY_AXIS_LEFT_Y, 1.0]}
-## Botões padrão do controle; o jogador pode trocar na pausa (ver Settings.pad).
-const PAD_DEFAULT := {"attack": JOY_BUTTON_X, "strong": JOY_BUTTON_Y, "jump": JOY_BUTTON_A, "toy": JOY_BUTTON_RIGHT_SHOULDER, "special": JOY_BUTTON_B,
-	"run": JOY_BUTTON_LEFT_SHOULDER, "pause": JOY_BUTTON_START}
-const KEY_NAMES := {"toy_prev": "Q", "toy_next": "E", "attack": "J", "strong": "K", "jump": "ESPAÇO", "toy": "I", "special": "L", "run": "SHIFT", "dodge": "F", "pause": "ENTER"}
-const PAD_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "BACK", 6: "START", 7: "L3", 8: "R3", 9: "LB", 10: "RB"}
+const Controls := preload("res://scripts/controles.gd")
+const PAD_MOVES := Controls.PAD_MOVES
 
-## O último aparelho usado decide quais dicas de botão aparecem na tela.
 var using_pad: bool = false
 
-## Teclas e botões definidos aqui, para ficarem num lugar só. Vale para qualquer controle ligado,
-## antes ou depois de o jogo abrir.
 func _setup_input() -> void:
-	for action in KEYS:
-		if InputMap.has_action(action):
-			InputMap.erase_action(action)
-		InputMap.add_action(action, 0.35)
-		for k in KEYS[action]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = k
-			InputMap.action_add_event(action, ev)
-		var button: int = PAD_MOVES.get(action, _pad_button(action))
-		if button >= 0:
-			var ev := InputEventJoypadButton.new()
-			ev.device = -1
-			ev.button_index = button
-			InputMap.action_add_event(action, ev)
-		if TRIGGERS.has(action):
-			var ev := InputEventJoypadMotion.new()
-			ev.device = -1
-			ev.axis = TRIGGERS[action]
-			ev.axis_value = 1.0
-			InputMap.action_add_event(action, ev)
-		if STICKS.has(action):
-			var ev := InputEventJoypadMotion.new()
-			ev.device = -1
-			ev.axis = STICKS[action][0]
-			ev.axis_value = STICKS[action][1]
-			InputMap.action_add_event(action, ev)
+	Controls.register_actions()
 
-## No controle, esquivar e correr dividem o botão: apertar rola, continuar segurando sai correndo.
-func _pad_button(action: String) -> int:
-	var a := "run" if action == "dodge" else action
-	return int(Settings.pad.get(a, PAD_DEFAULT.get(a, -1)))
-
-## Nome do botão de uma ação no aparelho em uso, para as dicas da tela.
 func label(action: String) -> String:
-	if not using_pad:
-		return KEY_NAMES[action]
-	if TRIGGERS.has(action):
-		return "L2" if action == "toy_prev" else "R2"
-	var b := _pad_button(action)
-	return PAD_NAMES.get(b, "BOTÃO %d" % b)
+	return Controls.label(action, using_pad)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
@@ -891,7 +841,7 @@ func _physics_process(delta: float) -> void:
 		Mode.TITLE:
 			if mode_t>=0.1:
 				cinema.warm(0)
-			# O menu principal é da HUD (ver Hud._title_input); aqui as duas só ficam à vontade.
+			# O menu processa a entrada enquanto a dupla fica em repouso.
 			if hud.telas.screen == "armas":
 				_tick_shop(delta)
 			else:
@@ -1958,140 +1908,169 @@ func _toy_hit(e: Enemy, from_x: float, dmg: int, knock: float, lift: float, kill
 		_replace_visuals(legacy)
 
 func _tick_shots(delta: float) -> void:
-	string.visible = false
-	for s in shots.duplicate():
-		s["t"] += delta
-		var node: Sprite2D = s["node"]
-		var done: bool = s["t"] >= s["life"]
-		match s["kind"]:
+	yoyo_line.visible = false
+	# A cópia permite remover o disparo atual sem pular o seguinte.
+	for shot in shots.duplicate():
+		shot.t += delta
+		var sprite: Sprite2D = shot.node
+		var expired: bool = shot.t >= shot.life
+		var done := expired
+		match shot.kind:
 			"bolha":
-				s["x"] += s["vx"] * delta
-				s["h"] = 22.0 + sin(s["t"] * 7.0 + s["z"]) * 4.0
-				node.frame = int(s["t"] * 6.0) % 2
-				for e in enemies:
-					if not e.dead and e.state != Actor.State.BUBBLE and _rise(e, s) < 30.0 and _near(s, e, 6.0, 9.0):
-						var prior := e.hp
-						e.bubble()
-						itens_fx.contact(e,"bolhas",s.x,e.state==Actor.State.BUBBLE or e.dead or e.hp<prior,false,s.get("bonus",false))
-						_count_hit(e)
-						done = true
-						break
-				if done:
-					_pop_bubbles(s["x"], _ground_y(s["z"], s["g"]) - s["h"], node.z_index, 3)
+				done = _tick_bubble(shot, sprite, delta, expired)
 			"onda":
-				s["x"] += s["vx"] * delta
-				node.frame = int(s["t"] * 8.0) % node.hframes
-				node.flip_h = s["vx"] < 0.0
-				var swept: Dictionary = s["hit"]
-				for e in enemies:
-					if e.can_be_hit() and not swept.has(e) and absf(e.world_x - float(s["x"])) < 26.0 + e.half_width:
-						swept[e] = true
-						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 5, 220.0, 170.0, "melt" if s["water"] else "apart", s.style_fx)
+				_tick_wave_shot(shot, sprite, delta)
 			"agua", "jato":
-				s["x"] += s["vx"] * delta
-				s["h"] += float(s.get("vh", 0.0)) * delta
-				node.frame = int(s["t"] * 12.0) % 3
-				node.flip_h = s["vx"] < 0.0
-				var big: bool = s["kind"] == "jato"
-				if int(s["t"] * 30.0) % 2 == 0:
-					_add_fx("fx_drop", s["x"] - signf(s["vx"]) * 8.0, _ground_y(s["z"], s["g"]) - s["h"] + randf_range(-3.0, 3.0), node.z_index, {"life": 0.25, "vy": 30.0, "frame": 2})
-					fx.back().node.hide()
-				var wet: Dictionary = s["hit"]
-				# A água também abre caixa de brinde.
-				for p in props:
-					if p["hp"] > 0 and not wet.has(p) and s["h"] < 40.0 and absf(float(p["x"]) - float(s["x"])) < 14.0 and absf(float(p["z"]) - float(s["z"])) < 14.0:
-						wet[p] = true
-						_crack_prop(p, 2 if big else 1)
-						done = not big
-				for e in enemies:
-					var high: bool = absf(_rise(e, s) + e.body_height * 0.5 - float(s["h"])) > e.body_height * 0.5 + 12.0
-					if e.can_be_hit() and not high and not wet.has(e) and _near(s, e, 8.0 if not big else 14.0, 10.0 if not big else 14.0):
-						wet[e] = true
-						player.wear("agua")
-						if big:
-							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 3, 230.0, 110.0, "melt", s.style_fx)
-						else:
-							_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 1, 70.0, 0.0, "melt", s.style_fx)
-							done = true
-							break
+				done = _tick_water(shot, sprite, delta, expired)
 			"rabisco":
-				# O bicho rabiscado corre de um lado para o outro mordendo quem encontra.
-				s["x"] += s["vx"] * delta
-				if s["x"] < cam_x + 12.0 or s["x"] > cam_x + VIEW_W - 12.0:
-					s["x"] = clampf(s["x"], cam_x + 12.0, cam_x + VIEW_W - 12.0)
-					s["vx"] = -s["vx"]
-				node.frame = int(s["t"] * 10.0) % 4
-				node.flip_h = s["vx"] < 0.0
-				var seen: Dictionary = s["hit"]
-				for e in enemies:
-					if e.can_be_hit() and _rise(e, s) < 24.0 and _near(s, e, 12.0, 12.0) and float(seen.get(e, -9.0)) < s["t"] - 0.8:
-						seen[e] = s["t"]
-						audio.sfx("mordida")
-						_toy_hit(e, s["x"] - signf(s["vx"]) * 10.0, 2, 70.0, 170.0, "apart", s.style_fx)
-				if done:
-					_stars(s["x"], _ground_y(s["z"], s["g"]) - 14.0, node.z_index, 8)
-					audio.sfx("giz")
+				_tick_scribble(shot, sprite, delta, expired)
 			"pato":
-				var sh: Sprite2D = s["shadow"]
-				if not s["landed"]:
-					s["vy"] -= 900.0 * delta
-					s["h"] += s["vy"] * delta
-					var k := clampf(1.0 - s["h"] / 230.0, 0.2, 1.0) * 2.2
-					sh.scale = Vector2(k, k) * Sheets.ART
-					sh.position = Sheets.snap(Vector2(s["x"], _ground_y(s["z"], s["g"])))
-					sh.z_index = _order(s["z"]) - 1
-					if s["h"] <= 0.0:
-						s["h"] = 0.0
-						s["landed"] = true
-						s["t"] = 0.0
-						s["life"] = 0.9
-						node.frame = 1
-						audio.sfx("quack", 0.0)
-						audio.sfx("explosao")
-						shake = 3.0
-						_strip("fx_slam", s["x"], _ground_y(s["z"], s["g"]) - 12.0, node.z_index + 1, 16.0)
-						_strip("fx_ring", s["x"], _ground_y(s["z"], s["g"]) - 4.0, node.z_index - 2, 12.0)
-						for e in enemies:
-							if e.can_be_hit() and _near(s, e, 40.0, 22.0):
-								_toy_hit(e, s["x"], 5, 130.0, 190.0, "flat", s.style_fx)
-				else:
-					node.frame = 1 if s["t"] < 0.18 else 0
-					node.modulate.a = clampf((s["life"] - s["t"]) / 0.25, 0.0, 1.0)
-					sh.modulate.a = node.modulate.a
-				if done:
-					sh.queue_free()
+				_tick_duck(shot, sprite, delta, expired)
 			"magia":
-				done = magias.tick_shot(s, delta)
+				done = magias.tick_shot(shot, delta)
 			"ioio":
-				# Vai, volta e puxa quem tocou para perto da Isis.
-				var hand := Vector2(player.world_x + player.facing * 10.0, player.feet_y() - player.height - 24.0)
-				s["x"] = player.world_x + s["dir"] * (14.0 + sin(s["t"] / s["life"] * PI) * 118.0)
-				s["z"] = player.world_z
-				s["g"] = player.ground
-				var seen: Dictionary = s["hit"]
-				for e in enemies:
-					if e.can_be_hit() and not seen.has(e) and _rise(e, s) < 30.0 and _near(s, e, 8.0, 12.0):
-						seen[e] = true
-						var gap := maxf(absf(e.world_x - player.world_x) - 30.0, 0.0)
-						_toy_hit(e, e.world_x + s["dir"] * 10.0, 1, 0.0, 0.0, "", s.style_fx)
-						if not e.dead:
-							e.stun(1.4)
-							e.vx = -s["dir"] * sqrt(1200.0 * gap)
-				string.visible = true
-				string.points = PackedVector2Array([hand, Vector2(s["x"], _ground_y(s["z"], s["g"]) - s["h"])])
-				string.z_index = player.z_index + 1
-		var gy := _ground_y(s["z"], s["g"])
-		node.position = Sheets.snap(Vector2(s["x"], gy - s["h"] - (float(Sheets.meta(_shot_sheet(s["kind"]))["h"]) * 0.5 * Sheets.ART if s["kind"] in ["pato", "rabisco"] else 0.0)))
-		node.z_index = _order(s["z"]) + 1
-		itens_fx.trace(s)
-		if s.kind in ["agua","jato"] and mode==Mode.PLAY:
-			node.hide()
+				_tick_yoyo(shot)
+		# O último ponto da trilha também entra no efeito antes de remover o sprite.
+		_draw_shot(shot, sprite)
 		if done:
-			node.queue_free()
-			shots.erase(s)
+			sprite.queue_free()
+			shots.erase(shot)
 
-func _shot_sheet(kind: String) -> String:
-	return {"bolha": "fx_bolhinha", "rabisco": "fx_rabisco", "pato": "fx_pato", "ioio": "fx_ioio", "agua": "fx_drop", "jato": "fx_drop", "onda": "fx_drop"}[kind]
+func _draw_shot(shot: Dictionary, sprite: Sprite2D) -> void:
+	var y := _ground_y(shot.z, shot.g) - float(shot.h)
+	match shot.kind:
+		"pato":
+			y -= float(Sheets.meta("fx_pato")["h"]) * 0.5 * Sheets.ART
+		"rabisco":
+			y -= float(Sheets.meta("fx_rabisco")["h"]) * 0.5 * Sheets.ART
+	sprite.position = Sheets.snap(Vector2(shot.x, y))
+	sprite.z_index = _order(shot.z) + 1
+	itens_fx.trace(shot)
+	if shot.kind in ["agua", "jato"] and mode == Mode.PLAY:
+		sprite.hide()
+
+func _tick_bubble(shot: Dictionary, sprite: Sprite2D, delta: float, expired: bool) -> bool:
+	shot.x += shot.vx * delta
+	shot.h = 22.0 + sin(shot.t * 7.0 + shot.z) * 4.0
+	sprite.frame = int(shot.t * 6.0) % 2
+	for enemy in enemies:
+		if not enemy.dead and enemy.state != Actor.State.BUBBLE and _rise(enemy, shot) < 30.0 and _near(shot, enemy, 6.0, 9.0):
+			var prior := enemy.hp
+			enemy.bubble()
+			var affected := enemy.state == Actor.State.BUBBLE or enemy.dead or enemy.hp < prior
+			itens_fx.contact(enemy, "bolhas", shot.x, affected, false, shot.get("bonus", false))
+			_count_hit(enemy)
+			expired = true
+			break
+	if expired:
+		_pop_bubbles(shot.x, _ground_y(shot.z, shot.g) - shot.h, sprite.z_index, 3)
+	return expired
+
+func _tick_wave_shot(shot: Dictionary, sprite: Sprite2D, delta: float) -> void:
+	shot.x += shot.vx * delta
+	sprite.frame = int(shot.t * 8.0) % sprite.hframes
+	sprite.flip_h = shot.vx < 0.0
+	var swept: Dictionary = shot.hit
+	for enemy in enemies:
+		if enemy.can_be_hit() and not swept.has(enemy) and absf(enemy.world_x - float(shot.x)) < 26.0 + enemy.half_width:
+			swept[enemy] = true
+			_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 5, 220.0, 170.0, "melt" if shot.water else "apart", shot.style_fx)
+
+func _tick_water(shot: Dictionary, sprite: Sprite2D, delta: float, expired: bool) -> bool:
+	shot.x += shot.vx * delta
+	shot.h += float(shot.get("vh", 0.0)) * delta
+	sprite.frame = int(shot.t * 12.0) % 3
+	sprite.flip_h = shot.vx < 0.0
+	var jet: bool = shot.kind == "jato"
+	if int(shot.t * 30.0) % 2 == 0:
+		_add_fx("fx_drop", shot.x - signf(shot.vx) * 8.0, _ground_y(shot.z, shot.g) - shot.h + randf_range(-3.0, 3.0), sprite.z_index, {"life": 0.25, "vy": 30.0, "frame": 2})
+		fx.back().node.hide()
+	var wet: Dictionary = shot.hit
+	# A água também abre caixa de brinde.
+	for prop in props:
+		if prop["hp"] > 0 and not wet.has(prop) and shot.h < 40.0 and absf(float(prop["x"]) - float(shot.x)) < 14.0 and absf(float(prop["z"]) - float(shot.z)) < 14.0:
+			wet[prop] = true
+			_crack_prop(prop, 2 if jet else 1)
+			expired = not jet
+	for enemy in enemies:
+		var outside_height: bool = absf(_rise(enemy, shot) + enemy.body_height * 0.5 - float(shot.h)) > enemy.body_height * 0.5 + 12.0
+		if enemy.can_be_hit() and not outside_height and not wet.has(enemy) and _near(shot, enemy, 14.0 if jet else 8.0, 14.0 if jet else 10.0):
+			wet[enemy] = true
+			player.wear("agua")
+			if jet:
+				_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 3, 230.0, 110.0, "melt", shot.style_fx)
+			else:
+				_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 1, 70.0, 0.0, "melt", shot.style_fx)
+				expired = true
+				break
+	return expired
+
+func _tick_scribble(shot: Dictionary, sprite: Sprite2D, delta: float, expired: bool) -> void:
+	# O bicho rabiscado corre de um lado para o outro mordendo quem encontra.
+	shot.x += shot.vx * delta
+	if shot.x < cam_x + 12.0 or shot.x > cam_x + VIEW_W - 12.0:
+		shot.x = clampf(shot.x, cam_x + 12.0, cam_x + VIEW_W - 12.0)
+		shot.vx = -shot.vx
+	sprite.frame = int(shot.t * 10.0) % 4
+	sprite.flip_h = shot.vx < 0.0
+	var seen: Dictionary = shot.hit
+	for enemy in enemies:
+		if enemy.can_be_hit() and _rise(enemy, shot) < 24.0 and _near(shot, enemy, 12.0, 12.0) and float(seen.get(enemy, -9.0)) < shot.t - 0.8:
+			seen[enemy] = shot.t
+			audio.sfx("mordida")
+			_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 2, 70.0, 170.0, "apart", shot.style_fx)
+	if expired:
+		_stars(shot.x, _ground_y(shot.z, shot.g) - 14.0, sprite.z_index, 8)
+		audio.sfx("giz")
+
+func _tick_duck(shot: Dictionary, sprite: Sprite2D, delta: float, expired: bool) -> void:
+	var shadow: Sprite2D = shot.shadow
+	if not shot.landed:
+		shot.vy -= 900.0 * delta
+		shot.h += shot.vy * delta
+		var k := clampf(1.0 - shot.h / 230.0, 0.2, 1.0) * 2.2
+		shadow.scale = Vector2(k, k) * Sheets.ART
+		shadow.position = Sheets.snap(Vector2(shot.x, _ground_y(shot.z, shot.g)))
+		shadow.z_index = _order(shot.z) - 1
+		if shot.h <= 0.0:
+			shot.h = 0.0
+			shot.landed = true
+			shot.t = 0.0
+			shot.life = 0.9
+			sprite.frame = 1
+			audio.sfx("quack", 0.0)
+			audio.sfx("explosao")
+			shake = 3.0
+			_strip("fx_slam", shot.x, _ground_y(shot.z, shot.g) - 12.0, sprite.z_index + 1, 16.0)
+			_strip("fx_ring", shot.x, _ground_y(shot.z, shot.g) - 4.0, sprite.z_index - 2, 12.0)
+			for enemy in enemies:
+				if enemy.can_be_hit() and _near(shot, enemy, 40.0, 22.0):
+					_toy_hit(enemy, shot.x, 5, 130.0, 190.0, "flat", shot.style_fx)
+	else:
+		sprite.frame = 1 if shot.t < 0.18 else 0
+		sprite.modulate.a = clampf((shot.life - shot.t) / 0.25, 0.0, 1.0)
+		shadow.modulate.a = sprite.modulate.a
+	if expired:
+		shadow.queue_free()
+
+func _tick_yoyo(shot: Dictionary) -> void:
+	# Cada alvo só pode ser puxado uma vez, na ida ou na volta.
+	var hand := Vector2(player.world_x + player.facing * 10.0, player.feet_y() - player.height - 24.0)
+	shot.x = player.world_x + shot.dir * (14.0 + sin(shot.t / shot.life * PI) * 118.0)
+	shot.z = player.world_z
+	shot.g = player.ground
+	var seen: Dictionary = shot.hit
+	for enemy in enemies:
+		if enemy.can_be_hit() and not seen.has(enemy) and _rise(enemy, shot) < 30.0 and _near(shot, enemy, 8.0, 12.0):
+			seen[enemy] = true
+			var gap := maxf(absf(enemy.world_x - player.world_x) - 30.0, 0.0)
+			_toy_hit(enemy, enemy.world_x + shot.dir * 10.0, 1, 0.0, 0.0, "", shot.style_fx)
+			if not enemy.dead:
+				enemy.stun(1.4)
+				enemy.vx = -shot.dir * sqrt(1200.0 * gap)
+	yoyo_line.visible = true
+	yoyo_line.points = PackedVector2Array([hand, Vector2(shot.x, _ground_y(shot.z, shot.g) - shot.h)])
+	yoyo_line.z_index = player.z_index + 1
 
 ## Linha do chão na tela; g é a altura do terreno naquele ponto.
 func _ground_y(z: float, g: float = 0.0) -> float:

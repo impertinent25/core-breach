@@ -14,7 +14,6 @@ const ZONES := [[0.0, "PARQUE LUA DOCE", Color(1, 1, 1), 0], [940.0, "BASTIDORES
 ## O capanga de cada tema.
 const BOSSES := ["manivela", "canudo", "reflexo", "barao"]
 ## Paredes da fase, da esquerda para a direita, uma a cada 550 unidades. No meio, o trilho repete três peças.
-const TILE := 550.0
 const WALLS_IN := ["parede_p0", "parede_p1", "parede0", "parede1", "parede_t0"]
 const WALLS_RIDE := ["parede_t1", "parede_t3", "parede_t2"]
 const WALLS_OUT := ["parede_t4", "poco", "parede_v0", "parede_v1", "parede_e0", "parede_e1", "parede_e2", "parede_a0", "", "", "", "", "", "coracao", "parede_m0", "parede_p0"]

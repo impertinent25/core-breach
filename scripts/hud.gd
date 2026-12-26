@@ -679,7 +679,6 @@ func _draw_boss(e:Enemy) -> void:
 		draw_rect(Rect2(x+9+roundi((w-20)*i/3.0),gauge-1,2,10),INK)
 
 const MEDAL:=preload("res://assets/ui_v021/medalhao.png")
-const RIBBON:=preload("res://assets/ui_v021/fita.png")
 
 ## Mantém a pontuação e os índices da revelação. Nunca rearranja a linha
 ## durante o efeito letra a letra.

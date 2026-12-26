@@ -32,7 +32,6 @@ var varied: int = 0
 var beat_t: float = 0.0
 var pad: Dictionary = {}
 var held: Dictionary = {"attack": -9.0, "strong": -9.0}
-var end_t: float = 0.0
 var clang_t: float = 0.0
 var fed: int = 0
 var opened: bool = false

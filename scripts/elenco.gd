@@ -102,6 +102,14 @@ func _body(key:String,id:String,steps:bool)->Sprite2D:
 	bodies[id]=body
 	return body
 
+func _uses_step_sheet(key: String, pose: int) -> bool:
+	return key == "isis" and not costume.is_empty() and pose >= 16
+
+func _sheet_key(key: String, steps: bool) -> String:
+	if steps:
+		return key + "_passos"
+	return key if key == "coracao" else key + "_hd"
+
 func display(id:int,frame:int)->void:
 	for sprite in bodies.values():
 		sprite.visible=false
@@ -109,8 +117,8 @@ func display(id:int,frame:int)->void:
 	for track in shots[id][frame]:
 		var key:String=track[0]
 		var idx:=int(track[1])
-		var steps:=key=="isis" and not costume.is_empty() and idx>=16
-		var source:=key+("_passos" if steps else "_hd" if key!="coracao" else "")
+		var steps:=_uses_step_sheet(key,idx)
+		var source:=_sheet_key(key,steps)
 		var node:Sprite2D=bodies[source] if bodies.has(source) else _body(key,source,steps)
 		node.visible=true
 		node.frame=idx-(16 if idx<28 else 32) if steps else idx
@@ -136,8 +144,8 @@ func between(id:int,frame:int,weight:float)->void:
 	var following:Array=shots[id][frame+1]
 	for current in shots[id][frame]:
 		var key:String=current[0]
-		var steps:=key=="isis" and not costume.is_empty() and int(current[1])>=16
-		var source:=key+("_passos" if steps else "_hd" if key!="coracao" else "")
+		var steps:=_uses_step_sheet(key,int(current[1]))
+		var source:=_sheet_key(key,steps)
 		if not bodies.has(source):
 			continue
 		var node:Sprite2D=bodies[source]

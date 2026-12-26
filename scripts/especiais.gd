@@ -14,7 +14,7 @@ var hero: Player
 const STAR := preload("res://assets/despertar/estrela.png")
 const MOON_WOLF := preload("res://assets/despertar/lua.png")
 const SPARK := preload("res://assets/despertar/impacto.png")
-var card := 0
+var card := FRUITS
 var age := 0.0
 var origin := Vector2.ZERO
 var weapon := ""
@@ -31,7 +31,7 @@ func install(g, world:Node2D) -> void:
 	hide()
 
 func reset() -> void:
-	card = 0
+	card = FRUITS
 	age = 0
 	drops.clear()
 	seen.clear()
@@ -86,7 +86,7 @@ func _hit(e:Enemy, center:float) -> void:
 	game.itens_fx.contact(e,weapon,center,e.hp<before or e.fake,true)
 
 func step(delta:float) -> void:
-	if card==0:
+	if card == FRUITS:
 		return
 	if hero.dead or hero.gone or hero.riding or hero.sheet!="isis" or hero.state in [Actor.State.HURT,Actor.State.FLY,Actor.State.DOWN] or game.mode!=game.Mode.PLAY:
 		reset()

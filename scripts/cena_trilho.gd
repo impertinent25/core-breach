@@ -27,7 +27,6 @@ var blocks: Array[Dictionary] = []
 var wheel: Sprite2D
 var wheel_x: float = -200.0
 var wheel_on: bool = false
-var hint_t: float = 0.0
 var dust_t: float = 0.0
 
 func _init(game: Node2D) -> void:
