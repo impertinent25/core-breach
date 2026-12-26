@@ -261,6 +261,8 @@ func _run() -> void:
 	check(isis.anim == "p3", "e o golpe forte é o golpe de cima do bastão")
 	step(60)
 	isis.meter = Player.METER_MAX
+	# O baralho sorteia três especiais. Aqui o teste exige o Rabisco Gigante.
+	isis.special_deck.assign([2, 1, 0])
 	var waves0: int = game.shots.size()
 	step(1, {}, {"special": true})
 	step(30)
