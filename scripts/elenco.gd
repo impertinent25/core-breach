@@ -42,7 +42,10 @@ func _material(key:String,mask:String)->ShaderMaterial:
 		edge[i+1]=Outfit.EDGES[key][i]
 	mat.set_shader_parameter("edge",edge)
 	mat.set_shader_parameter("neon",enabled)
-	mat.set_shader_parameter("parts",load(mask))
+	mat.set_shader_parameter("puppy",key=="flor")
+	if enabled.has(1.0):
+		mat.set_shader_parameter("dyed",true)
+		mat.set_shader_parameter("parts",load(mask))
 	mat.set_shader_parameter("glow",Outfit.light())
 	return mat
 
@@ -89,10 +92,12 @@ func _body(key:String,id:String,steps:bool)->Sprite2D:
 			band.centered=false
 			band.offset=body.offset
 			band.self_modulate=BAND.TONES[scarf]
+			band.material=ShaderMaterial.new()
+			band.material.shader=preload("res://scripts/filme_roupa.gdshader")
 			body.add_child(band)
 	body.hframes=columns
 	body.vframes=rows
-	body.texture_filter=TEXTURE_FILTER_LINEAR if key!="coracao" else TEXTURE_FILTER_NEAREST
+	body.texture_filter=TEXTURE_FILTER_NEAREST
 	add_child(body)
 	bodies[id]=body
 	return body
@@ -120,5 +125,30 @@ func display(id:int,frame:int)->void:
 			ray.y+=(30 if key=="isis" else 19)*float(track[5])
 			ray.x*=signf(float(track[4]))
 			node.material.set_shader_parameter("ray",ray.normalized())
-			node.material.set_shader_parameter("rim",Vector3(beam[3],beam[4],beam[5])*clampf(float(beam[2]),0,1)*.27)
+			node.material.set_shader_parameter("rim",Vector3(beam[3],beam[4],beam[5])*clampf(float(beam[2]),0,1)*.18)
 		move_child(node,-1)
+
+# Poses da folha e cenário conservam 30 fps. Só a trajetória é contínua.
+# Evitar atravessar cortes, viradas ou a troca de sprite na montagem.
+func between(id:int,frame:int,weight:float)->void:
+	if frame+1>=shots[id].size():
+		return
+	var following:Array=shots[id][frame+1]
+	for current in shots[id][frame]:
+		var key:String=current[0]
+		var steps:=key=="isis" and not costume.is_empty() and int(current[1])>=16
+		var source:=key+("_passos" if steps else "_hd" if key!="coracao" else "")
+		if not bodies.has(source):
+			continue
+		var node:Sprite2D=bodies[source]
+		for target in following:
+			if target[0]!=key or current[4]*target[4]<=0:
+				continue
+			var a:=Vector2(current[2],current[3])
+			var b:=Vector2(target[2],target[3])
+			var sa:=Vector2(current[4],current[5])
+			var sb:=Vector2(target[4],target[5])
+			if a.distance_squared_to(b)<144.0 and sa.distance_squared_to(sb)<0.08:
+				node.position=a.lerp(b,weight)
+				node.scale=sa.lerp(sb,weight)*(1.0 if key=="coracao" else .5)
+			break

@@ -7,6 +7,7 @@ var film:=false
 var looks:=false
 var failures:=0
 var count:=0
+var intermediate:=0
 var printed:=Vector2i.ZERO
 var expected:=Vector2i(1920,1080)
 const SHOTS:=[[35,65,109,130,157],[45,88,130],[56,90,109,136,161],[27,60,91,120,152]]
@@ -36,7 +37,23 @@ func wardrobe(id:int)->void:
 func turn(id:int,n:int)->void:
 	if c.cell!=n or not c.visible or c.shot!=id:
 		failures+=1
+	# O segundo passo interpola apenas as posições. Os cortes não podem
+	# atravessar a tela, a pose e o lenço devem continuar solidários.
+	var active:Dictionary={}
+	for body in c.cast.bodies.values():
+		if body.visible:
+			active[body]=body.position
 	g._physics_process(1.0/60)
+	for body in active:
+		var offset:float=body.position.distance_to(active[body])
+		if offset>6.001:
+			failures+=1
+		if offset>0.001:
+			intermediate+=1
+		if body.get_child_count()>0:
+			var scarf:Sprite2D=body.get_child(0)
+			if scarf.frame!=body.frame or scarf.global_transform!=body.global_transform:
+				failures+=1
 	g._physics_process(1.0/60)
 
 func run()->void:
@@ -91,7 +108,11 @@ func run()->void:
 					if n==shot:
 						await capture("r%d_%d"%[id,look])
 					turn(id,n)
-	print("RETRATOS ",count," erros=",failures," tamanho=",printed)
+	if intermediate<400:
+		failures+=1
+	print("RETRATOS ",count," erros=",failures," tamanho=",printed," movimentos=",intermediate)
 	g.queue_free()
 	await process_frame
+	# O mixer de áudio é assíncrono mesmo ao capturar com driver Dummy.
+	await create_timer(0.25,true,false,true).timeout
 	quit(int(failures!=0))

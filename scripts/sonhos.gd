@@ -37,6 +37,8 @@ var rim:=PackedVector2Array()
 func _ready() -> void:
 	film.centered=false
 	film.hframes=8
+	film.material=ShaderMaterial.new()
+	film.material.shader=preload("res://scripts/filme_palco.gdshader")
 	iris.show_behind_parent=true
 	add_child(iris)
 	iris.add_child(film)
@@ -119,6 +121,15 @@ func _aperture()->void:
 func _paint()->void:
 	var frame:int=STILLS[shot][cell/(FRAMES/4)] if Settings.still_camera else cell
 	cast.display(shot,frame)
+	var focus:=Vector2(240,122)
+	var strength:float=[0.16,0.12,0.14,0.26][shot]
+	if shot==1:
+		# Acompanhar o despertar da máquina e depois abrir para os quatro.
+		var wake:=smoothstep(60.0,112.0,float(frame))
+		focus.y=lerpf(150.0,100.0,wake)
+		strength+=0.10*sin(PI*wake)
+	film.material.set_shader_parameter("focus",focus)
+	film.material.set_shader_parameter("strength",strength)
 	_aperture()
 	var tile:=pages[frame/PAGE]
 	if tile!=sheet:
@@ -152,6 +163,11 @@ func tick(delta: float) -> void:
 		cell=next
 		_paint()
 		queue_redraw()
+	elif not Settings.still_camera:
+		cast.between(shot,cell,clampf(time*FPS-cell,0.0,1.0))
+		if not rim.is_empty():
+			_aperture()
+			queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if not visible:
