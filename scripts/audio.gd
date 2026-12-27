@@ -160,6 +160,13 @@ func _ready() -> void:
 	if FileAccess.file_exists(DIR + "sons.json"):
 		variants = JSON.parse_string(FileAccess.get_file_as_string(DIR + "sons.json"))
 	_warm_voices()
+	# O primeiro chefe troca a música no mesmo quadro em que entra em cena.
+	# Prepare os três OGG do jogo antes da partida, sem iniciar a reprodução
+	# nem antecipar a leitura de arquivos personalizados de tamanho desconhecido.
+	if OS.has_feature("windows"):
+		for layer in BOSS_LAYERS:
+			if not _own_file(layer):
+				stream(layer)
 	apply_volume()
 
 ## Música e efeitos em canais separados, e um limitador no fim para a soma nunca estourar.

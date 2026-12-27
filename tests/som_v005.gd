@@ -18,6 +18,13 @@ func run() -> void:
 	a = GameAudio.new()
 	root.add_child(a)
 	await process_frame
+	# Conferir antes de stream() aquecer o cache por conta própria.
+	var prepared := []
+	if OS.has_feature("windows"):
+		for key in a.BOSS_LAYERS:
+			var layer = a.cache.get(key)
+			check(layer is AudioStreamOggVorbis,"camada pronta na abertura " + key)
+			prepared.append(layer)
 	for key in a.TRACKS:
 		var track := a.stream(key)
 		check(track is AudioStreamOggVorbis and track.resource_path.begins_with(a.STUDIO),key)
@@ -40,12 +47,16 @@ func run() -> void:
 	var boss := a.music.stream as AudioStreamSynchronized
 	check(boss != null and boss.stream_count == 3,"três camadas")
 	for i in 3:
+		if not prepared.is_empty():
+			check(boss.get_sync_stream(i) == prepared[i],"reutilizou a camada preparada")
 		check(is_equal_approx(boss.get_sync_stream(i).get_length(),40.0),"duração de camada")
 		check(boss.get_sync_stream(i).loop,"camada em loop")
 	a.boss_phase(1)
 	a.boss_phase(2)
 	await create_timer(2.18).timeout
 	for i in 3:
+		if not prepared.is_empty():
+			check(boss.get_sync_stream(i) == prepared[i],"reutilizou a camada preparada")
 		check(absf(boss.get_sync_stream_volume(i))<0.02,"fase do chefe")
 	for volume in [0,4]:
 		Settings.music=volume
