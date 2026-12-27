@@ -82,6 +82,7 @@ const TOYS := {
 ## Cada combo começa por um caminho sorteado, diferente do anterior. Apertar o golpe médio
 ## segue o caminho médio; apertar o forte segue o caminho forte. Todos fecham num golpe final.
 const Chutes := preload("res://scripts/chutes.gd")
+var _kicks := Chutes.new()
 const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"], ["m1","rasteira","m3","m4"], ["m2","m6","crescente","m4"], ["rasteira","m1","m5","m4"]]
 const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 ## Quantos brinquedos diferentes cabem na mochila.
@@ -284,7 +285,7 @@ func setup(x: float, z: float) -> void:
 func wear_outfit(name: String) -> void:
 	Sheets.dressed = name
 	if sheet=="isis" and Chutes.DATA.has(anim):
-		Chutes.dress(self,true)
+		_kicks.dress(self,true)
 		_sync_close()
 		return
 	body.texture = preload("res://scripts/figurino_flor.gd").sheet("") if sheet=="flor" else Sheets.texture(sheet)
@@ -334,6 +335,7 @@ func _flor_move(kind: String) -> Dictionary:
 
 ## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
 func become(who: String) -> void:
+	_kicks.release_pose()
 	cancel_charge()
 	flor_finish = ""
 	flor_chain = 0
@@ -355,7 +357,7 @@ func become(who: String) -> void:
 
 func play(p_anim: String, restart: bool = false) -> void:
 	if sheet=="isis" and not _info.is_empty() and has_anim("voadora") != Chutes.DATA.has(p_anim):
-		Chutes.dress(self,Chutes.DATA.has(p_anim))
+		_kicks.dress(self,Chutes.DATA.has(p_anim))
 	super.play(p_anim if _info.is_empty() or has_anim(p_anim) else FLOR_POSE.get(p_anim, "idle"), restart)
 
 func wake_invuln() -> float:

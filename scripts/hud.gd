@@ -24,6 +24,7 @@ var factory: Texture2D
 var factory_window: Texture2D
 var clock: float = 0.0
 var badge
+var gear:=preload("res://scripts/equipamento.gd").new()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -155,6 +156,10 @@ func _input(event: InputEvent) -> void:
 			tap.button_index=MOUSE_BUTTON_LEFT
 			tap.pressed=event.pressed and not event.canceled
 			event=tap
+	if gear.input(self,event):
+		get_viewport().set_input_as_handled()
+		queue_redraw()
+		return
 	if game.trilhas.faro.field(game,event):
 		get_viewport().set_input_as_handled()
 		return
@@ -379,6 +384,8 @@ func _draw_menu() -> void:
 		PixelFont.centered(self,235,"Controles por toque" if touch_only else who,SOFT)
 	else:
 		badge.details()
+		if game.mode==2:
+			gear.pause_draw(self)
 
 ## Pisca devagar de propósito: nada de piscadas rápidas na tela.
 func _blink(rate: float = 2.0) -> bool:
@@ -431,6 +438,8 @@ func _draw() -> void:
 			_draw_talk()
 		2:
 			_draw_status()
+			if not get_tree().paused:
+				gear.feedback(self)
 			game.trilhas.cue_draw(self,game)
 		4:
 			_draw_clear()
@@ -493,7 +502,7 @@ func _touch_controls(y:float) -> void:
 		PixelFont.draw(self,Vector2(102,top+3),rows[i][1],GOLD)
 		PixelFont.draw(self,Vector2(184,top+3),rows[i][2],CREAM,1,true,true)
 	PixelFont.centered(self,y+158,"Para correr, arraste o círculo até a borda.",TEAL)
-	PixelFont.centered(self,y+176,"Toque em pausa para salvar a aventura.",CREAM)
+	PixelFont.centered(self,y+176,"Toque na arma para trocar. Zoom e salvar na pausa.",CREAM)
 
 ## Lista de comandos com os botões desenhados, a partir da altura y.
 func _draw_controls(y: float) -> void:
@@ -516,7 +525,7 @@ func _draw_controls(y: float) -> void:
 			if rows[i][0] == "run":
 				PixelFont.draw(self, at + Vector2(46, 3), "Segure", Color("b9a8c9"))
 		PixelFont.draw(self, Vector2(200, y + 3 + i * 19), rows[i][1], CREAM,1,true,true)
-	PixelFont.centered(self, y + 158, "Pegue moedas para comprar armas e roupas!", GOLD)
+	PixelFont.centered(self, y + 158, "L3 troca a arma   •   BACK muda o zoom" if pad else "R / T trocam a arma   •   B muda o zoom", GOLD)
 	PixelFont.centered(self, y + 176, "Para variar o combo, ataque para cima, para baixo ou no ar.", TEAL)
 
 func _mobile() -> bool:
@@ -657,7 +666,7 @@ func _draw_boss(e:Enemy) -> void:
 		note=game.arena.hint
 		color=TEAL if game.arena.success else GOLD
 	var mobile:=_mobile()
-	var top:bool=game.arena.chief==e and game.arena.state!="idle"
+	var top:bool=(game.arena.chief==e and game.arena.state!="idle") or e.casting>0 or not game.hazards.is_empty()
 	var w:=326 if top else (195 if mobile else 302)
 	var x:=146 if top else (105 if mobile else 89)
 	var two_lines:=PixelFont.width(_name(e.display_name()))+PixelFont.width(note)+30>w

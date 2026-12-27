@@ -36,13 +36,13 @@ const TYPES := {
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 110.0, "sound": "mordida"}},
 	# Os quatro capangas do Sorvetão, um por área.
 	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 104, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
-		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 46.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
+		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 59.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
 	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 130, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
 	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 112, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
 	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 106, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
-		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 54.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
 	# Não anda nem ataca sozinho: quem manda nele é a CenaCoracao.
 	"coracao": {"name": "CORAÇÃO DA MÁQUINA", "boss": true, "still": true, "hp": 96, "speed": 0.0, "range": 0.0, "windup": 1.0, "cool": 1.0, "half": 48.0, "tall": 116.0, "score": 10000, "fruit": 0, "cures": false, "move": {}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
@@ -105,6 +105,13 @@ var casting: float = 0.0
 var special_cd: float = 4.0
 var exposed:=false
 const TITAN_SIZE:={"manivela":1.95,"canudo":1.85,"reflexo":1.80,"barao":1.60,"coracao":1.07}
+# Medidas do tronco nas folhas em escala final, sem arma, acessório e suporte.
+# x: meia largura em unidades de jogo, y: sola abaixo de oy no PNG.
+const TITAN_BODY:={"manivela":Vector2(19,3),"canudo":Vector2(19,3),
+	"reflexo":Vector2(16,2),"barao":Vector2(21,4),"coracao":Vector2(51.36,0)}
+const ARENA_MARGIN:=46.0
+var titan:=false
+
 ## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
 var fake: bool = false
 var copy: String = ""
@@ -131,8 +138,11 @@ func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	if kind in TITAN_SIZE:
 		var ratio:=float(TITAN_SIZE[kind])/grow
 		grow=TITAN_SIZE[kind]
-		half_width*=ratio
+		titan=true
+		half_width=TITAN_BODY[kind].x
 		body_height*=ratio
+		if kind!="coracao":
+			deep=3.5
 		if not Settings.relaxed:
 			max_hp=roundi(max_hp*1.08)
 	height = float(info.get("hover", 0.0))
@@ -151,10 +161,41 @@ func score_value() -> int:
 func display_name() -> String:
 	return info["name"]
 
+func hurt_box() -> Rect2:
+	var rect:=super.hurt_box()
+	if not titan or kind=="coracao":
+		return rect
+	# Os braços avançam bem mais que o tronco. A parte atingível segue o
+	# peito e encolhe no preparo, sem somar o comprimento da arma à vida.
+	var tall:=body_height*stretch.y
+	var shift:=0.0
+	if anim=="attack" and frame_index() in [1,2,3,4]:
+		shift=facing*half_width*0.36
+		tall*=0.88
+	var w:=half_width*stretch.x
+	return Rect2(world_x+shift-w,rect.end.y-tall,2*w,tall)
+
+func fit_arena(left:float,right:float,previous:float,dt:float) -> void:
+	if dead or state==State.OUTRO or kind=="coracao":
+		return
+	# O mesmo limite vale durante a aproximação e o ataque. Ao nascer
+	# fora do palco, caminhe até a faixa sem saltar para a borda.
+	var x:=clampf(world_x,left+ARENA_MARGIN,right-ARENA_MARGIN)
+	if x!=world_x:
+		if signf(walk_v.x)==signf(world_x-x):
+			walk_v.x=0
+		world_x=move_toward(clampf(world_x,minf(x,previous),maxf(x,previous)),x,maxf(speed,120.0)*dt)
+
 func sync_view() -> void:
 	if pattern != null:
 		pattern.restore(self)
 	super.sync_view()
+	if titan and anim in ["idle","walk","attack","windup","hurt","hurt2"]:
+		var sole:float=TITAN_BODY[kind].y
+		if sole>0:
+			if anim=="attack" and frame_index() in [1,2,3,4]:
+				sole+=2
+			body.position.y-=Sheets.snap(Vector2(0,sole*body.scale.y)).y
 	if pattern != null:
 		pattern.sync(self)
 	if death == "splat" and step > 0:
@@ -352,6 +393,10 @@ func _shape(delta: float) -> void:
 		want = Vector2(1.08, 0.9)
 	if state == State.OUTRO:
 		want = Vector2.ONE
+	if titan:
+		# O atlas já inclina o corpo. Limitar a deformação adicional mantém
+		# o encaixe com a estrutura rígida no fundo.
+		want=Vector2.ONE.lerp(want,0.35)
 	stretch = stretch.lerp(want, minf(1.0, delta * 20.0))
 
 func tick(delta: float, target: Player) -> void:
@@ -509,7 +554,12 @@ func _tick_attack(delta: float) -> void:
 			# Some numa nuvem e reaparece do outro lado de quem ela estava atacando.
 			outro_fx.emit(self, "blink")
 			var side := -1.0 if world_x > target_x else 1.0
-			world_x = clampf(target_x + side * 78.0, bound_l + 10.0, bound_r - 10.0)
+			var pad:=ARENA_MARGIN-10.0
+			var next_x:=target_x + side * 78.0
+			if next_x<bound_l+pad or next_x>bound_r-pad:
+				next_x=target_x-side*78.0
+			world_x = clampf(next_x, bound_l + pad, bound_r - pad)
+			facing=1 if target_x>world_x else -1
 			outro_fx.emit(self, "blink")
 
 ## O golpe que a Madame Reflexo imita: o forte bate mais longe, o bote avança e os outros saem mais secos.
@@ -539,7 +589,8 @@ func begin_windup() -> void:
 func _think(delta: float, target: Player) -> void:
 	var dx := target.world_x - world_x
 	var dz := target.world_z - world_z
-	facing = 1 if dx > 0.0 else -1
+	if not titan or absf(dx)>3.0:
+		facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
 	if info.get("boss", false) and not fake and phase >= 1 and special_cd <= 0.0 and not target.is_busy() and (phase>=2 or (in_view and not target.gone)):
@@ -594,6 +645,11 @@ func _think(delta: float, target: Player) -> void:
 	if pattern != null and not in_view:
 		# Perto da borda não recua para fora da câmera buscando distância de tiro.
 		dir.x = signf(dx)
+	if titan and is_finite(bound_l) and is_finite(bound_r):
+		if world_x<=bound_l+ARENA_MARGIN-10.0 and dir.x<0:
+			dir.x=0.0
+		if world_x>=bound_r-ARENA_MARGIN+10.0 and dir.x>0:
+			dir.x=0.0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	if bumped != null and height <= 0.0 and dir != Vector2.ZERO and not info.get("fly", false):

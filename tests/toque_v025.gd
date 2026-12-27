@@ -29,6 +29,9 @@ func run() -> void:
 	print("modo=",g.mode)
 	assert(g.mode==2)
 	assert(not touch._available("toy"))
+	assert(not touch._available("arsenal"))
+	Save.data.weapons.append("patas")
+	assert(touch._available("arsenal"))
 	g.player.give_toy("pato")
 	g.player.meter = 10
 	var item: Vector2 = touch._center("toy")

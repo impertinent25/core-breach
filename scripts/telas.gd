@@ -92,6 +92,9 @@ func tick(delta: float) -> void:
 # --- botões ------------------------------------------------------------------
 
 func input(event: InputEvent) -> bool:
+	if screen=="mapa" and map_i<int(Save.data.places) and h.pressed(event,"run"):
+		g.trilhas.chapters.map_entry(g,map_i)
+		return true
 	if screen=="album" and Save.data.luzes.size()==30 and h.pressed(event,"run"):
 		g.trilhas.open(g,10)
 		return true
@@ -201,6 +204,11 @@ func _mouse(event: InputEventMouse) -> bool:
 			continue
 		var n: int = spot[2]
 		match what:
+			"porta_flor":
+				if click:
+					map_i=n
+					g.trilhas.chapters.map_entry(g,n)
+				return true
 			"trilha":
 				if click:
 					g.trilhas.open(g,n)
@@ -833,12 +841,22 @@ func _draw_map() -> void:
 		hot.append([Rect2(POINTS[i]-Vector2(40,38),Vector2(80,76)), "map", i])
 		if i<opened:
 			g.trilhas.rating(h,POINTS[i]+Vector2(0,32),i)
+			if i%2==0:
+				var pos:Vector2=POINTS[i]+Vector2(28,18)
+				var chapters=g.trilhas.chapters
+				chapters.card.door(h,pos,chapters.found(i/2),chapters.complete(i/2))
+				hot.append([Rect2(pos-Vector2(12,21),Vector2(24,25)),"porta_flor",i])
 	if map_i<opened:
 		g.trilhas.button(self,Rect2(368,6,106,24),map_i)
 	Moldura.panel(h,Rect2(8,220,464,44),Color("362857"),Hud.GOLD)
 	PixelFont.draw(h,Vector2(20,226),"PARADA %02d / 10" % (map_i+1),Hud.GOLD)
 	PixelFont.draw(h,Vector2(20,243),str(Caminho.LIST[map_i][0]),Hud.CREAM)
 	if map_i < opened:
+		var chapters=g.trilhas.chapters
+		var name:="Flor %d/5"%chapters.count() if chapters.found(map_i/2) else "Porta ?"
+		var r:Rect2=chapters.MAP_BUTTON
+		_action(r,"","",name,g.label("run"),Color("633657"))
+		hot.append([r,"porta_flor",map_i])
 		_action(Rect2(292,228,168,28),"ok","seta","Continuar" if resumes(map_i) else "Jogar",_ok_name(),Color("236250"))
 	else:
 		PixelFont.draw(h,Vector2(306,236),"Conclua a anterior",Hud.CREAM)

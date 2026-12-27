@@ -620,17 +620,8 @@ func _warning_time(base:float) -> float:
 
 ## follow: até esse tempo o aviso acompanha a Isis; depois fica parado.
 func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) -> void:
-	# Marca de aviso no chão: um disco coral com miolo claro, que cresce até a hora da queda (sem piscar).
-	var sh := Node2D.new()
-	for ring: Array in [[1.0, Color(0.95, 0.3, 0.3, 0.55)], [0.62, Color(1.0, 0.85, 0.55, 0.6)]]:
-		var disc := Polygon2D.new()
-		var pts := PackedVector2Array()
-		for a in 16:
-			pts.append(Vector2(cos(a * TAU / 16.0) * 17.0, sin(a * TAU / 16.0) * 7.0) * float(ring[0]))
-		disc.polygon = pts
-		disc.color = ring[1]
-		sh.add_child(disc)
-	preload("res://scripts/afeto.gd").danger(sh)
+	var sh:=preload("res://scripts/mira_chefe.gd").new()
+	sh.scale=Vector2.ONE*Sheets.ART
 	world.add_child(sh)
 	var d := Sprite2D.new()
 	match what:
@@ -670,12 +661,15 @@ func _tick_hazards(delta: float) -> void:
 			surface=Terrain.under(h.x,h.z,INF)
 			h.g=surface.top if surface!=null else Terrain.base
 		var y := _ground_y(h["z"], h["g"])
-		var sh: Node2D = h["shadow"]
+		var sh = h["shadow"]
 		var d: Sprite2D = h["drop"]
 		# O aviso cresce devagar no chão; o objeto só aparece caindo no último meio segundo.
 		sh.position = Sheets.snap(Vector2(h["x"], y))
-		sh.scale = Vector2(0.35 + k * 0.65, 0.35 + k * 0.65)
-		sh.z_index = surface.node.z_index+1 if cotton and surface!=null and surface.has("node") else -6
+		sh.progress = k
+		sh.queue_redraw()
+		# Projetar no mesmo plano da queda e só destacar as marcas próximas.
+		sh.z_index = player.z_index+1
+		sh.visible = h.delay-h.t <= 1.35
 		var fall := clampf((float(h["delay"]) - float(h["t"])) / 0.5, 0.0, 1.0)
 		d.visible = fall < 1.0
 		d.position = Sheets.snap(Vector2(h["x"], y - 10.0 - fall * 190.0))
@@ -852,6 +846,7 @@ func _physics_process(delta: float) -> void:
 			_tick_talk(delta, confirm)
 			_idle_all(delta)
 		Mode.PLAY:
+			hud.gear.tick(hud,delta)
 			play_time += delta
 			_tick_play(delta, pad)
 			if mode == Mode.PLAY:
@@ -1267,10 +1262,10 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		var from := Vector2(e.world_x, e.world_z)
 		e.in_view = e.world_x >= cam_x+10 and e.world_x <= cam_x+VIEW_W-10
 		e.tick(delta, player)
-		if locked and e.state in [Actor.State.HURT, Actor.State.STUN, Actor.State.DOWN, Actor.State.WAKE, Actor.State.ATTACK]:
-			# Chefe não encosta na borda: sobra lugar para ver a Isis dos dois lados dele.
-			var edge := 46.0 if e.info.get("boss", false) and not e.dead else 12.0
-			e.world_x = clampf(e.world_x, cam_x + edge, cam_x + VIEW_W - edge)
+		if locked and e.titan and not e.dead:
+			e.fit_arena(cam_x,cam_x+VIEW_W,from.x,delta)
+		elif locked and e.state in [Actor.State.HURT, Actor.State.STUN, Actor.State.DOWN, Actor.State.WAKE, Actor.State.ATTACK]:
+			e.world_x = clampf(e.world_x, cam_x + 12.0, cam_x + VIEW_W - 12.0)
 		if e.state != Actor.State.OUTRO:
 			Terrain.settle(e, from.x, from.y)
 	trilho.tick(delta)
@@ -1508,6 +1503,9 @@ func _separate(delta: float) -> void:
 			var b := enemies[j]
 			if a.is_busy() or b.is_busy() or (a.pattern != null and a.state == Actor.State.ATTACK) or (b.pattern != null and b.state == Actor.State.ATTACK):
 				continue
+			# A finta dos aliados não desloca um chefe que já marcou o alvo.
+			if a.titan or b.titan:
+				continue
 			if absf(a.world_x - b.world_x) < 16.0 and absf(a.world_z - b.world_z) < 7.0:
 				var push := (1.0 if a.world_z >= b.world_z else -1.0) * 22.0 * delta
 				a.world_z += push
@@ -1569,10 +1567,17 @@ func _player_hits(e: Enemy) -> void:
 	_count_hit(e)
 	var x := (player.world_x + e.world_x) * 0.5 + player.facing * 8.0
 	var y := e.feet_y() - e.height - e.body_height * 0.6
+	var contact:=Vector2.INF
+	if e.titan:
+		var overlap:=player.attack_box().intersection(e.hurt_box())
+		if overlap.has_area():
+			contact=overlap.get_center()+Vector2(0,e.depth_y())
+			x=contact.x
+			y=contact.y
 	if m.get("vaccine", false):
 		var prior := e.hp
 		e.vaccinate(player.world_x)
-		itens_fx.contact(e,"vacina",player.world_x,e.hp<prior or e.fake)
+		itens_fx.contact(e,"vacina",player.world_x,e.hp<prior or e.fake,false,false,contact)
 		var legacy := fx.size()
 		_impact(x, y, e.z_index, false, "vacina")
 		_replace_visuals(legacy)
@@ -1611,7 +1616,7 @@ func _player_hits(e: Enemy) -> void:
 			itens_fx.rarity.contact(e,m.charged)
 	else:
 		_replace_visuals(first_fx)
-		itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy)
+		itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy,false,contact)
 		if e.hp<hp_before:
 			dupla.confirmed(e)
 
@@ -1821,11 +1826,20 @@ func _on_enemy_shot(e: Enemy) -> void:
 		world.add_child(s)
 		# O leque do Capitão Canudo cobre três faixas do chão: dá para passar entre elas ou pular.
 		var z := clampf(e.world_z + (i - (n - 1) * 0.5) * 16.0, Actor.Z_MIN, Actor.Z_MAX)
-		enemy_shots.append({"g": e.ground, "node": s, "x": e.world_x + e.facing * 14.0, "z": z, "h": 26.0, "vx": e.facing * (135.0 - absf(i - (n - 1) * 0.5) * 18.0), "t": 0.0})
+		var muzzle:=39.0 if e.kind=="canudo" else 14.0
+		enemy_shots.append({"g":e.ground, "node":s, "x":e.world_x+e.facing*muzzle, "z":e.world_z,
+			"source_z":e.world_z, "lane":z, "h":31.0 if e.kind=="canudo" else 26.0,
+			"vx":e.facing*(135.0-absf(i-(n-1)*0.5)*18.0), "t":0.0})
 
 func _tick_enemy_shots(delta: float) -> void:
 	for s in enemy_shots.duplicate():
 		s["t"] += delta
+		if s.has("lane"):
+			# As três gotas partem do mesmo bico. O impacto acompanha a
+			# faixa em que a gota está visível, inclusive ao abrir o leque.
+			s.z=lerpf(s.source_z,s.lane,minf(s.t/0.22,1.0))
+			if s.source_z!=s.lane or s.h>26.0:
+				s.h=move_toward(s.h,26.0,24.0*delta)
 		s["x"] += s["vx"] * delta
 		var node: Sprite2D = s["node"]
 		var y := _ground_y(s["z"], s["g"])
@@ -2482,14 +2496,31 @@ func _update_camera(delta: float) -> void:
 	for l in layers:
 		(l["node"] as Node2D).position.x = -roundf(cam.x * Sheets.PX * float(l["k"])) * Sheets.ART
 	_visible_gears()
-	front.region_rect = Rect2(roundf(cam.x * Sheets.PX * 1.5), 0, 480, 96)
-	front.position.y = cam.y
+	refresh_framing()
 	# Os canos pendurados bem na frente são dos bastidores; nos outros lugares pareciam manchas.
 	front.self_modulate.a = 0.0 if mode == Mode.TITLE else 1.0 - smoothstep(2250.0, 2500.0, cam_x)
-	# O céu quase não anda e desce só um pouco quando ela sobe.
-	night.region_rect = Rect2(roundf(cam.x * Sheets.PX * 0.06), 0, 480, 270)
-	night.position.y = roundf(cam.y * 0.1 * Sheets.PX) * Sheets.ART
 	espelho.draw()
+
+## O campo de colisão continua em unidades do parque. O enquadramento amplia
+## a vista lateral e superior sem reescalar a CanvasLayer de HUD e toque.
+func refresh_framing() -> void:
+	var wide:=Settings.wide_view and mode in [Mode.PLAY,Mode.TALK] and not trem.active() and not trilho.active and not poco.flying
+	var ratio:=15.0/16.0 if wide else 1.0
+	var extra:=VIEW_W*(1.0/ratio-1.0)
+	var space:=clampf(extra*0.5,maxf(0.0,cam_x+VIEW_W+extra-Stage.WIDTH),minf(cam_x,extra)) if wide else 0.0
+	var offset:=roundf(space*Sheets.PX*ratio)
+	scale=Vector2.ONE*(Sheets.PX*ratio)
+	position=Vector2(offset,270.0*(1.0-ratio))
+	var left:=roundf(offset/ratio)
+	var cam:=Sheets.snap(Vector2(cam_x,cam_y))
+	var width:=512 if wide else 480
+	front.region_rect=Rect2(roundf(cam.x*Sheets.PX*1.5)-left,0,width,96)
+	front.position=Vector2(-left*Sheets.ART,cam.y)
+	night.region_rect=Rect2(roundf(cam.x*Sheets.PX*0.06)-left,0,width,270)
+	night.position=Vector2(-left*Sheets.ART,(roundf(cam.y*0.1*Sheets.PX)-(18 if wide else 0))*Sheets.ART)
+	night_top.scale=Vector2(1.16,1.16) if wide else Vector2.ONE
+	night_top.position=Vector2(-24,-16) if wide else Vector2.ZERO
+
 
 # --- terreno alto, tarefas, moedas e estrelas ------------------------------
 

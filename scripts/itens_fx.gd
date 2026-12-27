@@ -77,7 +77,7 @@ func combo_kind() -> String:
 		return "lapis"
 	return hero.arsenal
 
-func contact(e: Enemy,kind: String,from_x: float,success: bool,heavy:=false,bonus:=false) -> void:
+func contact(e: Enemy,kind: String,from_x: float,success: bool,heavy:=false,bonus:=false,contact_at:=Vector2.INF) -> void:
 	if success and not bonus:
 		rarity.contact(e,kind)
 	var side := 1 if e.world_x>from_x else -1
@@ -85,6 +85,8 @@ func contact(e: Enemy,kind: String,from_x: float,success: bool,heavy:=false,bonu
 	if kind in ["agua","jato","ioio","giz","pato"]:
 		up = minf(up,20)
 	var p := Vector2(e.world_x-side*e.half_width*0.67,e.feet_y()-e.height-up)
+	if contact_at.is_finite():
+		p=contact_at
 	emit_at(kind if success else "defesa",p,"hit",side,heavy)
 
 func intercept(pos: Vector2) -> void:

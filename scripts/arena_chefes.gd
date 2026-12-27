@@ -116,7 +116,11 @@ func start(e:Enemy)->bool:
 			_mark("target",towards,other if phase==2 else pz,22,12)
 			_mark("fake",px+_side*124,pz,20,11)
 			if phase>0:
-				_mark("fake",px,other,19,10)
+				# Não projetar a moldura falsa em cima da marca de impacto.
+				var decoy:=px-_side*58
+				if decoy<_left+20 or decoy>_left+300:
+					decoy=px+_side*65
+				_mark("fake",decoy,pz if phase==2 else other,19,10)
 			tip="Bata no espelho de luz"
 		"barao":
 			_mark("danger",px,27,18,25)
@@ -131,8 +135,9 @@ func start(e:Enemy)->bool:
 			_mark("switch",_left+first,16 if phase<2 else 40,20,13,1)
 			_mark("switch",_left+182-first,38 if phase<2 else 14,20,13,2)
 			tip="Pise no 1 e depois no 2"
+	# A última fase mantém pelo menos o mesmo tempo para cruzar a pista.
 	var extra:=0.65 if Settings.relaxed else 0.0
-	_set_state("warning",float(TIMING[kind])-0.12*phase+extra,tip)
+	_set_state("warning",float(TIMING[kind])+extra,tip)
 	if kind=="coracao":
 		g.coracao.act="circuito"
 		e.shut=true
@@ -198,7 +203,7 @@ func _react(delta:float,pad:Dictionary)->void:
 	var p:Player=g.player
 	if p.is_busy():
 		return
-	if kind=="barao" and time<duration-1.15:
+	if kind=="barao" and time<duration-1.35:
 		marks[0].x=clampf(p.world_x,_left+18,_left+302)
 	for m in marks:
 		if m.role=="danger" or m.done:

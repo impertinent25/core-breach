@@ -14,16 +14,39 @@ static func info() -> Dictionary:
 		meta = JSON.parse_string(FileAccess.get_file_as_string(DIR+"chutes.json"))
 	return meta
 
-static func dress(actor: Actor, active: bool) -> void:
+# A textura principal e sua máscara precisam continuar vivas enquanto o
+# sprite mostra os chutes. Sem estas referências são decodificadas e enviadas
+# à GPU de novo no primeiro quadro de cada retorno.
+var _regular: Texture2D
+var _parts: Texture2D
+var _kick: Texture2D
+var _skin := ""
+const KICK_PARTS := preload("res://assets/chutes/pecas.png")
+
+func release_pose() -> void:
+	_regular = null
+	_parts = null
+
+func dress(actor: Actor, active: bool) -> void:
 	actor._info = info() if active else Sheets.meta("isis")
-	var skin := "classica" if Sheets.dressed.is_empty() else Sheets.dressed
 	actor.body.frame = 0
-	actor.body.texture = load(DIR+skin+".png") if active else Sheets.texture("isis")
+	if active:
+		var skin := "classica" if Sheets.dressed.is_empty() else Sheets.dressed
+		if _skin != skin:
+			_skin = skin
+			_kick = load(DIR + skin + ".png")
+		_regular = Sheets.texture("isis")
+		_parts = load(Sheets.DIR + "isis_pecas.png")
+		actor.body.texture = _kick
+	else:
+		actor.body.texture = _regular if _regular else Sheets.texture("isis")
 	actor.body.hframes = int(actor._info.cols)
 	actor.body.vframes = int(actor._info.rows)
 	Outfit.apply(actor)
 	if active:
-		actor.mat.set_shader_parameter("parts",load(DIR+"pecas.png"))
+		actor.mat.set_shader_parameter("parts", KICK_PARTS)
+	else:
+		release_pose()
 
 # Todas as rotas são finitas. Nenhuma emenda dispara um especial.
 static func path(weapon: String, low: bool) -> Array:

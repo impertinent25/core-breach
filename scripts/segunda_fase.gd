@@ -1,7 +1,7 @@
 extends Node2D
 ## Fase intermediária dos quatro chefes. O aviso e a colisão usam a mesma mira.
 const NAMES := ["PINÇA DE ENGRENAGENS","FONTES DE MENTA","CORTE DE ESPELHO","ONDA DE ALGODÃO"]
-const TIPS := ["MUDE DE FAIXA","SAIA DAS COLUNAS","SAIA DO X","PULE A ONDA"]
+const TIPS := ["MUDE DE FAIXA","FUJA DAS MARCAS","SAIA DA DIAGONAL","PULE A ONDA"]
 const ORDER := ["manivela","canudo","reflexo","barao"]
 const COLORS := [Color("ff9755"),Color("60f3cf"),Color("92d9ff"),Color("ff9ddc")]
 const SFX := ["marreta","esguicho","vidro","pouso"]
@@ -13,6 +13,7 @@ const PUFF := preload("res://assets/sprites/fx_boom.png")
 const SPARK := preload("res://assets/despertar/impacto.png")
 const SLOPE := 1.35
 const SPEED := 227.0
+const Mira := preload("res://scripts/mira_chefe.gd")
 const JETS := [-60,0,60]
 var game
 var chief: Enemy
@@ -53,10 +54,11 @@ func start(e: Enemy) -> void:
 	aim=Vector2(game.player.world_x,game.player.world_z)
 	origin=e.world_x
 	foot=game.player.ground
-	warning=1.05+(0.30 if Settings.relaxed else 0.0)
+	warning=1.20+(0.30 if Settings.relaxed else 0.0)
 	time=-warning
 	e.casting=warning+float(DURATIONS[k])+0.08
 	e.move={}
+	z_index=game.player.z_index-1
 	show()
 	queue_redraw()
 
@@ -102,6 +104,7 @@ func step(delta:float) -> void:
 		reset()
 		return
 	var before := time
+	z_index=p.z_index-1
 	time+=delta
 	if before<0 and time>=0:
 		game.audio.sfx(SFX[style])
@@ -117,17 +120,6 @@ func _tile(tex:Texture2D,n:int,at:Vector2,size:Vector2,tint:Color,phase:int=0) -
 	var src := Rect2(w*posmod(i+phase,n),0,w,tex.get_height())
 	draw_texture_rect_region(tex,Rect2(Sheets.snap(at-size*0.5),size),src,tint)
 
-func _trace(a:Vector2,b:Vector2,width:float,c:Color) -> void:
-	draw_line(a,b,Color(EDGE,0.68),width+2.0)
-	draw_line(a,b,Color(c,0.52 if time<0 else 0.75),width)
-	draw_dashed_line(a,b,LIGHT,1.5,5.0)
-
-func _mark(at:Vector2,c:Color) -> void:
-	draw_circle(at,6.0,EDGE)
-	draw_circle(at,5.0,c)
-	draw_rect(Rect2(at-Vector2(1,3.5),Vector2(2,4)),EDGE)
-	draw_rect(Rect2(at+Vector2(-1,1.5),Vector2(2,2)),EDGE)
-
 func _draw() -> void:
 	if style<0 or time>=DURATIONS[style]:
 		return
@@ -135,68 +127,73 @@ func _draw() -> void:
 	var top:float=game._ground_y(Actor.Z_MAX,foot)
 	var low:float=game._ground_y(Actor.Z_MIN,foot)
 	var y:float=game._ground_y(aim.y,foot)
-	var charge := clampf(time/warning+1,0,1)
+	var middle:=(top+low)*0.5
+	var charge:=clampf(time/warning+1,0,1)
+	# A mesma projeção X/Z da colisão, com uma cruz pequena no piso.
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Sheets.ART)
 	match style:
 		0:
-			_trace(Vector2(left,y),Vector2(left+320,y),14,c)
-			for side in [-1,1]:
-				var at := Vector2(_gear(side,time),y-9)
-				if time<0:
-					at.x=left+160+side*(144-6*charge)
-					_mark(Vector2(left+160+side*98,y-7),c)
-				draw_circle(at,10,Color("fea438"))
-				draw_arc(at,11,0,TAU,18,LIGHT,1.6)
-				_tile(COG,8,at,Vector2(26,26),Color(1.5,1.35,1.0))
-				draw_circle(at,3,EDGE)
-				draw_circle(at,1.5,LIGHT)
+			Mira.corners(self,Vector2(left+160,y)*Sheets.PX,Vector2(152,8*Actor.DEPTH)*Sheets.PX,c)
+			if time<0:
+				for x in [left+36,left+160,left+284]:
+					Mira.cross_mark(self,Vector2(x,y)*Sheets.PX,charge)
 		1:
 			for i in 3:
-				var x := _jet(i)
-				var u := time-(0.0 if i==1 else 0.35)
+				var x:=_jet(i)
+				var u:=time-(0.0 if i==1 else 0.35)
 				if x<left-12 or x>left+332 or u>=0.32:
 					continue
-				_trace(Vector2(x,top),Vector2(x,low),22,c)
+				var center:=Vector2(x,middle)*Sheets.PX
+				Mira.corners(self,center,Vector2(12,(low-top)*0.5)*Sheets.PX,c)
 				if u<0:
-					_mark(Vector2(x,top+5),c)
-				else:
-					for j in 4:
-						var base := Vector2(x,top+8+j*12)
-						var h := 38+sin(u*PI/0.32)*8
-						draw_line(base,base-Vector2(0,h),Color(c,0.68),12)
-						draw_line(base,base-Vector2(0,h),LIGHT,3)
-						var crest := base-Vector2(0,h)
-						draw_circle(crest,7,EDGE)
-						draw_circle(crest,6,c)
-						draw_circle(crest+Vector2(-2,-2),2,LIGHT)
-						for side in [-1,1]:
-							var k := fmod(u*2.4+j*0.21,1.0)
-							var pos := crest+Vector2(side*(6+k*9),-12*sin(k*PI)+k*6)
-							draw_circle(pos,2.4,c)
-							draw_circle(pos-Vector2(0.3,0.8),1,LIGHT)
+					Mira.cross_mark(self,Vector2(x,low-8)*Sheets.PX,1.0+u/(warning if i==1 else warning+0.35))
+		2:
+			if time<0:
+				for side in [-1,1]:
+					for z in [Actor.Z_MIN+4,Actor.Z_MAX-4]:
+						Mira.cross_mark(self,Vector2(aim.x+(z-aim.y)*SLOPE*side,game._ground_y(z,foot))*Sheets.PX,charge)
+				Mira.cross_mark(self,Vector2(aim.x,y)*Sheets.PX,charge)
+		3:
+			if time<0:
+				for side in [-1,1]:
+					var at:=Vector2(origin+side*22,low-8)*Sheets.PX
+					Mira.cross_mark(self,at,charge)
+					at.x+=side*(16+floorf(charge*6))
+					var pts:=PackedVector2Array([at-Vector2(side*5,5),at,at-Vector2(side*5,-5)])
+					draw_polyline(pts,EDGE,5)
+					draw_polyline(pts,c,2)
+	draw_set_transform(Vector2.ZERO)
+	if time<0:
+		return
+	match style:
+		0:
+			for side in [-1,1]:
+				var at := Vector2(_gear(side,time),y-9)
+				_tile(COG,8,at,Vector2(25,25),Color(1.5,1.35,1.0))
+		1:
+			for i in 3:
+				var x:=_jet(i)
+				var u:=time-(0.0 if i==1 else 0.35)
+				if u<0 or u>=0.32 or x<left-12 or x>left+332:
+					continue
+				for j in 3:
+					var base:=Vector2(x,lerpf(top+4,low-4,j*0.5))
+					var crest:=base-Vector2(0,(18+sin(u*PI/0.32)*20))
+					draw_line(base,crest,Color(c,0.68),7)
+					draw_line(base,crest,LIGHT,1.5)
+					draw_circle(crest,4,c)
+					draw_circle(crest-Vector2(1,1),1.5,LIGHT)
 		2:
 			for side in [-1,1]:
-				var a := Vector2(aim.x+(Actor.Z_MAX-aim.y)*SLOPE*side,top)
-				var b := Vector2(aim.x+(Actor.Z_MIN-aim.y)*SLOPE*side,low)
-				_trace(a,b,12,c)
-				if time<0:
-					_mark(a,c)
-					_mark(b,c)
-				else:
-					for i in 6:
-						_tile(SPARK,8,a.lerp(b,i/5.0)-Vector2(0,10),Vector2(22,28),c,i)
+				var a:=Vector2(aim.x+(Actor.Z_MAX-aim.y)*SLOPE*side,top)
+				var b:=Vector2(aim.x+(Actor.Z_MIN-aim.y)*SLOPE*side,low)
+				draw_line(a,b,c,3)
+				draw_line(a,b,LIGHT,1)
+				for i in 4:
+					_tile(SPARK,8,a.lerp(b,i/3.0)-Vector2(0,7),Vector2(13,17),c,i)
 		3:
 			for side in [-1,1]:
-				var x:float=origin+side*maxf(0,time)*SPEED
-				if time<0:
-					var direction := Vector2(side,0)
-					for i in 6:
-						var at := Vector2(x,(top+low)*0.5)+direction*(18+i*42)
-						if absf(at.x-left-160)>152:
-							continue
-						_trace(at-Vector2(side*6,5),at,3,c)
-						_trace(at-Vector2(side*6,-5),at,3,c)
-					_mark(Vector2(x+side*12,(top+low)*0.5),c)
-				elif x>=left-10 and x<=left+330:
-					_trace(Vector2(x,top),Vector2(x,low),10,c)
-					for i in 5:
-						_tile(PUFF,Sheets.meta("fx_boom").cols,Vector2(x,top+i*11),Vector2(27,19),c,i)
+				var x:float=origin+side*time*SPEED
+				if x>=left-10 and x<=left+330:
+					for i in 4:
+						_tile(PUFF,Sheets.meta("fx_boom").cols,Vector2(x,lerpf(top,low,i/3.0)),Vector2(21,15),c,i)

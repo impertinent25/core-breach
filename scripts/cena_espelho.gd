@@ -336,7 +336,7 @@ func _tick_madame(delta: float) -> void:
 	if real.phase < 1 or not copies.is_empty() or trapped or g.arena.chief==real:
 		return
 	fakes_t -= delta
-	if fakes_t <= 0.0 and not real.is_busy():
+	if fakes_t <= 0.0 and not real.is_busy() and real.state!=Actor.State.ATTACK:
 		fakes_t = 9.0
 		g._show_banner("SÓ A VERDADEIRA NÃO TEM REFLEXO!")
 		var spots := [g.cam_x + 60.0, g.cam_x + 160.0, g.cam_x + 260.0]

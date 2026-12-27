@@ -8,6 +8,7 @@ const BUTTONS := {
 	"attack": Vector3(431,234,27), "jump": Vector3(451,175,23),
 	"dodge": Vector3(392,179,21), "special": Vector3(410,129,21),
 	"strong": Vector3(371,239,22), "pause": Vector3(453,73,18),
+	"arsenal": Vector3(402,78,19),
 	"toy_prev": Vector3(319,145,17), "toy": Vector3(333,194,23), "toy_next": Vector3(362,133,17)
 }
 const WHITE := Color("fffaf2")
@@ -112,7 +113,7 @@ func _process(_dt: float) -> void:
 	if not visible:
 		return
 	var p:Player=game.player
-	var layout:=[p.toy,p.toy_uses,p.is_flor(),p.bag.is_empty(),p.meter>=p.METER_MAX,edges,PixelFont.smooth,transform_now]
+	var layout:=[p.toy,p.toy_uses,p.is_flor(),p.arsenal,p.riding,p.bag.size(),Save.data.weapons.size(),p.bag.is_empty(),p.meter>=p.METER_MAX,edges,PixelFont.smooth,transform_now]
 	if layout!=_last_layout:
 		_last_layout=layout
 		_frosted_controls()
@@ -128,6 +129,8 @@ func _center(a: String) -> Vector2:
 	return Vector2(b.x-edges.z,maxf(edges.y+b.z,b.y-(maxf(0.0,edges.w-14.0) if a=="pause" else edges.w)))
 
 func _available(a: String) -> bool:
+	if a=="arsenal":
+		return game.hud.gear.allowed(game) and game.hud.gear.has_other(game.player)
 	if a.begins_with("toy") and game.player.is_flor():
 		return false
 	if a == "toy":
@@ -171,6 +174,10 @@ func _input(event: InputEvent) -> void:
 				game.cancel_strong()
 			fingers.erase(event.index)
 			origin_action.erase(event.index)
+		elif game.mode==PLAY and _hit(event.position)=="arsenal":
+			game.hud.gear.swap(game.hud,1)
+			get_viewport().set_input_as_handled()
+			return
 		elif game.mode == PLAY and _hit(event.position) == "pause":
 			_clear()
 			get_tree().paused = true
@@ -216,7 +223,7 @@ func _sync() -> void:
 			if first.begins_with("toy"):
 				if _available(first):
 					next[first] = true
-			elif action != "" and action != "pause" and not action.begins_with("toy"):
+			elif action != "" and action not in ["pause","arsenal"] and not action.begins_with("toy"):
 				next[action] = true
 	for a in active:
 		if not next.has(a):
@@ -285,6 +292,12 @@ func _button(a: String) -> void:
 		draw_arc(p,r-2.5,-2.54,-0.60,28,accent if held or ready else Color(accent,0.6),1.25,true)
 	if held or ready:
 		_ring(p,r+2.2,Color(accent,0.76),1.1)
+	if a=="arsenal":
+		game.hud.gear.icon(self,game.hud,game.hud.gear.current(game.player),p,30)
+		draw_arc(p,r+1,0.3,2.3,16,Color("ffe095"),1.5,true)
+		var tip:=p+Vector2.from_angle(0.3)*(r+1)
+		draw_colored_polygon(PackedVector2Array([tip+Vector2(1,-4),tip+Vector2(-4,1),tip+Vector2(2,3)]),Color("ffe095"))
+		return
 	if a == "toy":
 		var player: Player = game.player
 		draw_circle(p,r-2,Color("21193925"),true,-1,true)

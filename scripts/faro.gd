@@ -4,6 +4,7 @@ extends RefCounted
 const BADGE:=Rect2(166,236,148,29)
 var sign_at:=Vector2.ZERO
 var route:=-1
+var door_route:=-1
 var from_play:=false
 var match_open:=false
 var selected:=1
@@ -22,8 +23,12 @@ func safe(g)->bool:
 	var p:Player=g.player
 	return not (p.dead or p.gone or p.charging or p.riding or p.dodge_t>0 or p.height>0) and p.state in [Actor.State.IDLE,Actor.State.WALK]
 
+func offer()->int:
+	return route if route>=0 else door_route
+
 func refresh(g)->void:
 	route=-1
+	door_route=-1
 	if not safe(g):
 		return
 	# Acesso ao trecho atual e às passagens anteriores sem janela segura.
@@ -35,15 +40,20 @@ func refresh(g)->void:
 		if route>=0:
 			break
 	if route<0:
+		for i in range(mini(g.point,Save.data.places-1),-1,-1):
+			if not g.trilhas.chapters.complete(i/2):
+				door_route=i
+				break
+	if offer()<0:
 		return
-	var foot:Vector2=(Vector2(g.player.world_x-g.cam_x,g.player.feet_y()+g.cam_y)*Sheets.PX).round()
+	var foot:Vector2=(g.get_global_transform()*Vector2(g.player.world_x-g.cam_x,g.player.feet_y()+g.cam_y)).round()
 	sign_at=Vector2(clampf(foot.x+(66 if foot.x<=250 else -66),128,308),clampf(foot.y-10,139,208)) if g.hud._mobile() else Vector2(clampf(foot.x+(66 if foot.x<=330 else -66),110,362),clampf(foot.y-10,106,208))
 
 func badge(h)->Rect2:
 	return Rect2(145,236,148,29) if h._mobile() else BADGE
 
 func field(g,e:InputEvent)->bool:
-	if route<0 or e.device==InputEvent.DEVICE_ID_EMULATION or not e.is_pressed() or e.is_echo():
+	if offer()<0 or e.device==InputEvent.DEVICE_ID_EMULATION or not e.is_pressed() or e.is_echo():
 		return false
 	if e is InputEventKey:
 		if e.keycode!=KEY_G and e.physical_keycode!=KEY_G:
@@ -58,7 +68,7 @@ func field(g,e:InputEvent)->bool:
 		return false
 	if not safe(g):
 		return false
-	g.trilhas.open(g,route)
+	g.trilhas.open(g,offer())
 	if not g.trilhas.active:
 		return false
 	g.cancel_strong()
@@ -66,6 +76,7 @@ func field(g,e:InputEvent)->bool:
 		g.get_meta("touch_ui")._clear()
 	from_play=true
 	route=-1
+	door_route=-1
 	g.get_tree().paused=true
 	return true
 
@@ -146,7 +157,7 @@ static func paw(h,c:Vector2,ink:Color)->void:
 		h.draw_rect(Rect2(a+p.position,p.size),ink)
 
 func prompt(h,g)->void:
-	if route<0 or not safe(g):
+	if offer()<0 or not safe(g):
 		return
 	var c:=sign_at
 	Moldura.panel(h,Rect2(c-Vector2(15,14),Vector2(30,28)),Moldura.NIGHT,Hud.TEAL)
@@ -157,7 +168,7 @@ func prompt(h,g)->void:
 	if h._mobile() or (g.using_pad and JOY_BUTTON_RIGHT_STICK in Settings.pad.values()):
 		label="Toque"
 	Moldura.key(h,b.position+Vector2(9,6),label,label=="R3")
-	g.trilhas._mid(h,int(b.position.x)+92,245,"Faro da Flor  %02d"%(route+1),Hud.CREAM)
+	g.trilhas._mid(h,int(b.position.x)+92,245,"Faro da Flor  %02d"%(offer()+1),Hud.CREAM)
 
 func overlay(h,g)->void:
 	if leaving:

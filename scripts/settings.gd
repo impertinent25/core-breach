@@ -8,6 +8,7 @@ const STEPS := 10
 const SOUND_VERSION := 2
 
 ## Volumes de 0 a 10. O padrão é baixo de propósito.
+static var wide_view:=true
 static var music: int = 4
 static var sfx: int = 5
 static var voice: int = 6
@@ -48,6 +49,7 @@ static func load_all() -> void:
 	light = int(f.get_value("roupa", "luz", 0))
 	relaxed = f.get_value("jogo","tranquilo",false)
 	still_camera = f.get_value("jogo","camera",false)
+	wide_view=bool(f.get_value("video","ampla",true))
 	window_width=clampi(int(f.get_value("video","largura",0)),0,3840)
 	soft_text=bool(f.get_value("video","suave",true))
 	mobile_integer=bool(f.get_value("video","inteiro_mobile",false))
@@ -72,6 +74,7 @@ static func save() -> void:
 	f.set_value("jogo", "espaco", slot)
 	f.set_value("jogo","tranquilo",relaxed)
 	f.set_value("jogo","camera",still_camera)
+	f.set_value("video","ampla",wide_view)
 	f.set_value("video","largura",window_width)
 	f.set_value("video","suave",soft_text)
 	f.set_value("video","inteiro_mobile",mobile_integer)

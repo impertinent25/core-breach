@@ -32,20 +32,6 @@ static func install(g, world: Node2D, player: Node2D, flor: Node2D) -> void:
 	sky.add_child(sky.halo)
 	sky.halo.draw.connect(sky._foreground)
 
-static func danger(mark: Node2D) -> void:
-	# Quatro dentes e uma exclamação. Mantém o tamanho e o tempo do disco original.
-	for side: int in [-1, 1]:
-		for y: int in [-1, 1]:
-			var tooth := Polygon2D.new()
-			tooth.color = Color("ae294e")
-			tooth.polygon = PackedVector2Array([Vector2(6*side,4*y),Vector2(14*side,2*y),Vector2(13*side,8*y)])
-			mark.add_child(tooth)
-	for box: Rect2 in [Rect2(-2,-7,4,9), Rect2(-2,3,4,4), Rect2(-1,-6,2,7), Rect2(-1,4,2,2)]:
-		var piece := Polygon2D.new()
-		piece.color = INK if box.size.x > 2 else Color("fffae6")
-		piece.polygon = PackedVector2Array([box.position, Vector2(box.end.x,box.position.y),box.end,Vector2(box.position.x,box.end.y)])
-		mark.add_child(piece)
-
 func _process(_delta: float) -> void:
 	if not is_instance_valid(wolf) or not is_instance_valid(girl):
 		return

@@ -19,6 +19,7 @@ const SPEED := 186.0
 const PASS := Rect2(4,4,69,23)
 const ACTION := Rect2(371,4,104,24)
 var faro:=preload("res://scripts/faro.gd").new()
+var chapters:=preload("res://scripts/faro_capitulo.gd").new()
 var active := false
 var place := -1
 var age := 0.0
@@ -80,6 +81,7 @@ func open(g,id:int) -> void:
 	g.hud.queue_redraw()
 
 func close(g) -> void:
+	chapters.leave()
 	faro.reset(g)
 	active=false
 	costumes.clear()
@@ -115,7 +117,10 @@ func input(g,e:InputEvent) -> void:
 	if e.is_action_pressed("pause") or e.is_action_pressed("special"):
 		close(g)
 		return
-	if faro.choose(g,e):
+	if chapters.chapter>=0:
+		chapters.input(g,e)
+		return
+	if faro.choose(g,e) or chapters.door_input(g,self,e):
 		return
 	if e.is_action_pressed("jump") or e.is_action_pressed("attack"):
 		jump=true
@@ -146,6 +151,9 @@ func action(g) -> void:
 
 func step(g,delta:float,pad:Dictionary) -> void:
 	if not active or faro.wait_for_input(g,delta):
+		return
+	if chapters.chapter>=0:
+		chapters.step(g,delta,pad)
 		return
 	var old:=platform
 	var old_x:=foot.x
@@ -198,6 +206,7 @@ func step(g,delta:float,pad:Dictionary) -> void:
 		return
 	if platform==0 and absf(foot.x-ROUTES[place][0])<=22:
 		found(g,0)
+		chapters.discover(g,place)
 	if platform==1:
 		found(g,1)
 	if platform==2 and absf(foot.x-ROUTES[place][2].x)<19:
@@ -351,6 +360,9 @@ func _sniff(h,to:Vector2) -> void:
 	Moldura.sign(h,"seta",to-Vector2(0,16))
 
 func draw(h,g) -> void:
+	if chapters.chapter>=0:
+		chapters.draw(h,g,self)
+		return
 	var garden:=place==10
 	var accent:=Hud.GOLD if garden else Color(COLORS[place])
 	var tips:=""
@@ -389,6 +401,7 @@ func draw(h,g) -> void:
 		tips="Siga o faro da Flor" if dots&1==0 else ("Pule na ponte" if dots&2==0 else ("Abra o baú" if inside else "Entre no arco"))
 		if dots==7:
 			tips="Trilha completa!"
+	chapters.card.draw_door(h,g,self,chapters)
 	_actor(h,"flor",guia.pose,wolf)
 	_actor(h,"isis","jump" if platform<0 else ("walk" if moving else ("land" if land>0 else "idle")),foot)
 	Moldura.panel(h,Rect2(0,0,480,29),Color("32214e"),accent)
@@ -427,7 +440,7 @@ func location_at(k:int,at_time:float) -> Vector2:
 func cue_tick(g,_delta:float) -> void:
 	visited=g.point
 	faro.refresh(g)
-	cue=1.0 if faro.route>=0 else 0.0
+	cue=1.0 if faro.offer()>=0 else 0.0
 
 func cue_draw(h,g) -> void:
 	faro.prompt(h,g)
