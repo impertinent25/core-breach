@@ -23,6 +23,7 @@ func toggle(g)->bool:
 	if not available(g):
 		return false
 	_switch(g,not g.player.flor_livre)
+	if g.bosque.active:g.bosque.together=1.6
 	rest=0.46
 	g.audio.sfx("menu")
 	g._strip("fx_ring",g.player.world_x,g.player.feet_y()-4,g.player.z_index-1,10.0)

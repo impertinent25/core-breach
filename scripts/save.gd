@@ -8,11 +8,12 @@ const VERSION := 1
 ## Os testes desligam para nunca tocar no jogo salvo de verdade.
 static var on: bool = true
 static var slot: int = 0
+static var open_forest:=false
 static var data: Dictionary = blank()
 static var dirty: bool = false
 
 static func blank() -> Dictionary:
-	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
+	return {"bosque":{"aberto":1,"at":0,"retratos":0,"vitorias":0},"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
 		"found": {}, "secrets": [], "luzes": [], "jobs": [0,0,0,0,0,0], "jobs_mask": 0, "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
@@ -106,6 +107,12 @@ static func _clean(d: Dictionary) -> Dictionary:
 		for i in mini(6,d.jobs.size()):
 			out.jobs[i]=clampi(int(_num(d.jobs[i])),0,[6,3,8,5,3,3][i])
 	out.jobs_mask=clampi(int(_num(d.get("jobs_mask"))),0,7)
+	if d.get("bosque") is Dictionary:
+		var b:Dictionary=d.bosque
+		out.bosque.aberto=clampi(int(_num(b.get("aberto"))),1,5)
+		out.bosque.at=clampi(int(_num(b.get("at"))),0,out.bosque.aberto-1)
+		out.bosque.vitorias=clampi(int(_num(b.get("vitorias"))),0,999999)
+		out.bosque.retratos=clampi(int(_num(b.get("retratos"))),0,7)
 	return out
 
 static func _num(v: Variant) -> float:
@@ -171,4 +178,4 @@ static func buy(kind: String, id: String, price: int) -> bool:
 	return true
 
 static func fresh() -> bool:
-	return data["earned"] == 0 and data["places"] == 1 and data["run"].is_empty()
+	return data["clears"] == 0 and data["places"] == 1 and data["run"].is_empty()

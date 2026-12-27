@@ -18,6 +18,7 @@ var dupla := preload("res://scripts/dupla.gd").new()
 var enemies: Array[Enemy] = []
 var props: Array[Dictionary] = []
 var items: Array[Dictionary] = []
+var bosque:=preload("res://scripts/bosque.gd").new()
 var shots: Array[Dictionary] = []
 var fx: Array[Dictionary] = []
 
@@ -252,6 +253,9 @@ func _ready() -> void:
 	audio.play_music("tema_menu")
 	show_stage("menu")
 	_update_camera(1.0)
+	if Save.open_forest:
+		Save.open_forest=false
+		hud.telas.open_bosque()
 
 const Controls := preload("res://scripts/controles.gd")
 const PAD_MOVES := Controls.PAD_MOVES
@@ -848,6 +852,10 @@ func _physics_process(delta: float) -> void:
 		return
 	mode_t += delta
 	var pad := _input_state()
+	if bosque.active and bosque.ending:
+		bosque.goodbye(delta,pad)
+		hud.queue_redraw()
+		return
 	var confirm: bool = pad.get("attack", false) or pad.get("jump", false)
 	match mode:
 		Mode.TITLE:
@@ -868,18 +876,26 @@ func _physics_process(delta: float) -> void:
 			play_time += delta
 			_tick_play(delta, pad)
 			if mode == Mode.PLAY:
-				_tick_save(delta)
+				if not bosque.active:_tick_save(delta)
 				duo.tick(self,delta)
-				missoes.audit(self,delta)
+				if not bosque.active:missoes.audit(self,delta)
 		Mode.CLEAR:
 			_idle_all(delta)
 			if confirm and mode_t > 1.2 and mode_t < Hud.REVEAL:
 				mode_t = Hud.REVEAL                 # um toque pula a cena da janela, o outro joga de novo
 			elif confirm and mode_t > Hud.REVEAL + 1.2:
+				Save.open_forest=true
 				get_tree().reload_current_scene()
 		Mode.OVER:
 			if confirm and mode_t > 1.2:
 				_continue_here()
+	if bosque.active:
+		bosque.camera(delta)
+		bosque.update_nodes()
+		_tick_fx(delta)
+		_tick_cured(delta)
+		hud.queue_redraw()
+		return
 	_tick_scenery(delta)
 	_tick_fx(delta)
 	_tick_cured(delta)
@@ -887,7 +903,7 @@ func _physics_process(delta: float) -> void:
 	hud.queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused and hud.telas.screen == "":
+	if not bosque.ending and event.is_action_pressed("pause") and mode in [Mode.PLAY, Mode.TITLE] and not get_tree().paused and hud.telas.screen == "":
 		get_tree().paused = true
 		hud.open_menu()
 		get_viewport().set_input_as_handled()
@@ -1050,6 +1066,7 @@ func _recover_gear() -> void:
 			player.sync_bag()
 
 func _snapshot() -> void:
+	if bosque.active:return
 	Save.data["places"] = maxi(int(Save.data["places"]), point + 1)
 	Save.data["best"] = maxi(int(Save.data["best"]), score)
 	var bag: Array = []
@@ -1111,6 +1128,9 @@ func save_here() -> bool:
 	return Save.store()
 
 func save_now() -> void:
+	if bosque.active:
+		Save.store()
+		return
 	if mode == Mode.PLAY and not player.dead and not player.gone and point >= 0:
 		_snapshot()
 	Save.data["best"] = maxi(int(Save.data["best"]), score)
@@ -1240,17 +1260,20 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		_bury()
 		_view_all()
 		return
-	trilho.carry(delta)
-	_tick_platforms(delta)
-	poco.tick(delta)
-	espelho.tick(delta)
-	achados.tick(delta)
-	trem.tick(delta)
-	torre.tick(delta)
-	coracao.pad = pad
-	coracao.tick(delta)
-	manha.tick(delta)
-	_tick_belt(delta)
+	if bosque.active:
+		bosque.before(delta)
+	else:
+		trilho.carry(delta)
+		_tick_platforms(delta)
+		poco.tick(delta)
+		espelho.tick(delta)
+		achados.tick(delta)
+		trem.tick(delta)
+		torre.tick(delta)
+		coracao.pad = pad
+		coracao.tick(delta)
+		manha.tick(delta)
+		_tick_belt(delta)
 	var start_foot := Vector2(player.world_x, player.world_z)
 	if player.gone:
 		_tick_respawn(delta)
@@ -1283,7 +1306,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 			e.world_x = clampf(e.world_x, cam_x + 12.0, cam_x + VIEW_W - 12.0)
 		if e.state != Actor.State.OUTRO:
 			Terrain.settle(e, from.x, from.y)
-	trilho.tick(delta)
+	if not bosque.active:trilho.tick(delta)
 	_separate(delta)
 	magias.guard()
 	_resolve_hits()
@@ -1292,15 +1315,16 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	_tick_enemy_shots(delta)
 	_tick_hazards(delta)
 	_tick_items(delta)
-	_tick_course(delta)
-	_tick_runners(delta)
+	if not bosque.active:_tick_course(delta)
+	if not bosque.active:_tick_runners(delta)
 	_tick_special_show(delta)
 	especiais.step(delta)
 	amizade.step(delta)
-	segunda.step(delta)
-	arena.step(delta,pad)
+	if not bosque.active:segunda.step(delta)
+	if not bosque.active:arena.step(delta,pad)
 	_bury()
-	_tick_waves()
+	if bosque.active:bosque.step(delta)
+	else:_tick_waves()
 	_view_all()
 	if mode == Mode.PLAY and not cinema.visible:
 		traje_fx.advance(start_foot)
@@ -1368,7 +1392,8 @@ func _continue_here() -> void:
 	lives = 3
 	score /= 2
 	continues += 1
-	_area_music()
+	if bosque.active:audio.play_music(bosque.SONGS[bosque.chapter])
+	else:_area_music()
 	_set_mode(Mode.PLAY)
 	_revive()
 
@@ -1383,7 +1408,10 @@ func _revive() -> void:
 	player.jump_cut = true
 	player.air_used = false
 	player.invuln = 2.5
-	if trilho.revive():
+	if bosque.active:
+		player.world_x=clampf(bosque.checkpoint,cam_x+26,cam_x+284)
+		player.ground=0
+	elif trilho.revive():
 		return
 	poco.revive()
 	if trem.active():
@@ -1695,6 +1723,7 @@ func _bury() -> void:
 	enemies = kept
 
 func _on_isis_attack(a: Actor) -> void:
+	if bosque.active:bosque.on_attack()
 	dupla.new_move()
 	if player.flor_livre and a.move.get("flor_id","")=="aurora" and flor.visible and flor.sheet=="isis" and a.position.distance_to(flor.position)<=150.0:
 		# O pulso é um só. A ajuda da Isis fortalece o golpe, sem repetir

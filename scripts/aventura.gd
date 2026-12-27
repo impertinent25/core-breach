@@ -114,6 +114,7 @@ func _counter() -> void:
 	PixelFont.draw(self,Vector2(x+18+PixelFont.width(title),y-5),g.hud._sentence(COUNTERS[hint]),Hud.CREAM)
 
 func _draw() -> void:
+	if g.bosque.active:return
 	if readable and not g.get_tree().paused:
 		_counter()
 		return

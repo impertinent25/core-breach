@@ -188,6 +188,9 @@ func details()->void:
 	h._portrait(1 if p.is_flor() else 0,Vector2(31,18))
 	h.draw_texture(Hud.MEDAL,Vector2(28,15))
 	var values:=["Parada  %02d/10"%clampi(g.point+1,1,10),"Vidas  %d"%g.lives,"Vida  %d/%d"%[p.hp,p.max_hp],"Frutas  %d/%d"%[p.meter,Player.METER_MAX],"%d pontos"%g.score,"%d moedas"%Save.data.wallet,"%d/%d estrelas"%[g.star_count,Stage.STAR_TOTAL],"Tempo  %d:%02d"%[int(g.play_time)/60,int(g.play_time)%60]]
+	if g.bosque.active:
+		values[0]="Bosque  %d/5"%(g.bosque.chapter+1)
+		values[6]="%d/3 fotos"%g.bosque.photo_count()
 	for i in values.size():
 		var value:String=values[i]
 		PixelFont.draw(h,Vector2(55-floori(PixelFont.width(value)*.5),72+i*14),value,GOLD if i in [0,5,6] else CREAM)

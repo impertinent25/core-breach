@@ -72,6 +72,7 @@ var kind: String = "bocejo"
 var info: Dictionary = {}
 var has_token: bool = false
 var cooldown: float = 0.6
+var _pressure := 0.0
 var winding: bool = false
 var _wound: bool = false
 var _pop: float = 0.0
@@ -124,6 +125,7 @@ var shut: bool = false
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	kind = p_kind
 	info = TYPES[kind]
+	_pressure = clampf(level / 4.0, 0.0, 1.0)
 	max_hp = int(round(float(info["hp"]) * (1.0 + 0.06 * level)))
 	speed = float(info["speed"]) * (1.0 + 0.02 * level)
 	depth_speed = speed * 0.7
@@ -523,6 +525,13 @@ func _drop(delta: float) -> void:
 		_squash = 0.1
 		landed.emit(self)
 
+## Só o intervalo depois do golpe muda. A primeira onda, os avisos,
+## a recuperação de dano e o tempo dos desafios de chefe continuam iguais.
+func after_attack(seconds: float) -> float:
+	if Settings.relaxed:
+		return seconds
+	return seconds * (1.0 - _pressure * (0.05 if titan else 0.12))
+
 func _tick_attack(delta: float) -> void:
 	if pattern != null:
 		pattern.advance(self)
@@ -548,7 +557,7 @@ func _tick_attack(delta: float) -> void:
 			set_state(State.ATTACK, "windup")
 			state_t = float(info["windup"]) * 0.5
 			return
-		cooldown = float(info["cool"]) * randf_range(0.8, 1.3) * (1.0 - 0.12 * phase)
+		cooldown = after_attack(float(info["cool"]) * randf_range(0.8, 1.3) * (1.0 - 0.12 * phase))
 		set_state(State.IDLE, "idle")
 		if info.get("blink", false):
 			# Some numa nuvem e reaparece do outro lado de quem ela estava atacando.
@@ -661,7 +670,10 @@ func _think(delta: float, target: Player) -> void:
 			hop = Vector2(dir.x * maxf(speed, 60.0), dir.y * maxf(depth_speed, 44.0))
 			return
 	# O passo ganha e perde velocidade aos poucos, sem trancos.
-	walk_v = walk_v.move_toward(Vector2(dir.x * speed, dir.y * depth_speed), speed * 5.0 * delta)
+	var pace := Vector2(dir.x * speed, dir.y * depth_speed)
+	if not Settings.relaxed and not titan and has_token and in_view and not target.is_busy() and absf(dx) > reach + 10.0:
+		pace *= 1.0 + 0.06 * _pressure
+	walk_v = walk_v.move_toward(pace, speed * 5.0 * delta)
 	world_x += walk_v.x * delta
 	world_z += walk_v.y * delta
 	if walk_v.length() > speed * 0.15:

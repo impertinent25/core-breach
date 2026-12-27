@@ -63,6 +63,9 @@ func run()->void:
 		await shot(screen)
 		for key in ["run","toy"]:
 			action(key)
+			if key=="toy" and screen=="mapa":
+				check(t.screen=="bosque" and not g.bosque.active,"portal da nova aventura")
+				action("strong")
 			check(not paused and t.screen==screen and g.mode==g.Mode.TITLE,"atalho "+key+" "+screen)
 		action("strong")
 		check(t.screen=="","voltar "+screen)

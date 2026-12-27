@@ -158,7 +158,12 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 			else:
 				map_i = posmod(map_i + move.x + move.y + int(ok) + turn, int(Save.data["places"]))
 		"mapa":
-			_map(ok, back, move)
+			if extra:open_bosque()
+			else:_map(ok, back, move)
+		"bosque":
+			if back:screen="mapa"
+			elif ok:g.bosque.start(g,g.bosque.chosen)
+			else:g.bosque.chosen=posmod(g.bosque.chosen+move.x+move.y,5)
 		"armas":
 			_arms(ok, back, move)
 		"roupas":
@@ -213,6 +218,14 @@ func _mouse(event: InputEventMouse) -> bool:
 					main_i = n
 					bump_t = 0.16
 					_beep()
+			"bosque":
+				if click:open_bosque()
+				return click
+			"bosque_chapter":
+				if click:
+					g.bosque.chosen=n
+					g.bosque.start(g,n)
+				return click
 			"map":
 				if map_i != n:
 					map_i = n
@@ -526,6 +539,8 @@ func draw() -> void:
 			_draw_album()
 		"mapa":
 			_draw_map()
+		"bosque":
+			_draw_bosque()
 		"armas":
 			_draw_arms()
 		"roupas":
@@ -815,7 +830,8 @@ func _draw_map() -> void:
 	h.draw_rect(Rect2(0,0,480,270), Moldura.NIGHT)
 	var opened := int(Save.data["places"])
 	preload("res://scripts/parque.gd").draw(h, POINTS, map_i, opened)
-	PixelFont.centered(h, 9, "PARQUE LUA DOCE", Hud.GOLD, 2)
+	PixelFont.centered(h, 13, "PARQUE LUA DOCE", Hud.GOLD)
+	_action(Rect2(341,5,131,26),"bosque","","Bosque",g.label("toy"),Color("236250"))
 	_back_button(Vector2(8, 7))
 	for i in POINTS.size():
 		hot.append([Rect2(POINTS[i]-Vector2(40,38),Vector2(80,76)), "map", i])
@@ -962,3 +978,32 @@ func _draw_party() -> void:
 	Moldura.sign(h, "estrela", r.position + Vector2(14, 15))
 	Moldura.sign(h, "estrela", r.position + Vector2(150, 15))
 	_mid(r, 5, "É SUA!", Hud.CREAM, 2)
+
+func open_bosque()->void:
+	screen="bosque"
+	g.bosque.chosen=int(Save.data.bosque.at)
+
+func _draw_bosque()->void:
+	var forest=g.bosque
+	var opened:=int(Save.data.bosque.aberto)
+	forest.art.map_background(h,forest.chosen,opened,Save.data.bosque.vitorias>0)
+	_back_button(Vector2(8,7))
+	PixelFont.centered(h,13,"BOSQUE DOS SONHOS",Hud.GOLD,2)
+	PixelFont.centered(h,46,"Isis e Maria Flor  /  Aventura 2",Hud.CREAM)
+	for i in 5:
+		var x:=62+89*i
+		var r:=Rect2(x-22,104+sin(i*1.5)*15,44,43)
+		var edge:Color=Hud.GOLD if i==forest.chosen else Color("9ddfc2") if i<opened else Color("746787")
+		Moldura.panel(h,r,Color("324769") if i<opened else Color("26213f"),edge)
+		PixelFont.draw(h,r.position+Vector2(16,12),str(i+1) if i<opened else "?",edge,2)
+		hot.append([r,"bosque_chapter",i])
+	PixelFont.centered(h,165,forest.NAMES[forest.chosen],Hud.GOLD,2)
+	var photo:=int(forest.chosen)
+	var title:="Lembranças  %d / 3"%forest.photo_count()
+	if photo<3 and (int(Save.data.bosque.retratos)&(1<<photo)):
+		title+="   "+str(forest.PHOTOS[photo])
+	PixelFont.centered(h,198,title,Hud.CREAM)
+	if forest.chosen<opened:
+		_action(Rect2(157,224,166,31),"ok","seta","Jogar",_ok_name(),Color("236250"))
+	else:
+		PixelFont.centered(h,231,"Termine o capítulo anterior",Hud.CREAM)

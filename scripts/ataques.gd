@@ -60,7 +60,7 @@ func start(e: Enemy) -> void:
 func advance(e: Enemy) -> void:
 	var t := e.state_t - duration.x
 	if t >= duration.y + duration.z:
-		e.cooldown = float(e.info.cool) * (1.35 if Settings.relaxed else randf_range(0.95,1.15))
+		e.cooldown = e.after_attack(float(e.info.cool) * (1.35 if Settings.relaxed else randf_range(0.95,1.15)))
 		e.set_state(Actor.State.IDLE,"idle")
 		return
 	phase = 0 if t < 0 else (1 if t < duration.y else 2)

@@ -144,6 +144,11 @@ func _menu_mouse(event: InputEventMouse) -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if game.bosque.ending and not get_tree().paused:
+		if (event is InputEventScreenTouch and event.pressed and not event.canceled) or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):
+			game.bosque.next_page=true
+			get_viewport().set_input_as_handled()
+		return
 	if game.mode==0 or get_tree().paused:
 		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.device==InputEvent.DEVICE_ID_EMULATION:
 			return
@@ -163,7 +168,7 @@ func _input(event: InputEvent) -> void:
 	if game.duo.input(game,event):
 		get_viewport().set_input_as_handled()
 		return
-	if game.missoes.input(self,event):
+	if not game.bosque.active and game.missoes.input(self,event):
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 		return
@@ -232,7 +237,7 @@ func _menu_ok() -> void:
 		7:
 			Settings.still_camera = not Settings.still_camera
 		8:
-			save_result = "SALVO! PARADA %02d" % (game.point+1) if game.save_here() else "NÃO SALVOU. TENTE DE NOVO"
+			save_result = ("SALVO! BOSQUE %d/5"%(game.point+1) if game.bosque.active else "SALVO! PARADA %02d" % (game.point+1)) if game.save_here() else "NÃO SALVOU. TENTE DE NOVO"
 			if save_result.begins_with("SALVO"):
 				game.audio.sfx("pega",0.0)
 		9:
@@ -375,6 +380,11 @@ func _draw_menu() -> void:
 		PixelFont.centered(self,235,"Controles por toque" if touch_only else who,SOFT)
 	else:
 		badge.details()
+		if game.bosque.active:
+			Moldura.panel(self,Rect2(377,121,96,75),NIGHT,TRIM)
+			for i in 4:
+				var line:String=["Abraço","de Luz","Troque" if touch_hints() else ("R3" if game.using_pad else "G"),"e ataque" if touch_hints() else "+ "+game.label("attack")][i]
+				PixelFont.draw(self,Vector2(425-PixelFont.width(line)/2,130+i*15),line,GOLD if i<2 else CREAM)
 		if game.mode==2:
 			gear.pause_draw(self)
 
@@ -426,7 +436,7 @@ func _draw() -> void:
 			_draw_talk()
 		2:
 			_draw_status()
-			if not get_tree().paused:
+			if not get_tree().paused and not game.bosque.ending:
 				gear.feedback(self)
 				game.duo.draw(self,game)
 		4:
@@ -455,7 +465,7 @@ func _draw() -> void:
 		PixelFont.centered(self, r.position.y + 3.0, caption, Color(CREAM, k))
 
 
-	game.missoes.draw(self)
+	if not game.bosque.active:game.missoes.draw(self)
 
 # Também vale durante menus, filmes e diálogos, fora do modo PLAY.
 func touch_hints() -> bool:
@@ -610,9 +620,12 @@ func _draw_status() -> void:
 	var p:Player=game.player
 	var head:Vector2=game.world.to_global(Vector2(p.world_x,p.feet_y()-p.body_height))
 	var jumping:bool=p.height>0.0 or (head.y<27*Sheets.PX and head.x<164)
-	if not jumping:
+	if not jumping and not game.bosque.ending:
 		badge.draw(p)
-		if game.arena.state=="idle":badge.info()
+		if not game.bosque.active and game.arena.state=="idle":badge.info()
+	if game.bosque.active:
+		game.bosque.status(self)
+		return
 	var chief: Enemy=game.boss()
 	if chief!=null:
 		_draw_boss(chief)
@@ -791,7 +804,7 @@ func _draw_clear() -> void:
 	var gift:=telas.can_buy("weapons") or telas.can_buy("outfits")
 	_mid(165,"Tem um presente na loja!" if gift else "Continua...",GOLD)
 	if t>REVEAL+1.2:
-		_prompt(Rect2(172,197,157,26),"attack","presente" if gift else "certo","Voltar ao menu")
+		_prompt(Rect2(172,197,157,26),"attack","presente" if gift else "certo","Abrir o Bosque")
 
 func _mid(y:float,text:String,color:Color) -> void:
 	PixelFont.draw(self,Vector2(147-floori(PixelFont.width(text)/2.0),y),text,color)

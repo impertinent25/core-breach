@@ -108,6 +108,7 @@ func draw_sign() -> void:
 		sign_layer.draw_rect(Rect2(p.x-2,p.y+1,1,1),Color.WHITE)
 
 func _foreground() -> void:
+	if game.bosque.active:return
 	_story()
 	_landing()
 	if game.mode==2:
@@ -120,6 +121,7 @@ func _foreground() -> void:
 				_spark(p+Vector2(-10,5-rise),Color("fff3cd"))
 
 func _draw() -> void:
+	if game.bosque.active:return
 	var t: float = game.clock
 	var cam: float = game.cam_x
 	# Guirlandas com paralaxe. Cada cura reacende uma lâmpada por arco.

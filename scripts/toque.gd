@@ -88,6 +88,10 @@ func _safe() -> void:
 	edges = Vector4(maxf(0,begin.x),maxf(0,begin.y),maxf(0,480-end.x),maxf(0,270-end.y))
 
 func _process(_dt: float) -> void:
+	if game.bosque.ending:
+		if visible:_clear()
+		hide()
+		return
 	if not enabled:
 		hide()
 		return
@@ -152,6 +156,7 @@ func _hit(p: Vector2) -> String:
 	return found
 
 func _input(event: InputEvent) -> void:
+	if game.bosque.ending:return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
 		enabled = not enabled
 		_clear()
