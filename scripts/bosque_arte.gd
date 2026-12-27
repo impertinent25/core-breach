@@ -1,7 +1,8 @@
 extends RefCounted
-## Bosque dos Sonhos. Um único atlas ortográfico para os recortes móveis.
+## Bosque dos Sonhos. Atlas ortográficos para os recortes móveis.
 ## A luz respeita as bordas da peça. Efeitos físicos ficam no plano dos pés.
 const ART:=preload("res://assets/bosque_v032/atlas.png")
+const SPIRITS:=preload("res://assets/bosque/fantasmas_v033.png")
 const SKY:=preload("res://assets/stage/noite.png")
 const COBBLE:=preload("res://assets/stage/parede_v0.png")
 const FLOOR:=preload("res://assets/stage/vagao.png")
@@ -50,9 +51,67 @@ func _glow(c:CanvasItem,p:Vector2,r:float,hue:Color)->void:
 	for n in range(4,0,-1):
 		c.draw_circle(p,r*n*0.25,Color(hue,0.05+0.035*(4-n)))
 
-func _ghost(c:CanvasItem,pos:Vector2,style:int,smile:bool,w:=33.0,col:=Color.WHITE)->void:
-	var frame:=posmod(style,3)*2+int(smile)
-	_pic(c,Rect2(72*frame,0,72,72),pos+Vector2(0,w*.15),w,col)
+# Frente = 0. A cada lado vêm três quartos, perfil e costas parciais.
+# Lume e o eco pertencem à cena, os outros ficam presos a objetos estáveis.
+const LUME:=0
+const ECO:=1
+const PONTE:=10
+const MOVEL:=30
+const RETRATO:=100
+const VAGAO:=200
+const JANELA:=220
+var _poses:Dictionary[int,Vector2]={}
+var _hero_x:=0.0
+
+func reset_poses()->void:
+	_poses.clear()
+
+func _follow(x:float)->float:
+	return clampf((_hero_x-x)/43.0,-2,2)
+
+func _turn(id:int,target:float)->int:
+	# Um passo de cada vez, mesmo ao inverter a corrida. O relógio de
+	# simulação para nas pausas, independentemente da taxa de desenho.
+	var prev:Vector2=_poses.get(id,Vector2(roundf(target),t))
+	if t+.001<prev.y or t-prev.y>.4:
+		prev=Vector2(roundf(target),t)
+	var delta:=target-prev.x
+	if absf(delta)>4:delta-=8*signf(delta)
+	if absf(delta)<.6:
+		prev.y=t
+	elif t-prev.y>=.075:
+		prev=Vector2(wrapf(prev.x+signf(delta),-4,4),t)
+	_poses[id]=prev
+	return posmod(int(prev.x)+3,8)
+
+func _ghost(c:CanvasItem,pos:Vector2,style:int,smile:bool,w:float,id:int,target:float,col:=Color.WHITE)->void:
+	var row:=posmod(style,3)*2+int(smile)
+	var column:=_turn(id,target) if id>=0 else 3+roundi(target)
+	var origin:=Sheets.snap(pos-Vector2(w*.5,w*.85))
+	c.draw_texture_rect_region(SPIRITS,Rect2(origin,Vector2(w,w)),Rect2(column*64,row*64,64,64),col)
+
+func _lume(b)->float:
+	if b.ending:
+		# Acompanha a sombra antes de se despedir de frente.
+		return 0.0 if b.reunited else 2.0
+	if b.hug>0 or (b.speech>0 and b.speaker=="Lume"):
+		return 0.0
+	var hero:Player=b.g.player
+	if b.chapter==4 and b.shade.is_finite() and not b.exposed and not b.risks.is_empty():
+		return 3.0 if b.shade.x>b.friend.x else -3.0
+	if absf(hero.vel.x)>12:
+		return 2.0*signf(hero.vel.x)
+	if absf(hero.vel.y)>12:
+		return 0.0 if hero.vel.y>0 else 4.0
+	return .6+.65*cos(t*2)
+
+func _echo(b)->float:
+	# O eco se vira conforme a trajetória gravada, não a posição atual da dupla.
+	var n:=maxi(0,b.record.size()-1-roundi(b.delay*60))
+	if n==0:return 0
+	var dx:float=b.echo.x-b.record[maxi(0,n-4)].x
+	if absf(dx)>1:return signf(dx)*1.9
+	return clampf(_follow(b.echo.x),-1,1)
 
 func _shadow(c:CanvasItem,xy:Vector2,w:float)->void:
 	var center:=Sheets.snap(xy)
@@ -170,7 +229,7 @@ func _hall(c:CanvasItem,b)->void:
 			c.draw_rect(portrait.grow(2),Color("b9714b"))
 			c.draw_rect(portrait.grow(1),Color("71333a"))
 			c.draw_rect(portrait,Color("341a46"))
-			_ghost(c,Vector2(x+61,65),j,int(t*.75+j)%4==0,46,Color("c893a8"))
+			_ghost(c,Vector2(x+61,65),j,int(t*.75+j)%4==0,46,RETRATO+j,_follow(x+61)*.65,Color("c893a8"))
 			_star(c,Vector2(x+61,11),HONEY,3)
 		for y in [3,105]:
 			c.draw_rect(Rect2(x,y,120,2),Color("7c3850"))
@@ -197,7 +256,7 @@ func _train(c:CanvasItem,b)->void:
 		for y in [54,106]:c.draw_rect(Rect2(x,y,157,3),Color("786499"))
 		if b.other:
 			_pic(c,MANOR,Vector2(x+84,102),132,Color("b27de4"))
-			_ghost(c,Vector2(x+67,44+6*sin(t*2+j)),j,true,29,Color("bafbf8b2"))
+			_ghost(c,Vector2(x+67,44+6*sin(t*2+j)),j,true,29,JANELA+posmod(roundi((x-offset)/156),4),3.8*maxf(0,sin(t*1.7+(x-offset)*.016)),Color("bafbf8b2"))
 		else:
 			_pic(c,_tree(j%2),Vector2(x+70,115),86,Color("8ccbcfa8"))
 	var x:float=left+fposmod(425+t*37-cam*.34,916)-113
@@ -207,7 +266,7 @@ func _train(c:CanvasItem,b)->void:
 			_pic(c,WAGON if k else ENGINE,Vector2(pos,110),206,Color("bc82ea") if b.other else Color.WHITE,99)
 			if k:
 				for j in [0,2]:
-					_ghost(c,Vector2(pos-35+j*35,65+sin(t*4+j)),j+k,int(t*2+k+j)%4==0,21,Color("dda3e2") if b.other else Color("ffe2da"))
+					_ghost(c,Vector2(pos-35+j*35,65+sin(t*4+j)),j+k,int(t*2+k+j)%4==0,21,VAGAO+3*k+j,_follow(pos-35+j*35),Color("dda3e2") if b.other else Color("ffe2da"))
 			if not k:
 				for j in 6:
 					var at:=Vector2(pos+44-j*12,21-j*4+3*sin(t*5+j*1.5))
@@ -218,7 +277,7 @@ func _train(c:CanvasItem,b)->void:
 		c.draw_rect(Rect2(px,top-8,5,120-top),Color("191533"))
 		c.draw_rect(Rect2(px,top-8,1,120-top),tone)
 		_pic(c,_obj(1),Vector2(px+3,12),20)
-func _prop(c:CanvasItem,o:Dictionary,chapter:int)->void:
+func _prop(c:CanvasItem,o:Dictionary,chapter:int,prop_id:int)->void:
 	var kind:String=o.kind
 	var base:=Vector2(o.x,o.y)
 	if not _in(base.x):return
@@ -237,7 +296,7 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int)->void:
 		var h:=w*1.5
 		if shake:
 			var ghost_pos:=base-Vector2(0,h*(.32 if kind=="bed" else .65)+9*pulse)
-			_ghost(c,ghost_pos,i,true,31)
+			_ghost(c,ghost_pos,i,pulse<0,31,MOVEL+prop_id,_follow(base.x)*.8)
 		_pic(c,Rect2(576+112*i,72,112,164),pivot,w+7,Color.WHITE,h)
 		if kind=="gate":
 			if on:
@@ -247,7 +306,7 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int)->void:
 					_star(c,base+Vector2(8*cos(a),-h*.36+sin(a)*15),MINT,1.5)
 			else:_pic(c,CHARM,base-Vector2(0,11),21)
 		elif chapter==2 and on and o.get("shake",false):
-			_ghost(c,base+Vector2(0,-h*.67+pulse*2),i,true,28)
+			_ghost(c,base+Vector2(0,-h*.67+pulse*2),i,true,28,MOVEL+prop_id,0.0)
 	elif OBJECT.has(kind):
 		var index:int=OBJECT[kind]
 		if kind=="lamp" and on:index=1
@@ -258,7 +317,7 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int)->void:
 		if kind=="bell":
 			c.draw_line(Vector2(base.x,top-4),base-Vector2(0,w*.87),Color("759c83"),1)
 		_pic(c,_obj(index),base+Vector2(0,3),w,Color.WHITE if on or kind!="jar" else Color("c594e4"))
-		if kind=="jar" and on:_ghost(c,base+Vector2(0,-w+3*pulse),0,true,24)
+		if kind=="jar" and on:_ghost(c,base+Vector2(0,-w+3*pulse),0,true,24,MOVEL+prop_id,_follow(base.x))
 	else:
 		_pic(c,CHARM,base,w)
 	if not on and (kind not in HOME or shake):
@@ -289,7 +348,7 @@ func _bridge(c:CanvasItem,b)->void:
 		if not on and not carpet:
 			var foot:=Vector2(x,y+4+tilt)
 			_shadow(c,Vector2(x,y+14),w*.6)
-			_ghost(c,foot,j-1,false,40)
+			_ghost(c,foot,j-1,false,40,PONTE+j,_follow(x))
 			_star(c,foot-Vector2(-19,33),MILK,2)
 			for i in range(0,int(w)-4,6):c.draw_rect(Rect2(tile.x+i,y+9,4,1),Color("afbed1"))
 			continue
@@ -300,7 +359,7 @@ func _bridge(c:CanvasItem,b)->void:
 			c.draw_rect(Rect2(tile.x,y+15*a,w,1),MILK)
 			for i in range(0,int(w)-3,7):c.draw_rect(Rect2(tile.x+i,y+13*a,4,1),HONEY)
 		if not carpet:
-			_ghost(c,Vector2(x,y+23),j-1,true,23)
+			_ghost(c,Vector2(x,y+23),j-1,true,23,PONTE+j,_follow(x)*.6)
 			for p in [-1,1]:_star(c,Vector2(x+p*(w*.5-6),y-17+tilt),HONEY,1.4)
 
 func _boss(c:CanvasItem,b)->void:
@@ -322,6 +381,7 @@ func _boss(c:CanvasItem,b)->void:
 
 func draw(c:Node2D,b)->void:
 	t=b.age
+	_hero_x=b.g.player.world_x
 	cam=b.g.cam_x
 	left=cam+b.g.view_left
 	right=cam+b.g.view_right
@@ -352,17 +412,18 @@ func draw(c:Node2D,b)->void:
 	else:_floor_span(c,lo,hi,ch)
 	_bridge(c,b)
 	_boss(c,b)
-	for o in b.props:
-		_prop(c,o,ch)
+	for index in b.props.size():
+		var o:Dictionary=b.props[index]
+		_prop(c,o,ch,index)
 		if ch==4 and b.exposed and o.kind=="jar":
 			_glow(c,Vector2(o.x,o.y-20),27,HONEY)
 			_pic(c,CHARM,Vector2(o.x,o.y-30+2*sin(t*5)),27)
 	if b.echo.is_finite():
 		_glow(c,b.echo-Vector2(0,13),20,MINT)
-		_ghost(c,b.echo,1,true,37,Color("bdfff5c6"))
+		_ghost(c,b.echo,1,true,37,ECO,_echo(b),Color("bdfff5c6"))
 		_shadow(c,b.echo,24)
 	if b.friend.is_finite():
-		_ghost(c,b.friend+Vector2(0,roundf(sin(t*3)*2)),0,int(t*2)%5==2,33)
+		_ghost(c,b.friend+Vector2(0,roundf(sin(t*3)*2)),0,b.hug>0 or b.reunited or int(t*2)%5==2,33,LUME,_lume(b))
 	for r in b.risks:
 		var center:=Vector2(r.x,r.y)
 		var w:float=r.w
@@ -436,5 +497,5 @@ func map_background(h,selected:int,open_count:int,won:bool)->void:
 				h.draw_rect(Rect2(pt,Vector2(4,3)),HONEY if i<open_count-1 else Color("9186ad"))
 		_glow(h,Vector2(x,y),42 if i==selected else 30,HONEY if i==selected else PALE)
 		if won or i<open_count:_pic(h,_obj(1),Vector2(x,y-26),17)
-	_ghost(h,Vector2(20,110),0,true,30)
-	_ghost(h,Vector2(459,105),1,false,28)
+	_ghost(h,Vector2(20,110),0,true,30,-1,1.0)
+	_ghost(h,Vector2(459,105),1,false,28,-1,-1.0)

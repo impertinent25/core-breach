@@ -164,6 +164,7 @@ func enter(id:int)->void:
 	clean()
 	chapter=id
 	age=0
+	art.reset_poses()
 	width=WIDTHS[id]
 	solved=false
 	other=false
