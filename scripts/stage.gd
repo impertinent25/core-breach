@@ -180,4 +180,13 @@ const SONG_TALK := [
 	[1, "MARIA FLOR", "AU! (E OS CANOS RESPONDERAM. ELA ESCUTOU?)"],
 ]
 ## Estrelas de luz da fase: bastidores, trilho, torre da calda e voo.
-const STAR_TOTAL := 30
+## IDs históricos das quatro estrelas físicas. Os demais só existem em perfis antigos.
+const STAR_IDS := [3,6,9,10]
+const STAR_TOTAL := 4
+
+static func campaign_stars() -> int:
+	var count:=0
+	for id in STAR_IDS:
+		if id in Save.data.luzes:
+			count+=1
+	return count

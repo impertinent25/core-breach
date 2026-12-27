@@ -150,7 +150,7 @@ var yoyo_line: Line2D
 var audio: GameAudio
 var hud: Hud
 var missoes := preload("res://scripts/missoes.gd").new()
-var trilhas := preload("res://scripts/trilhas.gd").new()
+var duo := preload("res://scripts/revezamento.gd").new()
 
 var video:=preload("res://scripts/tela_video.gd").new()
 var cinema := preload("res://scripts/sonhos.gd").new()
@@ -160,7 +160,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Settings.load_all()
 	Save.use(Settings.slot)
-	star_count = Save.data.luzes.size()
+	star_count = Stage.campaign_stars()
 	_setup_input()
 	Input.joy_connection_changed.connect(_on_joy)
 	# Certos celulares registram o teclado virtual como controle. Só
@@ -831,10 +831,6 @@ func _input_state() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
-	if trilhas.active:
-		trilhas.step(self,delta,_input_state())
-		hud.queue_redraw()
-		return
 	if cinema.visible:
 		_reset_costume()
 		var prev_cell := cinema.cell
@@ -873,7 +869,7 @@ func _physics_process(delta: float) -> void:
 			_tick_play(delta, pad)
 			if mode == Mode.PLAY:
 				_tick_save(delta)
-				trilhas.cue_tick(self,delta)
+				duo.tick(self,delta)
 				missoes.audit(self,delta)
 		Mode.CLEAR:
 			_idle_all(delta)
@@ -904,6 +900,8 @@ func _reset_costume() -> void:
 		despertar.reset()
 
 func _set_mode(m: Mode) -> void:
+	if m in [Mode.TITLE,Mode.CLEAR,Mode.OVER] and player!=null:
+		duo.restore(self)
 	arena.reset()
 	segunda.reset()
 	_reset_costume()
@@ -970,6 +968,7 @@ func wear_saved() -> void:
 
 ## Nas telas da loja elas vêm para a frente, em tamanho grande: "roupas", "armas", "menu" ou "jogo".
 func show_stage(what: String) -> void:
+	duo.restore(self)
 	for s in shots:
 		s["node"].queue_free()
 	shots.clear()
@@ -1042,13 +1041,7 @@ func start_from(i: int, resume: bool) -> void:
 	Save.store()
 
 func _recover_gear() -> void:
-	star_count = Save.data.luzes.size()
-	# Benefícios de álbum garantem um piso e nunca acumulam ao recarregar.
-	if star_count >= 5:
-		player.meter = maxi(player.meter,2 if star_count>=20 else 1)
-	if star_count >= 15:
-		player.hp = maxi(player.hp,ceili(player.max_hp*0.75))
-
+	star_count = Stage.campaign_stars()
 	for kind in ["lapis","agua"]:
 		if Save.data.get("found",{}).has(kind) and not player.bag.any(func(entry: Dictionary) -> bool: return entry["kind"] == kind):
 			var chosen := player.sel if not player.bag.is_empty() else -1
@@ -1062,7 +1055,7 @@ func _snapshot() -> void:
 	var bag: Array = []
 	for b in player.bag:
 		bag.append({"kind": b["kind"], "uses": b["uses"]})
-	Save.data["run"] = {"at": point, "score": score, "lives": maxi(lives, 1), "hp": maxi(player.hp, 1), "meter": player.meter, "coins": coin_count, "stars": star_count,
+	Save.data["run"] = {"at": point, "score": score, "lives": maxi(lives, 1), "hp": maxi(player.hp, 1), "meter": player.meter, "coins": coin_count, "stars": Save.data.luzes.size(),
 		"continues": continues, "best_hits": best_hits, "rescued": rescued, "time": play_time, "bag": bag, "selected": player.sel, "films": cinema.seen}
 
 func _restore(run: Dictionary) -> void:
@@ -1073,7 +1066,7 @@ func _restore(run: Dictionary) -> void:
 		lives = maxi(lives,3)
 	player.meter = mini(int(run["meter"]), Player.METER_MAX)
 	coin_count = int(run["coins"])
-	star_count = Save.data.luzes.size()
+	star_count = Stage.campaign_stars()
 	continues = int(run["continues"])
 	best_hits = int(run["best_hits"])
 	rescued = int(run["rescued"])
@@ -1703,12 +1696,18 @@ func _bury() -> void:
 
 func _on_isis_attack(a: Actor) -> void:
 	dupla.new_move()
+	if player.flor_livre and a.move.get("flor_id","")=="aurora" and flor.visible and flor.sheet=="isis" and a.position.distance_to(flor.position)<=150.0:
+		# O pulso é um só. A ajuda da Isis fortalece o golpe, sem repetir
+		# o dano, os pontos de combo ou a ativação dos objetos da fase.
+		a.move["duet"]=true
+		a.move.dmg+=2
+		player.flor_finish="AURORA EM DUPLA"
 	var spec: bool = a.move.get("special", false)
 	if a.move["swing"] != "":
 		audio.sfx(a.move["swing"])
-	if a.move.get("heavy", false) and not spec:
+	if a.move.get("heavy", false) and not spec and not player.flor_livre:
 		audio.say("isis", "v_isis_golpe", 0.45)
-	elif a.anim == "inject":
+	elif a.anim == "inject" or a.move.get("vaccine",false):
 		itens_fx.use("vacina")
 		Colecao.bonus(self,"vacina")
 		player.invuln = maxf(player.invuln,0.1*Colecao.power("vacina",point))
@@ -2722,6 +2721,21 @@ func _sweep(list: Array[Dictionary], half: Vector2, fps: float, reach: float) ->
 
 const COIN_DB := -3.0
 
+func _collect_star(id: int) -> bool:
+	if id not in Stage.STAR_IDS or id in Save.data.luzes:
+		return false
+	var place:=id/3
+	var first:bool=place not in Save.data.secrets
+	if first:
+		Save.data.secrets.append(place)
+	Save.data.luzes.append(id)
+	star_count=Stage.campaign_stars()
+	earn(25 if first else 10)
+	if not Save.data.run.is_empty():
+		Save.data.run.stars=Save.data.luzes.size()
+	Save.store()
+	return true
+
 func _tick_course(delta: float) -> void:
 	coin_pop = maxf(coin_pop - delta, 0.0)
 	for d in _sweep(coins, Vector2(8, 8), 10.0, 14.0):
@@ -2731,7 +2745,7 @@ func _tick_course(delta: float) -> void:
 		if fx.size() < FX_BUDGET:
 			_add_fx("fx_star", d["at"].x, d["at"].y, 500, {"fps": 8.0, "life": 0.35, "vy": -40.0})
 	for d in _sweep(stars, Vector2(13, 12), 7.0, 17.0):
-		if not trilhas.collect(self,d.light_id,true):
+		if not _collect_star(d.light_id):
 			continue
 		score += 1000
 		audio.sfx("estrela", 0.0)

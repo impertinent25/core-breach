@@ -306,6 +306,7 @@ func _dock(delta: float) -> void:
 	if basket["top"] > Stage.SHAFT_TOP + 1.0:
 		p.world_x = minf(p.world_x, X + 438.0)
 	if p.plat == basket and p.height <= 0.0 and p.world_x > basket["x"] + 46.0:
+		g.duo.restore(g)
 		flying = true
 		at_top = false
 		air_t = 0.0

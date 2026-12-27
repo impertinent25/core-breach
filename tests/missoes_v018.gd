@@ -91,11 +91,11 @@ func run()->void:
 		g.player.tick(1.0/60,{"dir":Vector2.ZERO,"special":true})
 	check(m.complete()==5 and Save.data.wallet-old==72,"frutas e especiais")
 	var bonus:int=Save.data.wallet
-	for i in 3:
-		g.trilhas.collect(g,i*3+2)
+	for id in [3,6,9]:
+		g._collect_star(id)
 	bonus=Save.data.wallet
 	m.audit(g,0.01)
-	check(m.complete()==6 and Save.data.wallet-bonus==20,"baús")
+	check(m.complete()==6 and Save.data.wallet-bonus==20,"estrelas")
 	Save.use(0)
 	var bank:int=Save.data.wallet
 	for i in 25:

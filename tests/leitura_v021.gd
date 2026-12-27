@@ -38,7 +38,7 @@ func run()->void:
 	check(PixelFont.clean("Misso\u0303es")=="Missões","til")
 	check(PixelFont.clean("Corac\u0327a\u0303o")=="Coração","cedilha")
 	for s in ["I","RB","SHIFT","START","ESPAÇO","L3","BACK"]:
-		check(maxi(PixelFont.width(s)+8,15)+PixelFont.width("Mirante")+12<=103,s)
+		check(maxi(PixelFont.width(s)+8,15)+PixelFont.width("Próxima")+12<=103,s)
 	for pad in [true,false]:
 		g.using_pad=pad
 		for id in 4:

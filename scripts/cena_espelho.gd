@@ -195,6 +195,7 @@ func _shards(x: float, n: int) -> void:
 		f["node"].modulate = Color(0.7, 0.9, 1.0)
 
 func _begin(what: String, s: Dictionary) -> void:
+	g.duo.restore(g)
 	seq = what
 	seq_t = 0.0
 	home = Vector2(s["x"], STAND_Z)
@@ -429,7 +430,7 @@ func _reflect_sheet(sheet: String, anim: String, t: float, flip: bool, x: float,
 	if sheet == g.player.sheet and (m == extras[0] or m == stand_mat):
 		tex = g.player.body.texture
 		frame = g.player.body.frame
-	if sheet == "flor" and m == extras[1]:
+	if sheet == g.flor.sheet and m == extras[1]:
 		tex = g.flor.body.texture
 		frame = g.flor.body.frame
 	_put(tex, int(info["cols"]), int(info["rows"]), frame, flip, Vector2(ox - float(info["w"]) if flip else -ox, -float(info["oy"])) * k, k, Vector2(x, y), m, order)
@@ -452,7 +453,7 @@ func _mirror_all() -> void:
 			_reflect_sheet(p.sheet, p.anim, p.anim_t, p.flipped(), p.world_x, y, playful * p.grow, extras[0], -8)
 	if not trapped:
 		var f: Companion = g.flor
-		_reflect_sheet("flor", f.anim, f.anim_t, f.facing < 0, f.world_x, _back(f.world_z, f.ground + f.height), 0.85, extras[1], -8)
+		_reflect_sheet(f.sheet, f.anim, f.anim_t, f.facing < 0, f.world_x, _back(f.world_z, f.ground + f.height), 0.85, extras[1], -8)
 	for o in ornaments:
 		if absf(float(o["x"]) - g.cam_x - 160.0) > 200.0:
 			continue

@@ -515,6 +515,7 @@ const ORGANS := [Rect2(204, 0, 72, 64), Rect2(196, 132, 88, 84), Rect2(56, 0, 90
 const ORGAN_T := [3.3, 3.85, 4.4, 4.95]
 
 func _start_turn() -> void:
+	g.duo.restore(g)
 	step = "virada"
 	for e in g.enemies:
 		e.queue_free()

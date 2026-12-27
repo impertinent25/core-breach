@@ -33,7 +33,30 @@ func howl(isis: Player) -> void:
 	state_t = 0.0
 	play("howl", true)
 
+func partner(who:String)->void:
+	var life:=get_node_or_null("VidaFlor")
+	if life:
+		life._restore()
+	hunting=null
+	bite_target=null
+	sheet=who
+	_info=Sheets.meta(who)
+	body.texture=Sheets.texture("isis") if who=="isis" else preload("res://scripts/figurino_flor.gd").sheet("")
+	body.frame=0
+	body.hframes=int(_info.cols)
+	body.vframes=int(_info.rows)
+	Outfit.apply(self)
+	set_state(State.IDLE,"jump" if height>0 else "idle")
+
 func tick(delta: float, isis: Player, enemies: Array[Enemy]) -> void:
+	if sheet=="isis":
+		anim_t+=delta
+		if isis.state==State.ATTACK and isis.move.get("duet",false) and isis.state_t<0.4:
+			facing=1 if isis.world_x>world_x else -1
+			play("toss" if has_anim("toss") else "idle")
+		else:
+			follow(delta,isis,false)
+		return
 	anim_t += delta
 	state_t += delta
 	moon_cd = maxf(moon_cd - delta, 0.0)

@@ -51,7 +51,6 @@ func run() -> void:
 	g.hud.curtain=0
 	g.banner_t=0
 	g.go_timer=0
-	g.trilhas.visited=g.point
 	p=g.player
 	f=g.flor
 	p.world_x=141

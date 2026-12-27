@@ -34,11 +34,6 @@ func run() -> void:
 		var expected:int=[1,2,2,3,3,4,4,4,5,5][place]
 		if Looks.index()!=expected or Save.data.flor_look!=expected or Save.data.wallet!=100+place:
 			bad+=1
-		for area in [place,10]:
-			g.trilhas.open(g,area)
-			if not g.trilhas.active or g.trilhas.costumes.flor!=Looks.sheet(""):
-				bad+=1
-			g.trilhas.close(g)
 		if Save.data.jobs_mask!=7 or Save.data.luzes.size()!=30:
 			bad+=1
 		if not Save.store():

@@ -78,6 +78,7 @@ func tick(delta: float) -> void:
 				g.audio.sfx("cura", 0.0)
 		"pecas":
 			if got == PARTS.size() and t > 1.0:
+				g.duo.restore(g)
 				step = "defesa"
 				t = 0.0
 				g.goal = {"set": "corda"}

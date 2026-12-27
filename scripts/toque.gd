@@ -131,10 +131,10 @@ func _center(a: String) -> Vector2:
 func _available(a: String) -> bool:
 	if a=="arsenal":
 		return game.hud.gear.allowed(game) and game.hud.gear.has_other(game.player)
-	if a.begins_with("toy") and game.player.is_flor():
+	if a.begins_with("toy") and game.player.is_flor() and not game.player.flor_livre:
 		return false
 	if a == "toy":
-		return game.player.toy != ""
+		return game.player.toy != "" and not (game.player.flor_livre and game.player.armed())
 	if a.begins_with("toy_"):
 		return not game.player.bag.is_empty()
 	return true
@@ -165,7 +165,7 @@ func _input(event: InputEvent) -> void:
 		game.using_pad = false
 	if event is InputEventScreenTouch and event.pressed:
 		_safe()
-	if event is InputEventScreenTouch and game.mode==PLAY and _hit(event.position)=="" and game.trilhas.faro.field(game,event):
+	if event is InputEventScreenTouch and game.mode==PLAY and _hit(event.position)=="" and game.duo.input(game,event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenTouch:

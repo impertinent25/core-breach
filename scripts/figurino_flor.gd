@@ -25,7 +25,8 @@ static func sheet(which:String) -> Texture2D:
 	return preload("res://assets/sprites/flor.png")
 
 static func apply(g) -> void:
-	g.flor.body.texture=sheet("")
+	if g.flor.sheet=="flor":
+		g.flor.body.texture=sheet("")
 	var life:Node = g.flor.get_node_or_null("VidaFlor")
 	if life:life.texture=sheet("_vida")
 	if g.dupla: g.dupla.sprite.texture=sheet("_dupla")

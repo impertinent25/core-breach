@@ -335,6 +335,7 @@ func _flor_move(kind: String) -> Dictionary:
 
 ## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
 func become(who: String) -> void:
+	flor_livre = false
 	_kicks.release_pose()
 	cancel_charge()
 	flor_finish = ""
@@ -394,7 +395,12 @@ func cycle_toy(step: int) -> bool:
 	if bag.is_empty():
 		return false
 	# A volta passa também pelas mãos livres (sel = -1).
-	sel = posmod(sel + 1 + step, bag.size() + 1) - 1
+	var before:=sel
+	for i in bag.size()+1:
+		sel = posmod(sel + 1 + step, bag.size() + 1) - 1
+		if not flor_livre or sel<0 or not is_weapon(bag[sel].kind):
+			break
+	if sel==before:return false
 	_sync_toy()
 	return true
 
@@ -483,7 +489,7 @@ func flipped() -> bool:
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	cancel_charge()
 	dodge_t = 0.0
-	if is_flor():
+	if is_flor() and not flor_livre:
 		# A Maria Flor fica tonta por um instante, mas nada derruba ela.
 		vel = Vector2.ZERO
 		buf = ""
@@ -603,6 +609,8 @@ func tick(delta: float, pad: Dictionary) -> void:
 	clamp_depth()
 
 ## Maria Flor: mordida em sequência, bote que atravessa e uivo que atordoa. Corre sempre e pula alto.
+const GolpesFlor = preload("res://scripts/golpes_flor.gd")
+var flor_livre := false
 var flor_chain := 0
 var flor_finish := ""
 
@@ -637,6 +645,8 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 	if height > 0.0:
 		if state == State.JUMP and _double():
 			pass
+		elif flor_livre and state == State.JUMP and buf in ["attack","strong"]:
+			GolpesFlor.strike(self,"ar" if buf=="attack" else "mergulho",dir)
 		elif state == State.JUMP and (_take("attack") or _take("strong")):
 			_face(dir)
 			start_move(_flor_move("pounce"))
@@ -656,6 +666,9 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 		if state != State.ATTACK:
 			return
 	if state == State.ATTACK:
+		if flor_livre and (move.has("flor_id") or move.has("flor_item")):
+			GolpesFlor.attack(self,dir,delta)
+			return
 		var f := frame_index()
 		if f <= int(move["to"]) and height <= 0.0:
 			world_x += facing * float(move["step"]) * delta
@@ -667,6 +680,8 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 			_link_flor(dir,buf == "strong")
 		elif anim_done():
 			set_state(State.IDLE, "idle")
+		return
+	if flor_livre and GolpesFlor.ground(self,dir):
 		return
 	if _take("attack"):
 		flor_chain = 1

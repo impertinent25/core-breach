@@ -150,7 +150,7 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventScreenTouch and event.pressed and not event.canceled:
 			game.using_pad=false
 			game.get_meta("touch_ui").enabled=true
-		if event is InputEventScreenTouch and not game.trilhas.active:
+		if event is InputEventScreenTouch:
 			var tap:=InputEventMouseButton.new()
 			tap.position=event.position
 			tap.button_index=MOUSE_BUTTON_LEFT
@@ -160,22 +160,13 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 		return
-	if game.trilhas.faro.field(game,event):
+	if game.duo.input(game,event):
 		get_viewport().set_input_as_handled()
 		return
 	if game.missoes.input(self,event):
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 		return
-	if game.trilhas.active:
-		game.trilhas.input(game,event)
-		get_viewport().set_input_as_handled()
-		return
-	if get_tree().paused and remap_i<0 and game.mode==2 and game.point>=0:
-		if pressed(event,"toy") or (event is InputEventMouseButton and event.pressed and game.trilhas.BADGE.has_point(event.position)):
-			game.trilhas.open(game,game.point)
-			get_viewport().set_input_as_handled()
-			return
 	if not get_tree().paused:
 		if game.mode == 0:
 			game._input(event)      # quem aperta primeiro decide as dicas: teclado ou controle
@@ -428,9 +419,6 @@ func _dim(a: float) -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(INK, a))
 
 func _draw() -> void:
-	if game.trilhas.active:
-		game.trilhas.draw(self,game)
-		return
 	match game.mode:
 		0:
 			telas.draw()
@@ -440,7 +428,7 @@ func _draw() -> void:
 			_draw_status()
 			if not get_tree().paused:
 				gear.feedback(self)
-			game.trilhas.cue_draw(self,game)
+				game.duo.draw(self,game)
 		4:
 			_draw_clear()
 		5:
@@ -453,8 +441,6 @@ func _draw() -> void:
 		_dim(smoothstep(0.0, 1.0, minf(curtain, 1.0)))
 	if get_tree().paused:
 		_draw_menu()
-		if remap_i<0 and game.mode==2 and game.point>=0:
-			game.trilhas.pause_badge(self,game)
 	elif game.banner_t > 0.0 and game.mode == 2:
 		# O aviso desce e some com suavidade, em vez de aparecer e sumir de uma vez.
 		var caption:=_sentence(game.banner)
@@ -501,7 +487,7 @@ func _touch_controls(y:float) -> void:
 		touch_icon(rows[i][0],Vector2(87,top+8))
 		PixelFont.draw(self,Vector2(102,top+3),rows[i][1],GOLD)
 		PixelFont.draw(self,Vector2(184,top+3),rows[i][2],CREAM,1,true,true)
-	PixelFont.centered(self,y+158,"Para correr, arraste o círculo até a borda.",TEAL)
+	PixelFont.centered(self,y+158,"Arraste até a borda para correr. Toque em Trocar para alternar.",TEAL)
 	PixelFont.centered(self,y+176,"Toque na arma para trocar. Zoom e salvar na pausa.",CREAM)
 
 ## Lista de comandos com os botões desenhados, a partir da altura y.
@@ -526,7 +512,7 @@ func _draw_controls(y: float) -> void:
 				PixelFont.draw(self, at + Vector2(46, 3), "Segure", Color("b9a8c9"))
 		PixelFont.draw(self, Vector2(200, y + 3 + i * 19), rows[i][1], CREAM,1,true,true)
 	PixelFont.centered(self, y + 158, "L3 troca a arma   •   BACK muda o zoom" if pad else "R / T trocam a arma   •   B muda o zoom", GOLD)
-	PixelFont.centered(self, y + 176, "Para variar o combo, ataque para cima, para baixo ou no ar.", TEAL)
+	PixelFont.centered(self, y + 176, "R3 alterna entre Isis e Maria Flor" if pad else "G alterna entre Isis e Maria Flor", TEAL)
 
 func _mobile() -> bool:
 	var ui = game.get_meta("touch_ui",null)

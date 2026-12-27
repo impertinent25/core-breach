@@ -46,7 +46,7 @@ func tick(dt:float)->void:
 			active=false
 			notices.clear()
 		return
-	if h.get_tree().paused or g.cinema.visible or g.trilhas.active:
+	if h.get_tree().paused or g.cinema.visible:
 		return
 	var p:Player=g.player
 	if p.height<=0 and g.banner_t<=0 and g.missoes.timer<=0:
@@ -63,7 +63,7 @@ func tick(dt:float)->void:
 			if a[2]<=0:
 				notices.erase(id)
 	var coins:=int(Save.data.wallet)
-	var selected:String="flor" if p.is_flor() else p.arsenal+"-"+p.toy+("-"+str(Colecao.label(p.toy)) if not p.toy.is_empty() else "")
+	var selected:String="flor"+p.toy if p.is_flor() else p.arsenal+"-"+p.toy+("-"+str(Colecao.label(p.toy)) if not p.toy.is_empty() else "")
 	var task:=objective()
 	if active:
 		if coins!=wallet:
@@ -71,7 +71,7 @@ func tick(dt:float)->void:
 		if g.score!=score:
 			_notice("score","%d pontos"%g.score,CREAM,1.35)
 		if g.star_count!=lights:
-			_notice("lights","%d/30 estrelas"%g.star_count,GOLD)
+			_notice("lights","%d/%d estrelas"%[g.star_count,Stage.STAR_TOTAL],GOLD)
 		if g.lives!=lives:
 			_notice("life","Vidas  %d"%g.lives,Hud.PINK)
 		if p.meter==Player.METER_MAX and energy<Player.METER_MAX and not p.riding and not p.is_flor():
@@ -80,7 +80,7 @@ func tick(dt:float)->void:
 		_notice("stage","Parada  %02d/10"%(g.point+1),Hud.SOFT)
 	if selected!=item:
 		notices.erase("special")
-		if p.is_flor():
+		if p.is_flor() and (not p.flor_livre or p.toy.is_empty() or p.armed()):
 			_notice("item","Maria Flor   /   Uivo",MINT)
 		elif not p.toy.is_empty():
 			_notice("item",h._name(Player.TOYS[p.toy].name)+"  /  "+h._name(Colecao.label(p.toy)),Colecao.color(p.toy),2.35)
@@ -127,7 +127,7 @@ func _bar(x:int,y:int,width:int,height:int,dye:Color,value:float,trail:=0.0)->vo
 		rect(x,y+1,n,height-2,dye)
 
 func draw(p:Player)->void:
-	var toy:=not p.is_flor() and not p.toy.is_empty()
+	var toy:=not p.toy.is_empty() and (not p.is_flor() or (p.flor_livre and not p.armed()))
 	var weapon:=not p.is_flor() and not toy and p.fancy()
 	var width:=131 if toy or weapon else 100
 	capsule(7,8,width,31,DARK)
@@ -176,7 +176,7 @@ func info()->void:
 			_tag(caption,8,a[1])
 			break
 	if notices.has("goal"):
-		if not h._mobile() and g.boss()==null and g.trilhas.cue<=0:
+		if not h._mobile() and g.boss()==null:
 			_tag(goal,246,GOLD)
 		else:
 			_tag(goal,28,GOLD)
@@ -187,7 +187,7 @@ func details()->void:
 	h._round_panel(Rect2(7,11,95,249),Hud.NIGHT,Hud.TRIM)
 	h._portrait(1 if p.is_flor() else 0,Vector2(31,18))
 	h.draw_texture(Hud.MEDAL,Vector2(28,15))
-	var values:=["Parada  %02d/10"%clampi(g.point+1,1,10),"Vidas  %d"%g.lives,"Vida  %d/%d"%[p.hp,p.max_hp],"Frutas  %d/%d"%[p.meter,Player.METER_MAX],"%d pontos"%g.score,"%d moedas"%Save.data.wallet,"%d/30 estrelas"%g.star_count,"Tempo  %d:%02d"%[int(g.play_time)/60,int(g.play_time)%60]]
+	var values:=["Parada  %02d/10"%clampi(g.point+1,1,10),"Vidas  %d"%g.lives,"Vida  %d/%d"%[p.hp,p.max_hp],"Frutas  %d/%d"%[p.meter,Player.METER_MAX],"%d pontos"%g.score,"%d moedas"%Save.data.wallet,"%d/%d estrelas"%[g.star_count,Stage.STAR_TOTAL],"Tempo  %d:%02d"%[int(g.play_time)/60,int(g.play_time)%60]]
 	for i in values.size():
 		var value:String=values[i]
 		PixelFont.draw(h,Vector2(55-floori(PixelFont.width(value)*.5),72+i*14),value,GOLD if i in [0,5,6] else CREAM)

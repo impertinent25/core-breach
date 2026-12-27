@@ -63,7 +63,6 @@ func run()->void:
 	game.set_physics_process(false)
 	game.bot=read_pad
 	game._begin_play()
-	game.trilhas.visited=game.point
 	game.go_timer=0
 	game.banner_t=0
 	game.hud.curtain=0

@@ -25,7 +25,7 @@ func _process(dt: float) -> void:
 
 func _scarf() -> void:
 	var id := int(Save.data.get("scarf",0))
-	if id<1 or id>3:
+	if id<1 or id>3 or g.flor.sheet!="flor":
 		return
 	var band:=preload("res://scripts/lenco.gd")
 	var life = g.flor.get_node_or_null("VidaFlor")
@@ -123,7 +123,7 @@ func _draw() -> void:
 	var charging: bool = Settings.attack_tips and g.point in [0,4] and g.mode_t >= 4.6
 	var pairing: bool = Settings.attack_tips and g.point==0 and not charging
 	if charging:
-		guide = ["strong","SEGURE E SOLTE NA ESTRELA","SEGURE O MARTELO E SOLTE NA ESTRELA"]
+		guide = ["strong","SEGURE E SOLTE NA ESTRELA","SEGURE O FORTE E SOLTE NA ESTRELA"]
 	if touch.enabled:
 		var p: Vector2 = touch._center(guide[0])
 		var r: float = touch.BUTTONS[guide[0]].z
@@ -134,7 +134,12 @@ func _draw() -> void:
 			return
 	var caption: String = g.hud._sentence(guide[2]) if touch.enabled else g.label(guide[0])+"   "+g.hud._sentence(guide[1])
 	if pairing:
-		caption = ("Ataque" if touch.enabled else g.label("attack"))+" 4x   /   Flor pode ajudar"
+		var attack:String="Ataque" if touch.enabled else g.label("attack")
+		if g.player.flor_livre:
+			var strong:String="Forte" if touch.enabled else g.label("strong")
+			caption=attack+" 2x + "+strong+"   /   Isis ajuda"
+		else:
+			caption=attack+" 4x   /   Flor pode ajudar"
 	var y:=_tip_area().position.y
 	if g.hud._high():
 		return

@@ -92,12 +92,6 @@ func tick(delta: float) -> void:
 # --- botões ------------------------------------------------------------------
 
 func input(event: InputEvent) -> bool:
-	if screen=="mapa" and map_i<int(Save.data.places) and h.pressed(event,"run"):
-		g.trilhas.chapters.map_entry(g,map_i)
-		return true
-	if screen=="album" and Save.data.luzes.size()==30 and h.pressed(event,"run"):
-		g.trilhas.open(g,10)
-		return true
 	if event is InputEventMouse:
 		return _mouse(event)
 	var enter: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]
@@ -159,17 +153,12 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 				Save.store()
 				_beep()
 		"album":
-			if extra:
-				g.trilhas.open(g,map_i)
-			elif back:
+			if back:
 				screen = ""
 			else:
 				map_i = posmod(map_i + move.x + move.y + int(ok) + turn, int(Save.data["places"]))
 		"mapa":
-			if extra and map_i<int(Save.data.places):
-				g.trilhas.open(g,map_i)
-			else:
-				_map(ok, back, move)
+			_map(ok, back, move)
 		"armas":
 			_arms(ok, back, move)
 		"roupas":
@@ -204,15 +193,6 @@ func _mouse(event: InputEventMouse) -> bool:
 			continue
 		var n: int = spot[2]
 		match what:
-			"porta_flor":
-				if click:
-					map_i=n
-					g.trilhas.chapters.map_entry(g,n)
-				return true
-			"trilha":
-				if click:
-					g.trilhas.open(g,n)
-				return true
 			"colecao":
 				return click and act(false,false,Vector2i.ZERO,1)
 			"album":
@@ -839,29 +819,15 @@ func _draw_map() -> void:
 	_back_button(Vector2(8, 7))
 	for i in POINTS.size():
 		hot.append([Rect2(POINTS[i]-Vector2(40,38),Vector2(80,76)), "map", i])
-		if i<opened:
-			g.trilhas.rating(h,POINTS[i]+Vector2(0,32),i)
-			if i%2==0:
-				var pos:Vector2=POINTS[i]+Vector2(28,18)
-				var chapters=g.trilhas.chapters
-				chapters.card.door(h,pos,chapters.found(i/2),chapters.complete(i/2))
-				hot.append([Rect2(pos-Vector2(12,21),Vector2(24,25)),"porta_flor",i])
-	if map_i<opened:
-		g.trilhas.button(self,Rect2(368,6,106,24),map_i)
 	Moldura.panel(h,Rect2(8,220,464,44),Color("362857"),Hud.GOLD)
 	PixelFont.draw(h,Vector2(20,226),"PARADA %02d / 10" % (map_i+1),Hud.GOLD)
 	PixelFont.draw(h,Vector2(20,243),str(Caminho.LIST[map_i][0]),Hud.CREAM)
 	if map_i < opened:
-		var chapters=g.trilhas.chapters
-		var name:="Flor %d/5"%chapters.count() if chapters.found(map_i/2) else "Porta ?"
-		var r:Rect2=chapters.MAP_BUTTON
-		_action(r,"","",name,g.label("run"),Color("633657"))
-		hot.append([r,"porta_flor",map_i])
 		_action(Rect2(292,228,168,28),"ok","seta","Continuar" if resumes(map_i) else "Jogar",_ok_name(),Color("236250"))
 	else:
 		PixelFont.draw(h,Vector2(306,236),"Conclua a anterior",Hud.CREAM)
 
-const NOTES := ["O FARO DA FLOR NOS TROUXE ATÉ AQUI.", "A MANIVELA VOLTOU A GIRAR!", "DOIS CORAÇÕES NO MESMO CAVALO.", "A CALDA CHEGOU ATÉ O NARIZ.", "QUAL DE NÓS É O REFLEXO?", "ACHAMOS UMA CANÇÃO ESQUECIDA.", "O TREM TINHA FOME!", "UM PULO DE CADA VEZ.", "O BARÃO MORA NAS NUVENS.", "JUNTAS, ATÉ O CORAÇÃO."]
+const NOTES := ["A FLOR ACORDOU NO MEU COLO!", "A MANIVELA VOLTOU A GIRAR!", "DOIS CORAÇÕES NO MESMO CAVALO.", "A CALDA CHEGOU ATÉ O NARIZ.", "QUAL DE NÓS É O REFLEXO?", "ACHAMOS UMA CANÇÃO ESQUECIDA.", "O TREM TINHA FOME!", "UM PULO DE CADA VEZ.", "O BARÃO MORA NAS NUVENS.", "JUNTAS, ATÉ O CORAÇÃO."]
 func _draw_collection() -> void:
 	h.draw_rect(Rect2(0,0,480,270),Moldura.NIGHT)
 	_back_button(Vector2(9,8))
@@ -896,10 +862,7 @@ func _draw_collection() -> void:
 
 func _draw_album() -> void:
 	h.draw_rect(Rect2(0,0,480,270),Moldura.NIGHT)
-	h.draw_texture_rect_region(cards[map_i],Rect2(0,0,480,190),Rect2(0,75,480,190))
-	g.trilhas.album(self)
-	if map_i in Save.data["secrets"]:
-		Moldura.sign(h,"estrela",Vector2(295,16))
+	h.draw_texture_rect_region(cards[map_i],Rect2(0,0,480,270),Rect2(0,0,480,270))
 	_back_button(Vector2(8,7))
 	Moldura.panel(h,Rect2(312,5,160,23),Moldura.NIGHT,Hud.GOLD)
 	PixelFont.draw(h,Vector2(327,11),"Álbum   %02d / 10" % (map_i+1),Hud.CREAM)

@@ -13,7 +13,7 @@ static var dirty: bool = false
 
 static func blank() -> Dictionary:
 	return {"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
-		"found": {}, "secrets": [], "luzes": [], "flor_doors": 0, "flor_badges": 0, "jobs": [0,0,0,0,0,0], "jobs_mask": 0, "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
+		"found": {}, "secrets": [], "luzes": [], "jobs": [0,0,0,0,0,0], "jobs_mask": 0, "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
 static var base: String = "user://jogo"
@@ -98,10 +98,10 @@ static func _clean(d: Dictionary) -> Dictionary:
 			out.secrets.append(place)
 	if not out.run.is_empty():
 		out.run.stars = out.luzes.size()
-	# Um capítulo para cada par de paradas. Saves anteriores começam sem selos.
-	var mask:=(1<<((int(out.places)+1)/2))-1
-	out.flor_badges=clampi(int(_num(d.get("flor_badges"))),0,31) & mask
-	out.flor_doors=(clampi(int(_num(d.get("flor_doors"))),0,31) & mask) | out.flor_badges
+	# Preservar os campos antigos apenas nos perfis que já os tinham.
+	for key in ["flor_doors","flor_badges"]:
+		if d.has(key):
+			out[key]=clampi(int(_num(d[key])),0,31)
 	if d.get("jobs") is Array:
 		for i in mini(6,d.jobs.size()):
 			out.jobs[i]=clampi(int(_num(d.jobs[i])),0,[6,3,8,5,3,3][i])

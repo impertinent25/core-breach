@@ -1,5 +1,6 @@
 extends Node2D
 ## Trilhas do ataque. A camada de contato roda separadamente após dano confirmado.
+const AuraFlor:=preload("res://scripts/aura_flor.gd")
 var hero: Player
 var game
 var pulse := 0
@@ -38,7 +39,7 @@ func _attack(p: Actor) -> void:
 	tag = ""
 	until = 0.0
 	visible = false
-	if m.has("charged") or p.anim in ["raise","toss","inject"]:
+	if m.has("charged") or m.has("flor_item") or p.anim in ["raise","toss","inject"]:
 		return
 	tag = p.anim
 	ready_at = int(m.get("fire",m.get("from",99)))
@@ -65,6 +66,9 @@ func _style(anim: String,m: Dictionary) -> String:
 	level=0
 	if hero.is_flor():
 		weapon=hero.sheet
+		if m.has("flor_id"):
+			level=clampi(hero.flor_chain-1,0,2)
+			return m.fx
 		if hero.flor_finish=="PRESA DE ESTRELA":return "star"
 		if hero.flor_finish=="BOTE DA LUA":return "moon"
 		if anim=="slam":return "land"
@@ -108,6 +112,15 @@ func _emit(now: float,style: String) -> void:
 	visible=true
 
 func _process(_dt: float) -> void:
+	if is_instance_valid(hero) and hero.flor_livre and hero.dodge_t>0 and game.mode==2 and hero.visible:
+		tag="dodge_flor"
+		position=hero.position
+		visible=true
+		queue_redraw()
+		return
+	if tag=="dodge_flor":
+		tag=""
+		visible=false
 	if tag.is_empty():
 		return
 	if not is_instance_valid(hero) or game.mode!=2 or hero.dead or hero.gone or not hero.visible or hero.charging or hero.state in [Actor.State.HURT,Actor.State.FLY,Actor.State.DOWN]:
@@ -139,9 +152,18 @@ func _process(_dt: float) -> void:
 	elif now>=until:
 		tag=""
 	visible=now<until and hit_at>=0
+	if hero.flor_livre and m.get("duet",false) and hero.state==Actor.State.ATTACK and hero.state_t<0.13:
+		visible=true
 	if visible:queue_redraw()
 
 func _draw() -> void:
+	if tag=="dodge_flor":
+		AuraFlor.dodge(self,hero.dodge_dir,1.0-hero.dodge_t/Player.DODGE_T)
+		return
+	if hero.flor_livre and hero.move.get("duet",false) and hero.state==Actor.State.ATTACK:
+		var hand:Vector2=(game.flor.position-hero.position)*Sheets.PX+Vector2(game.flor.facing*13,-36)
+		AuraFlor.ribbon(self,hand,hero.state_t*8.0)
+		if hit_at<0:return
 	if visible and Player.Chutes.DATA.has(tag):
 		var i := Player.Chutes.DATA.keys().find(tag)
 		var phase := clampi(int(6.0*(game.clock-start)/maxf(.001,until-start)),0,5)
@@ -151,6 +173,9 @@ func _draw() -> void:
 	if not visible or not frames.has(row):
 		return
 	var k := clampi(int(6.0*(game.clock-start)/maxf(.001,until-start)),0,5)
+	if weapon=="flor" and hero.flor_livre and hero.move.has("flor_id"):
+		var phase:float=clampf((game.clock-start)/maxf(.001,until-start),0.0,1.0)
+		AuraFlor.draw(self,hero.move.flor_id,hero.move,phase,side)
 	var crop: Array=frames[row][k]
 	var box := Rect2(crop[0],crop[1],crop[2],crop[3])
 	var direction := -side if row.ends_with("_spin") and tick_phase%2==0 else side

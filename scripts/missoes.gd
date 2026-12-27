@@ -6,7 +6,7 @@ const BOOK := [
 	["Energia doce","Encha a barra 3 vezes",3,10,"Pegue frutas. Use o especial para gastar a energia."],
 	["Ritmo de festa","Faça 8 acertos em série",8,15,"Não deixe a sequência terminar. Tente um giro."],
 	["Mochila de surpresas","Ache 5 tipos de item",5,15,"Quebre as caixas e pegue brinquedos diferentes."],
-	["Faro da Flor","Abra 3 baús diferentes",3,20,"No mapa, entre em trilha e siga o rastro."],
+	["Céu de festa","Pegue 3 estrelas",3,20,"Procure no carrossel, no trilho e no balão."],
 	["Show de luzes","Use os 3 especiais",3,20,"Faça três especiais com a barra cheia."]
 ]
 const TOP := Rect2(358,61,114,28)
@@ -57,11 +57,7 @@ func audit(g,dt:float)->void:
 	if progress(3)<5:
 		report(3,Save.data.found.size())
 	if progress(4)<3:
-		var count:=0
-		for id in Save.data.luzes:
-			if id%3==2:
-				count+=1
-		report(4,count)
+		report(4,Stage.campaign_stars())
 	if timer>0:
 		timer=maxf(0.0,timer-dt)
 	elif not pending.is_empty() and g.banner_t<=0 and not g.amizade.active and (not g.hud._mobile() or g.player.bag.is_empty()):
@@ -70,8 +66,6 @@ func audit(g,dt:float)->void:
 
 func input(h,e:InputEvent)->bool:
 	var g=h.game
-	if g.trilhas.active:
-		return false
 	var paused:bool=h.get_tree().paused
 	var menu:bool=g.mode==0 and not paused and h.telas.screen=="" and h.telas.ask==""
 	var ready:bool=menu or (paused and g.mode==2 and h.remap_i<0)

@@ -62,6 +62,7 @@ func tick(delta: float) -> void:
 	_tick_ride(delta)
 
 func _mount() -> void:
+	g.duo.restore(g)
 	active = true
 	var p: Player = g.player
 	p.riding = true

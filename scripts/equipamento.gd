@@ -28,7 +28,7 @@ func current(p:Player)->String:
 	return p.toy if p.armed() else p.arsenal
 
 func allowed(g)->bool:
-	return g.mode==2 and not g.trilhas.active and not g.cinema.visible and not g.player.is_flor() and not g.player.riding and not g.player.dead and not g.player.gone
+	return g.mode==2 and not g.cinema.visible and not g.player.is_flor() and not g.player.riding and not g.player.dead and not g.player.gone
 
 func label(h,id:String)->String:
 	return h._name(Player.TOYS[id].name if Player.TOYS.has(id) and Player.is_weapon(id) else Armas.INFO[id].name)
@@ -98,7 +98,7 @@ func tick(h,dt:float)->void:
 
 func input(h,e:InputEvent)->bool:
 	var g=h.game
-	if g.mode!=2 or g.cinema.visible or g.trilhas.active or h.remap_i>=0 or g.video.visible or g.missoes.opened:
+	if g.mode!=2 or g.cinema.visible or h.remap_i>=0 or g.video.visible or g.missoes.opened:
 		return false
 	var paused:bool=h.get_tree().paused
 	var step:=0

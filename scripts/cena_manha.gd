@@ -34,6 +34,7 @@ func _init(game: Node2D) -> void:
 	star.visible = false
 
 func enter() -> void:
+	g.duo.restore(g)
 	on = true
 	t = 0.0
 	g.cam_x = X

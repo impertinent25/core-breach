@@ -52,13 +52,6 @@ func run()->void:
 	await shoot("mapa")
 	t.screen="album"
 	await shoot("album")
-	g.trilhas.open(g,0)
-	await shoot("trilha",20)
-	g.trilhas.close(g)
-	g.trilhas.open(g,10)
-	g.trilhas.action(g)
-	await shoot("mirante")
-	g.trilhas.close(g)
 	t.screen="colecao"
 	await shoot("colecao")
 	for i in Player.TOYS.size():
@@ -154,7 +147,7 @@ func run()->void:
 	await shoot("pausa")
 	paused=false
 	g.mode=g.Mode.TALK
-	g.talk=[[0,"ISIS","Flor, as luzes do parque voltaram! Vamos seguir as estrelas até o mirante da amizade?"]]
+	g.talk=[[0,"ISIS","Flor, as luzes do parque voltaram! Vamos seguir as estrelas até a roda-gigante?"]]
 	g.talk_i=0
 	g.talk_chars=999
 	await shoot("fala")
