@@ -39,7 +39,7 @@ func run() -> void:
 	check(p.stream.resource_path.ends_with("isis_0.wav"),"sem interrupção")
 	await await_reply(p,a)
 	g._physics_process(3.01)
-	check(p.playing and p.stream.resource_path.ends_with("flor_0.wav"),"segunda legenda")
+	check(p.playing and p.stream.resource_path.ends_with("flor_3.wav"),"segunda legenda: Eu cuido de você")
 	g.cinema.skip = true
 	g._physics_process(.02)
 	await await_reply(p,a)
