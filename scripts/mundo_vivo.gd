@@ -1,6 +1,7 @@
 extends Node2D
 ## Arte a 480×270. O progresso pertence ao slot selecionado.
 var g
+const Ar := preload("res://scripts/atmosfera.gd")
 const PUFF = preload("res://assets/parque_v003/acucar.png")
 const DARK = preload("res://assets/parque_v003/sombra.png")
 const PONIES = preload("res://assets/parque_v003/cavalos.png")
@@ -133,6 +134,13 @@ func _draw() -> void:
 	var hall: bool = g.cam_x >= 12650.0 and g.cam_x < 14300.0
 	var tower: bool = g.cam_x >= 17000.0 and g.cam_x < 17600.0
 	var party: bool = carnival
+	if not g.bosque.active and g.night.visible and not hall and not tower and absf(g.cam_y)<30:
+		var origin: float = g.view_left*Sheets.PX
+		var moon_x: float = origin+fposmod(470.0-g.night.region_rect.position.x+72,960)-72
+		var moon_y: float = g.night.position.y*Sheets.PX+28.0
+		if moon_x>=origin-50 and moon_x<origin+590:
+			Ar.shafts(self,Vector2(moon_x-24,moon_y+8),t,1.5,Color("e7c7ff"))
+		Ar.wind(self,origin,t,1.5,-1,g.cam_x)
 	# Um fio de lâmpadas acompanha a paralaxe, acima da área de ação.
 	if (active and bulbs) or party:
 		var previous := Vector2.ZERO

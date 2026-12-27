@@ -62,9 +62,18 @@ const VAGAO:=200
 const JANELA:=220
 var _poses:Dictionary[int,Vector2]={}
 var _hero_x:=0.0
+const Ar:=preload("res://scripts/atmosfera.gd")
+var lume_trail:=Ar.Rastro.new()
+var echo_trail:=Ar.Rastro.new()
+
+func sample_trails(b)->void:
+	lume_trail.sample(b.friend,b.age)
+	echo_trail.sample(b.echo,b.age)
 
 func reset_poses()->void:
 	_poses.clear()
+	lume_trail.clear()
+	echo_trail.clear()
 
 func _follow(x:float)->float:
 	return clampf((_hero_x-x)/43.0,-2,2)
@@ -119,13 +128,18 @@ func _shadow(c:CanvasItem,xy:Vector2,w:float)->void:
 	c.draw_rect(Rect2(center-Vector2(w*.5,1),Vector2(w,2)),Color("12092484"))
 
 func _night(c:CanvasItem,chapter:int,dark:bool)->void:
-	c.draw_rect(Rect2(left-6,top-16,right-left+12,214-top),Color("100923"))
+
 	var scroll:=cam*.91
 	var hue:Color=[Color("a895d8"),Color("80b9ed"),Color("87678d"),Color("efb1c4"),Color("8974b2")][chapter]
 	if dark:hue=Color("8653c3")
+	# Repete o tom da primeira linha do céu quando a câmera sobe.
+	c.draw_rect(Rect2(left-6,top-16,right-left+12,214-top),Color("070323")*hue)
 	var anchor:=floorf((left-scroll)/640.0)*640.0+scroll
 	for i in 2:
-		c.draw_texture_rect_region(SKY,Rect2(Sheets.snap(Vector2(anchor+640*i,-28)),Vector2(640,180)),Rect2(0,0,960,270),hue)
+		c.draw_texture_rect_region(SKY,Rect2(Sheets.snap(Vector2(anchor+640*i,-3)),Vector2(640,180)),Rect2(0,0,960,270),hue)
+		var moon_x:=anchor+640*i+313.5
+		if _in(moon_x,44):
+			Ar.moon(c, Vector2(moon_x,15.6),11.5,t)
 	for i in 24:
 		var x:=left+fposmod(73*i-cam*.08,374)
 		var y:=top+fposmod(i*13.2+7,69)
@@ -223,6 +237,7 @@ func _hall(c:CanvasItem,b)->void:
 		var x:=j*120
 		if posmod(j,3)==0:
 			_pic(c,WINDOW,Vector2(x+60,110),93,Color("c4acf2"))
+			Ar.shafts(c,Vector2(x+41,28),t,0.79,Color("f3d3ff"))
 		else:
 			var portrait:=Rect2(x+31,12,61,67)
 			c.draw_rect(portrait.grow(3),INK)
@@ -410,6 +425,11 @@ func draw(c:Node2D,b)->void:
 			start=gap.y
 		if start<hi:_floor_span(c,start,hi,ch)
 	else:_floor_span(c,lo,hi,ch)
+	if ch!=2:
+		var moon_x:=left+fposmod(313.5+cam*0.91-left,640.0)
+		if moon_x>right+125:moon_x-=640.0
+		Ar.shafts(c,Vector2(moon_x-14,19),t,1.0,Color("9de5ff") if ch==1 else Color("ded7ff"))
+	Ar.wind(c,left,t,1.0,ch,cam)
 	_bridge(c,b)
 	_boss(c,b)
 	for index in b.props.size():
@@ -420,9 +440,11 @@ func draw(c:Node2D,b)->void:
 			_pic(c,CHARM,Vector2(o.x,o.y-30+2*sin(t*5)),27)
 	if b.echo.is_finite():
 		_glow(c,b.echo-Vector2(0,13),20,MINT)
+		echo_trail.draw(c,t,Ar.CYAN,37)
 		_ghost(c,b.echo,1,true,37,ECO,_echo(b),Color("bdfff5c6"))
 		_shadow(c,b.echo,24)
 	if b.friend.is_finite():
+		lume_trail.draw(c,t,Ar.CYAN,33)
 		_ghost(c,b.friend+Vector2(0,roundf(sin(t*3)*2)),0,b.hug>0 or b.reunited or int(t*2)%5==2,33,LUME,_lume(b))
 	for r in b.risks:
 		var center:=Vector2(r.x,r.y)

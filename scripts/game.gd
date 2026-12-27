@@ -2934,6 +2934,10 @@ func extend_roof(panel: Sprite2D, rows: int) -> Sprite2D:
 ## Na subida do balão a câmera vê além da última linha do céu original.
 ## Pontos fixos, sem consumir o gerador aleatório dos combates.
 func _draw_high_stars() -> void:
+	# A lua pertence ao céu, atrás das placas e construções do parque.
+	var moon_x:=fposmod(470.0-night.region_rect.position.x+72,960)-72
+	if moon_x<night.region_rect.size.x+72:
+		preload("res://scripts/atmosfera.gd").moon(high_stars,Vector2(moon_x,28),16.5,clock)
 	for i in 83:
 		var pos:=Vector2((i*167+i*i*7)%547,-1-(i*29+i*i*3)%73)
 		var light:=Color("60548f") if i%3 else Color("413869")
@@ -2949,7 +2953,10 @@ func frame_scenery() -> void:
 	var cam:=Sheets.snap(Vector2(cam_x,cam_y))
 	front.region_rect=Rect2(roundf(cam.x*Sheets.PX*1.5)+left,0,width,96)
 	front.position=Vector2(left*Sheets.ART,cam.y+view_top)
-	night.region_rect=Rect2(roundf(cam.x*Sheets.PX*0.06)+left,0,width,270)
+	var sky_x:=roundf(cam.x*Sheets.PX*0.06)+left+162.0
+	if night.region_rect.position.x!=sky_x or night.region_rect.size.x!=width:
+		night.region_rect=Rect2(sky_x,0,width,270)
+		high_stars.queue_redraw()
 	night.position=Vector2(left*Sheets.ART,roundf(cam.y*0.1*Sheets.PX)*Sheets.ART+view_top)
 	night_top.scale=Vector2.ONE/view_ratio
 	night_top.position=Vector2(view_left,view_top)

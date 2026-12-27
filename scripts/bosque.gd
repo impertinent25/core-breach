@@ -296,6 +296,7 @@ func camera(dt:float)->void:
 	g.world.position=Vector2(-g.cam_x,0)
 
 func update_nodes()->void:
+	art.sample_trails(self)
 	back.queue_redraw()
 	front.queue_redraw()
 
