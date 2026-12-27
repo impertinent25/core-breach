@@ -622,7 +622,8 @@ func _draw_status() -> void:
 	if get_tree().paused:
 		return
 	var p:Player=game.player
-	var jumping:bool=p.height>0.0 or (p.feet_y()-p.body_height+game.cam_y<27 and (p.world_x-game.cam_x)*Sheets.PX<164)
+	var head:Vector2=game.world.to_global(Vector2(p.world_x,p.feet_y()-p.body_height))
+	var jumping:bool=p.height>0.0 or (head.y<27*Sheets.PX and head.x<164)
 	if not jumping:
 		badge.draw(p)
 		if game.arena.state=="idle":badge.info()

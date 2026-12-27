@@ -141,7 +141,7 @@ func center(h,x:int,y:int,text:String,c:Color)->void:
 func pause_draw(h)->void:
 	var g=h.game
 	var key:="Zoom " if h._mobile() else ("BACK " if g.using_pad else "B  Zoom ")
-	var view:="94%" if Settings.wide_view else "100%"
+	var view:="%d%%" % roundi(Settings.WIDE_RATIO*100) if Settings.wide_view else "100%"
 	Moldura.panel(h,ZOOM,Hud.GRAPE,Hud.TEAL)
 	center(h,425,16,key+view,Hud.CREAM)
 	if not allowed(g):return

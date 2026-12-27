@@ -66,6 +66,11 @@ func _init(game: Node2D) -> void:
 		var s: Sprite2D = g._picture("topo" if i == FLOORS else "andar%d" % i, g.world)
 		s.z_index = -10
 		s.visible = false
+		# As vigas laterais continuam para além da passarela. A área de luta não muda.
+		s.texture_repeat=CanvasItem.TEXTURE_REPEAT_MIRROR
+		s.region_enabled=true
+		s.region_rect=Rect2(-32,0,544,310 if i==FLOORS else 270)
+		s.offset.x=-32
 		floors.append(s)
 	far_light = Polygon2D.new()
 	far_light.polygon = _disc(2.2, 2.2, 8)
@@ -192,7 +197,7 @@ var speed: float = 0.0
 func _scroll() -> void:
 	for i in floors.size():
 		var y := run - i * TALL
-		floors[i].visible = y > -TALL and y < TALL
+		floors[i].visible = y > -TALL-24 and y < TALL
 		floors[i].position = Sheets.snap(Vector2(X, y))
 	far_light.position = Vector2(236.0 + sin(g.clock * 0.35) * 26.0, 96.0)
 	far_light.modulate.a = 0.75 + 0.25 * sin(g.clock * 1.3)
@@ -568,8 +573,8 @@ func _turn(delta: float) -> void:
 	var zoom := lerpf(3.2, 1.0, smoothstep(0.0, 1.0, clampf((t - 2.2) / 1.8, 0.0, 1.0)))
 	var from := Vector2(0.0, 112.0) * (zoom - 1.0) * Sheets.ART      # começa colado na torre, lá no alto do mapa
 	for s: Sprite2D in map + lights:
-		s.scale = Vector2.ONE * Sheets.ART * zoom
-		s.position = Vector2(160.0, 90.0) + from - view.position
+		s.scale = Vector2.ONE * Sheets.ART * zoom / g.view_ratio
+		s.position = Vector2(160.0,90.0+g.view_top*0.5) + from/g.view_ratio - view.position
 	map[0].visible = true
 	for i in lights.size():
 		var at: float = ORGAN_T[i] if i < 4 else ORGAN_T[2]
@@ -591,18 +596,18 @@ func _turn(delta: float) -> void:
 ## sem isso, do lado de cima, e a sala da máquina aparece por baixo. Os dois lugares se veem ao mesmo tempo.
 func sweep(k: float, opening: bool) -> void:
 	var e := roundf(lerpf(225.0, -45.0, smoothstep(0.0, 1.0, k)) / Sheets.ART) * Sheets.ART
-	var cut := clampf(e, 0.0, 180.0)
+	var cut := clampf(e, g.view_top, 180.0)
 	view.visible = k > 0.0 if opening else k < 1.0
-	var shift := Vector2(0.0, cut if opening else 0.0) - view.position
+	var shift := Vector2(g.view_left, cut if opening else g.view_top) - view.position
 	for s: Sprite2D in map + lights:
 		s.position -= shift
 	view.position += shift
-	view.size = Vector2(320.0, 180.0 - cut if opening else cut)
+	view.size = Vector2(g.view_right-g.view_left, 180.0 - cut if opening else cut-g.view_top)
 	for i in bank.size():
 		var c := bank[i]
 		var row := i / 10
 		c.visible = k > 0.0 and k < 1.0
-		c.position = Sheets.snap(Vector2((i % 10) * 38.0 - 12.0 + row * 13.0 + sin(g.clock * 1.5 + i) * 3.0, e + (row - 1) * 15.0 + sin(i * 2.4) * 4.0))
+		c.position = Sheets.snap(Vector2(g.view_left + (i % 10) * 38.0/g.view_ratio - 12.0 + row * 13.0 + sin(g.clock * 1.5 + i) * 3.0, e + (row - 1) * 15.0 + sin(i * 2.4) * 4.0))
 
 func leave() -> void:
 	step = "fim"

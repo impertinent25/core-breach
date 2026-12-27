@@ -106,13 +106,15 @@ func tick(delta: float) -> void:
 func _draw_sky() -> void:
 	var k := clampf((g.cam_x - X) / (Stage.DAWN_END - X), 0.0, 1.0)
 	var from := lerpf(150.0, 330.0, k)
-	sky.region_rect = Rect2(roundf(from), 0, 480, 270)
+	var left:=floorf(g.view_left*Sheets.PX)
+	sky.region_rect = Rect2(roundf(from)+left, 0, ceilf(g.view_right*Sheets.PX)-left, 270)
+	sky.position=Vector2(left*Sheets.ART,g.view_top)
 	star.visible = k > 0.35
 	star.modulate.a = smoothstep(0.35, 0.8, k)
 	star.frame = int(g.clock * 4.0) % 6
 	var s := (1.0 + 0.12 * sin(g.clock * 1.4)) * Sheets.ART
 	star.scale = Vector2(s, s)
-	star.position = Sheets.snap(Vector2((560.0 - from) * Sheets.ART, 14.0))
+	star.position = Sheets.snap(Vector2((560.0 - from) * Sheets.ART, 14.0+g.view_top))
 
 func _run_tiny(delta: float) -> void:
 	if tiny == null:

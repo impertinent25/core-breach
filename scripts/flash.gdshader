@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://scripts/grade_pixel.gdshaderinc"
 // Clarão de quem leva golpe e roupa neon por peças (ver Outfit e a folha *_pecas.png).
 
 uniform vec4 flash_color : source_color = vec4(1.0, 0.98, 0.9, 1.0);
@@ -30,6 +31,7 @@ uniform float water_line = 0.0;
 // Folha em dobro apenas nos closes. A UV de gameplay continua original.
 uniform sampler2D close_color : source_color, filter_linear, repeat_disable;
 uniform sampler2D close_parts : filter_nearest, repeat_disable;
+uniform bool enlarged = false;
 uniform vec2 close_grid = vec2(0.0);
 uniform vec4 close_rect = vec4(0.0);
 varying vec4 tint;
@@ -45,6 +47,7 @@ void fragment() {
 		COLOR = tint * texture(close_color, q);
 		piece = texture(close_parts, q).r;
 	} else {
+		COLOR = tint * texture(TEXTURE, enlarged ? UV : grade_pixel(UV, TEXTURE_PIXEL_SIZE));
 		piece = texture(parts, UV).r;
 	}
 	int p = int(floor(piece * 255.0 / 40.0 + 0.5));

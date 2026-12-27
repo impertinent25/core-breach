@@ -46,7 +46,8 @@ func _ready()->void:
 
 func _resize()->void:
 	var win:=get_window()
-	var detailed:=not Settings.mobile_lite if mobile else PixelFont.smooth
+	# O estilo das letras independe da resolução física em que a arte é desenhada.
+	var detailed:=not mobile or not Settings.mobile_lite
 	var target:=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if win.size.x>480 and detailed else Window.CONTENT_SCALE_MODE_VIEWPORT
 	game.hud.queue_redraw()
 	if win.content_scale_mode!=target:

@@ -36,6 +36,11 @@ func draw_door(h,g,z,c) -> void:
 		h.draw_rect(Rect2(p,Vector2(5,3)),SKY)
 		h.draw_rect(Rect2(p-Vector2(1,3),Vector2(2,2)),Hud.CREAM)
 		h.draw_rect(Rect2(p+Vector2(3,-3),Vector2(2,2)),Hud.CREAM)
+
+func door_hint(h,g,z,c) -> void:
+	if z.inside or z.place>=10:
+		return
+	var found:bool=c.found(z.place/2)
 	var r:Rect2=c.DOOR_BUTTON
 	Moldura.panel(h,r,Moldura.NIGHT,SKY if found else Hud.TRIM)
 	var w:=0.0
@@ -131,13 +136,7 @@ func controls(h,g,z,c) -> void:
 func draw(h,g,z,c) -> void:
 	var story:Array=c.STORIES[c.chapter]
 	var accent:=Color(z.COLORS[z.place])
-	h.draw_rect(Rect2(0,0,480,270),Hud.INK)
-	h.draw_texture(z.night,Vector2(-z.place*34,0))
-	var x:=maxf(0,minf(z.stage.get_width()-480,(1-c.foot.x/480)*46+30))
-	h.draw_texture(z.stage,Vector2(-roundf(x),mini(0,270-z.stage.get_height())))
-	h.draw_rect(Rect2(0,0,480,270),Color("150d37a8"))
-	for i in 8:
-		h.draw_texture(z.bridge,Vector2(i*64,c.FLOOR),accent)
+	z.frame_track(h,accent,c.foot.x,Color("150d37a8"))
 	if c.phase==c.Phase.SEARCH:
 		for i in 3:
 			var pos:Vector2=c.ledge(i)
@@ -167,6 +166,7 @@ func draw(h,g,z,c) -> void:
 		for i in 4:
 			Moldura.twinkle(h,c.foot+Vector2(c.facing*(26+i*5),-17+i*3),SKY,3)
 	sprite(h,"flor",z.costumes.flor,pose,c.foot,c.facing,c.age,Color("ff909f") if c.hurt>0 else Color.WHITE)
+	h.draw_set_transform(Vector2.ZERO)
 	Moldura.panel(h,Rect2(0,0,480,30),Moldura.NIGHT,accent)
 	Moldura.panel(h,z.PASS,Color("58446a"),Hud.CREAM)
 	z._mid(h,38,10,"Voltar")

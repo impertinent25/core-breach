@@ -26,7 +26,8 @@ func install(game) -> void:
 	rig.hframes=8
 	rig.vframes=5
 	rig.scale=Vector2.ONE*Sheets.ART
-	rig.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	rig.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	rig.material=g._pixel_art
 	rig.hide()
 	g.world.add_child(rig)
 	hide()
@@ -65,7 +66,7 @@ func _process(_dt:float)->void:
 	if b.kind=="barao":
 		lift+=roundf(sin(t*4.0)) if not Settings.still_camera else 0.0
 	var inset:float=52.0*size
-	var anchor:=clampf(b.position.x,g.cam_x+inset,g.cam_x+320-inset)
+	var anchor:=clampf(b.position.x,g.cam_x+g.view_left+inset,g.cam_x+g.view_right-inset)
 	# Deslocamento máximo limita a separação entre corpo e mecanismo.
 	var dx:=clampf(anchor-b.position.x,-5,5)
 	rig.position=Sheets.snap(b.position+Vector2(dx,lift))
@@ -81,6 +82,9 @@ func _process(_dt:float)->void:
 	if visible:
 		# A loba montada pode cobrir o número da próxima runa com as patas.
 		z_index=g.player.z_index+(1 if b.kind=="coracao" and guarding else -1)
+		# Os tambores em primeiro plano não podem esconder os X da roda.
+		if a.kind=="manivela" and a.state=="warning":
+			z_index=180
 		queue_redraw()
 
 func _spark(p:Vector2,r:float,col:Color)->void:
@@ -104,7 +108,7 @@ func _danger(_m:Dictionary,p:Vector2,r:Vector2,k:float)->void:
 		if a.kind!="coracao":
 			Mira.corners(self,p,r,SUN if k>0.78 else FIRE)
 		if a.kind=="manivela":
-			for dx in [-0.8,0.0,0.8]:
+			for dx in [-0.85,0.0,0.90]:
 				Mira.cross_mark(self,p+Vector2(r.x*dx,0),k)
 		elif a.kind=="coracao":
 			# O circuito inteiro pulsa. Não cobrir os dois números.

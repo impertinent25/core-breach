@@ -111,10 +111,10 @@ func _meter() -> void:
 	var rise := 119.0 if kind == "guitarra" else 91.0
 	if kind=="flor": rise=62
 	if kind=="loba": rise=134
-	var screen := (position+Vector2(-game.cam_x,game.cam_y))*Sheets.PX
-	var c := Vector2(clampf(screen.x,29,451)-screen.x,-rise).round()
+	var screen := global_position
+	var c := Vector2((clampf(screen.x,29,451)-screen.x)/game.view_ratio,-rise).round()
 	# When close to the HUD, put it under the shadow.
-	if screen.y+c.y < (95 if screen.x<102 or screen.x>295 else 51):
+	if screen.y+c.y*game.view_ratio < (95 if screen.x<102 or screen.x>295 else 51):
 		c.y=14 if screen.y<238 else -67
 	var ready := energy>=1.0
 	var fill := GOLD if ready else tone.lightened(.1)

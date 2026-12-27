@@ -44,6 +44,7 @@ func _restore() -> void:
 	for wall in walls:
 		var i := 0 if wall.texture in [WALLS[0],OLD[0]] else 1
 		wall.texture = WALLS[i] if bulbs else OLD[i]
+		wall.get_node("Cornija").texture=wall.texture
 	for puff in g.torre.puffs:
 		puff["node"].texture = PUFF if sugar else DARK
 	g.torre.ride.texture = PUFF if sugar else DARK
@@ -75,7 +76,7 @@ func _bounce_light(actor: Actor, reflection: Sprite2D, wet: bool) -> void:
 	reflection.scale = body.scale*Vector2(1.0,-0.53)
 	var mat: ShaderMaterial = reflection.material
 	mat.set_shader_parameter("water_t",g.clock)
-	mat.set_shader_parameter("water_line",(anchor+g.world.position.y)*Sheets.PX)
+	mat.set_shader_parameter("water_line",g.world.to_global(Vector2(actor.world_x,anchor)).y)
 	for key in ["parts","neon","edge","glow","pulse","light_tint"]:
 		var value = actor.mat.get_shader_parameter(key)
 		if value != null:
@@ -135,10 +136,10 @@ func _draw() -> void:
 	# Um fio de lâmpadas acompanha a paralaxe, acima da área de ação.
 	if (active and bulbs) or party:
 		var previous := Vector2.ZERO
-		for j in range(-1,27):
+		for j in range(-4,29):
 			var x := float(j*20)-fposmod(x0*0.75,20.0)
 			var y := (25.0 if party and not active else 44.0)+9.0*absf(sin((x+x0*0.75)*PI/160.0))
-			if j >= 0:
+			if j > -4:
 				draw_line(previous,Vector2(roundf(x),roundf(y)),Color("362040"))
 			previous = Vector2(roundf(x),roundf(y))
 			var num := j + floori(x0*0.75/20.0)
@@ -188,7 +189,7 @@ func _draw() -> void:
 			var x: float = (pair[0]+g.world.position.x)*Sheets.PX
 			var w: float = pair[1]*Sheets.PX
 			var y: float = g.world.position.y*Sheets.PX
-			if x > 485 or x+w < -5:
+			if x > g.view_right*Sheets.PX+5 or x+w < g.view_left*Sheets.PX-5:
 				continue
 			# Faixas de luz cruzam o vidro, sem cobrir o reflexo dos disfarces.
 			var phase := fposmod(t*22+x*0.12,w+65)-40
@@ -206,7 +207,7 @@ func _draw() -> void:
 			spark(x+w*(0.5+0.39*sin(t)),y+59+12*sin(1.8*t),Color("a2ecfb"))
 	if active or hall or party or tower:
 		for j in (26 if party else 10):
-			var x := fposmod(j*103.0-x0*(0.22+j%3*0.14)+sin(t+j)*6.0,480.0)
+			var x := fposmod(j*103.0-x0*(0.22+j%3*0.14)+sin(t+j)*6.0,600.0)-60
 			var y := 52.0+fposmod(j*79.0-t*(7.0+j%4),106.0)
 			if sin(t*2.8+j)>0.86:
 				spark(x,y,BULBS[j%4])

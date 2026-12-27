@@ -270,9 +270,23 @@ func call_basket() -> void:
 	basket_back = g._picture("cesto", g.world)
 	basket_front = g._picture("cesto_frente", g.world)
 	basket_ropes = g._picture("cesto_cordas", g.world)
+	basket_ropes.draw.connect(_tie_ropes)
 	basket["node"] = basket_back
 	_place_basket()
 	g._show_banner("UM BALÃO! PULA NO CESTO!")
+
+## As duas cordas de cada lado chegam ao mesmo olhal de latão no tecido.
+func _tie_ropes() -> void:
+	var ink:=Color("301632")
+	for side in [-1,1]:
+		var knot:=Vector2(177+side*77,132)
+		var tip:=knot+Vector2(-side*8,-21)
+		basket_ropes.draw_line(knot,tip,ink,6)
+		basket_ropes.draw_line(knot,tip,Color("f4d1e1"),3)
+		for hook:Vector2 in [knot,tip]:
+			basket_ropes.draw_rect(Rect2(hook-Vector2(4,3),Vector2(9,7)),ink)
+			basket_ropes.draw_rect(Rect2(hook-Vector2(3,2),Vector2(7,5)),Color("d18336"))
+			basket_ropes.draw_rect(Rect2(hook-Vector2(2,2),Vector2(4,2)),Color("ffe899"))
 
 func _place_basket() -> void:
 	var y: float = Actor.FRONT_Y - float(basket["z"]) * Actor.DEPTH - float(basket["top"])

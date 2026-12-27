@@ -75,6 +75,8 @@ var _look_path := ""
 var _look_color: Texture2D
 var _look_parts: Texture2D
 
+var _enlarged := false
+
 func _sync_close() -> void:
 	var zoom := grow > 1.1
 	var source := ""
@@ -113,7 +115,10 @@ func _sync_close() -> void:
 			mat.set_shader_parameter("close_color", _look_color if dressed else load(path+".png"))
 			mat.set_shader_parameter("close_parts", _look_parts if dressed else load(path+"_pecas.png"))
 			mat.set_shader_parameter("close_grid", Vector2(body.hframes,body.vframes))
-	body.texture_filter = TEXTURE_FILTER_LINEAR if zoom and source.is_empty() else TEXTURE_FILTER_NEAREST
+	var enlarged := zoom and source.is_empty()
+	if enlarged != _enlarged:
+		_enlarged = enlarged
+		mat.set_shader_parameter("enlarged", enlarged)
 	if not source.is_empty() and _close_frame != body.frame:
 		_close_frame = body.frame
 		var cols := 4 if dressed else 8
@@ -130,6 +135,7 @@ func build(p_sheet: String, x: float, z: float) -> void:
 	shadow.scale = Vector2(half_width * 2.6 / 40.0, 1.0) * Sheets.ART
 	add_child(shadow)
 	body = Sheets.sprite(sheet)
+	body.texture_filter = TEXTURE_FILTER_LINEAR
 	body.centered = false
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://scripts/flash.gdshader")

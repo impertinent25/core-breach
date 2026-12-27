@@ -359,6 +359,30 @@ func _sniff(h,to:Vector2) -> void:
 			h.draw_rect(Rect2(p,Vector2(2,2)),Hud.TEAL)
 	Moldura.sign(h,"seta",to-Vector2(0,16))
 
+## A pista e todos os seus sinais usam a mesma origem, com os pés no chão.
+## As barras de toque, textos e botões permanecem em coordenadas do HUD.
+func frame_track(h,accent:Color,runner:float,shade:Color) -> void:
+	var ratio:=Settings.WIDE_RATIO if Settings.wide_view else 1.0
+	var origin:=Vector2(240,FLOOR_Y)*(1.0-ratio)
+	var room:=480.0/ratio
+	h.draw_rect(Rect2(0,0,480,270),Hud.INK)
+	h.draw_texture_rect_region(night,Rect2(0,0,480,270*ratio),Rect2(place*34,0,room,270))
+	var width:=stage.get_width()
+	# Os painéis do elevador têm uma tela exata. São um plano mais distante.
+	var k:=1.0 if width<room else ratio
+	var x:=clampf((1.0-runner/480.0)*42+60,0.0,width-480/k)
+	var dst:=Rect2(0,origin.y,480,stage.get_height()*k)
+	h.draw_texture_rect_region(stage,dst,Rect2(roundf(x),0,480/k,stage.get_height()))
+	h.draw_rect(Rect2(0,0,480,270),shade)
+	h.draw_set_transform(origin,0.0,Vector2.ONE*ratio)
+	for i in range(-1,8):
+		h.draw_texture(bridge,Vector2(i*64,FLOOR_Y),accent)
+	if Settings.wide_view:
+		for edge in [0,480]:
+			h.draw_rect(Rect2(edge-3,FLOOR_Y-15,6,16),Hud.INK)
+			h.draw_rect(Rect2(edge-1,FLOOR_Y-14,2,14),accent)
+			Moldura.twinkle(h,Vector2(edge,FLOOR_Y-17),accent,3)
+
 func draw(h,g) -> void:
 	if chapters.chapter>=0:
 		chapters.draw(h,g,self)
@@ -377,14 +401,10 @@ func draw(h,g) -> void:
 		PixelFont.centered(h,52,"Mirante das 30 luzes",Hud.GOLD)
 		PixelFont.centered(h,66,"Que lindo, Maria Flor!",Hud.CREAM)
 		tips="Celebre as 30 luzes"
+		if Settings.wide_view:
+			h.draw_set_transform(Vector2(240,FLOOR_Y)*(1.0-Settings.WIDE_RATIO),0.0,Vector2.ONE*Settings.WIDE_RATIO)
 	else:
-		h.draw_rect(Rect2(0,0,480,270),Hud.INK)
-		h.draw_texture(night,Vector2(-place*34,0))
-		var offset:=minf(stage.get_width()-480,(1.0-foot.x/480.0)*42+60)
-		h.draw_texture(stage,Vector2(-roundf(offset),mini(0,270-stage.get_height())))
-		h.draw_rect(Rect2(0,0,480,270),Color("130f3395"))
-		for i in 8:
-			h.draw_texture(bridge,Vector2(i*64,FLOOR_Y),accent)
+		frame_track(h,accent,foot.x,Color("130f3395"))
 		var row:Array=ROUTES[place]
 		for k in range(1,5):
 			if solid(k):
@@ -404,6 +424,8 @@ func draw(h,g) -> void:
 	chapters.card.draw_door(h,g,self,chapters)
 	_actor(h,"flor",guia.pose,wolf)
 	_actor(h,"isis","jump" if platform<0 else ("walk" if moving else ("land" if land>0 else "idle")),foot)
+	h.draw_set_transform(Vector2.ZERO)
+	chapters.card.door_hint(h,g,self,chapters)
 	Moldura.panel(h,Rect2(0,0,480,29),Color("32214e"),accent)
 	Moldura.panel(h,PASS,Color("58446a"),Hud.CREAM)
 	_mid(h,38,10,"Voltar",Hud.CREAM)

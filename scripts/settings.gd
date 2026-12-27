@@ -8,6 +8,7 @@ const STEPS := 10
 const SOUND_VERSION := 2
 
 ## Volumes de 0 a 10. O padrão é baixo de propósito.
+const WIDE_RATIO := 0.9
 static var wide_view:=true
 static var music: int = 4
 static var sfx: int = 5

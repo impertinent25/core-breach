@@ -22,6 +22,10 @@ var shots: Array[Dictionary] = []
 var fx: Array[Dictionary] = []
 
 var cam_x: float = 0.0
+var view_ratio := 1.0
+var view_left := 0.0
+var view_right := VIEW_W
+var view_top := 0.0
 ## Quanto a câmera subiu: só passa de zero na torre da calda e no balão.
 var cam_y: float = 0.0
 ## Altura que a câmera acompanha: durante o pulo ela não desce até o chão lá de baixo.
@@ -127,6 +131,8 @@ var runners: Array[Dictionary] = []
 var specials: int = 0
 var segunda := preload("res://scripts/segunda_fase.gd").new()
 var arena := preload("res://scripts/arena_chefes.gd").new()
+var ember: Sprite2D
+var high_stars:=Node2D.new()
 var night: Sprite2D
 var night_top: Polygon2D
 var indoor: Array[CanvasItem] = []
@@ -284,9 +290,15 @@ func _on_joy(device: int, connected: bool) -> void:
 
 # --- cenário -----------------------------------------------------------
 
+var _pixel_art := ShaderMaterial.new()
+
 func _picture(file: String, parent: Node, px: Vector2 = Vector2.ZERO) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = load("res://assets/stage/%s.png" % file)
+	if not _pixel_art.shader:
+		_pixel_art.shader = preload("res://scripts/grade_pixel.gdshader")
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	s.material = _pixel_art
 	s.centered = false
 	s.scale = Vector2(Sheets.ART, Sheets.ART)
 	s.position = px * Sheets.ART
@@ -322,15 +334,19 @@ func _build_scenery() -> void:
 	night.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	night.region_enabled = true
 	night_top.color = night.texture.get_image().get_pixel(4, 1)
+	night.add_child(high_stars)
+	high_stars.draw.connect(_draw_high_stars)
 	indoor_mat = ShaderMaterial.new()
 	indoor_mat.shader = preload("res://scripts/dissolve.gdshader")
-	var ember := _picture("brasa", self)
+	ember = _picture("brasa", self)
 	ember.z_index = -50
 	indoor.append(ember)
 	far = _layer(0.25, -40)
 	for t in 5:
 		var s := _picture("fundo_v002" if t == 0 else "fundo", far, Vector2(t * 1350.0, 0))
+		extend_roof(s, 16)
 		s.flip_h = t % 2 == 1      # espelhado, a emenda some
+		s.get_node("Cornija").flip_h = s.flip_h
 		indoor.append(s)
 	# Engrenagens girando devagar atrás da mureta.
 	var back := _layer(0.5, -30)
@@ -384,6 +400,12 @@ func _build_scenery() -> void:
 		# A parede da torre é mais alta que a tela: o chão dela é que fica alinhado.
 		s.position.y = 180.0 - s.texture.get_height() * Sheets.ART
 		s.z_index = -10
+		if t in [2,3]:
+			extend_roof(s,25)
+		elif Stage.wall_name(t).begins_with("parede_e"):
+			var cornice:=extend_roof(s, 34)
+			cornice.texture=preload("res://assets/stage/tunel0.png")
+			cornice.modulate=Color(0.88,0.64,0.94)
 	for fall_x in FALLS:
 		var s := _picture("queda", world, Vector2(fall_x * Sheets.PX - 13.0, 94.0))
 		s.region_enabled = true
@@ -714,8 +736,8 @@ func _visible_gears() -> void:
 	if last_portal==Vector2.ZERO:
 		return
 	var left := -gear_layer.position.x
-	var start := gear_locations.bsearch(left-gear_margin)
-	var stop := gear_locations.bsearch(left+VIEW_W+gear_margin,false)
+	var start := gear_locations.bsearch(left+view_left-gear_margin)
+	var stop := gear_locations.bsearch(left+view_right+gear_margin,false)
 	# 1) Dona Manivela: as engrenagens mudam de lugar e de tamanho, e passam a girar mais rápido.
 	var k := smoothstep(0.0, 1.0, event_k[0])
 	for i in range(start,stop):
@@ -749,7 +771,7 @@ func _wavy(poly: Polygon2D, top: float, bottom: float, amp: float, rate: float, 
 	if not poly.visible:
 		return
 	var pts := PackedVector2Array()
-	for i in 25:
+	for i in range(-3,28):
 		var x := i * 20.0
 		var w := sin(x * 0.05 + clock * rate)
 		if bumpy:
@@ -757,11 +779,11 @@ func _wavy(poly: Polygon2D, top: float, bottom: float, amp: float, rate: float, 
 		else:
 			pts.append(Vector2(x, top + w * amp) * Sheets.ART)
 	if bumpy:
-		pts.append(Vector2(480.0, top) * Sheets.ART)
-		pts.append(Vector2(0.0, top) * Sheets.ART)
+		pts.append(Vector2(540.0, top-32.0) * Sheets.ART)
+		pts.append(Vector2(-60.0, top-32.0) * Sheets.ART)
 	else:
-		pts.append(Vector2(480.0, bottom) * Sheets.ART)
-		pts.append(Vector2(0.0, bottom) * Sheets.ART)
+		pts.append(Vector2(540.0, bottom) * Sheets.ART)
+		pts.append(Vector2(-60.0, bottom) * Sheets.ART)
 	poly.polygon = pts
 
 # --- laço principal ----------------------------------------------------
@@ -1851,7 +1873,7 @@ func _tick_enemy_shots(delta: float) -> void:
 			_hurt_player(s["x"] - signf(s["vx"]) * 10.0, {"dmg": 1, "knock": 60.0, "lift": 0.0, "sound": "gruda"})
 		elif touch and itens_fx.shield>0.0:
 			itens_fx.intercept(node.position)
-		if touch or s["t"] > 2.6 or s["x"] < cam_x - 20.0 or s["x"] > cam_x + VIEW_W + 20.0:
+		if touch or s["t"] > 2.6 or s["x"] < cam_x + view_left - 20.0 or s["x"] > cam_x + view_right + 20.0:
 			_puff(s["x"], y - s["h"], node.z_index, 3)
 			node.queue_free()
 			enemy_shots.erase(s)
@@ -2489,37 +2511,40 @@ func _update_camera(delta: float) -> void:
 	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
 	if Settings.still_camera:
 		jolt = Vector2.ZERO
-	var cam := Sheets.snap(Vector2(cam_x, cam_y))
-	# Quando a torre inclina, o mundo entorta em volta do meio da tela; o céu fica no lugar.
-	var tilt := torre.lean if torre != null else 0.0
-	world.transform = Transform2D(Vector2(1.0, tilt), Vector2(0.0, 1.0), Vector2(-cam.x, cam.y - tilt * (cam.x + VIEW_W * 0.5)) + jolt)
-	for l in layers:
-		(l["node"] as Node2D).position.x = -roundf(cam.x * Sheets.PX * float(l["k"])) * Sheets.ART
-	_visible_gears()
 	refresh_framing()
+	var cam := Vector2(cam_x,cam_y)
+	# O conjunto de cada camada avança por pixels físicos inteiros. Manter os
+	# blocos unidos evita frestas entre peças vizinhas com escala fracionária.
+	var win := get_window()
+	var out_scale := win.get_stretch_transform().get_scale() if win.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS else Vector2.ONE
+	var tilt := torre.lean if torre != null else 0.0
+	var origin := Vector2(-cam.x, cam.y - tilt * (cam.x + VIEW_W * 0.5)) + jolt
+	world.transform = Transform2D(Vector2(1.0, tilt), Vector2(0.0, 1.0), _pixel_origin(origin, out_scale))
+	for l in layers:
+		var layer := l["node"] as Node2D
+		layer.position.x = _pixel_origin(Vector2(-cam.x * float(l["k"]),0.0),out_scale).x
+	_visible_gears()
 	# Os canos pendurados bem na frente são dos bastidores; nos outros lugares pareciam manchas.
 	front.self_modulate.a = 0.0 if mode == Mode.TITLE else 1.0 - smoothstep(2250.0, 2500.0, cam_x)
 	espelho.draw()
 
-## O campo de colisão continua em unidades do parque. O enquadramento amplia
-## a vista lateral e superior sem reescalar a CanvasLayer de HUD e toque.
+func _pixel_origin(origin: Vector2, output: Vector2) -> Vector2:
+	if output.x <= 0.0 or output.y <= 0.0:
+		return origin
+	return (((position + origin * scale) * output).round() / output - position) / scale
+
+## Coordenadas visíveis em unidades do parque, relativas à câmera lógica.
+## O passo da física e os limites de combate continuam independentes do zoom.
 func refresh_framing() -> void:
-	var wide:=Settings.wide_view and mode in [Mode.PLAY,Mode.TALK] and not trem.active() and not trilho.active and not poco.flying
-	var ratio:=15.0/16.0 if wide else 1.0
-	var extra:=VIEW_W*(1.0/ratio-1.0)
-	var space:=clampf(extra*0.5,maxf(0.0,cam_x+VIEW_W+extra-Stage.WIDTH),minf(cam_x,extra)) if wide else 0.0
-	var offset:=roundf(space*Sheets.PX*ratio)
-	scale=Vector2.ONE*(Sheets.PX*ratio)
-	position=Vector2(offset,270.0*(1.0-ratio))
-	var left:=roundf(offset/ratio)
-	var cam:=Sheets.snap(Vector2(cam_x,cam_y))
-	var width:=512 if wide else 480
-	front.region_rect=Rect2(roundf(cam.x*Sheets.PX*1.5)-left,0,width,96)
-	front.position=Vector2(-left*Sheets.ART,cam.y)
-	night.region_rect=Rect2(roundf(cam.x*Sheets.PX*0.06)-left,0,width,270)
-	night.position=Vector2(-left*Sheets.ART,(roundf(cam.y*0.1*Sheets.PX)-(18 if wide else 0))*Sheets.ART)
-	night_top.scale=Vector2(1.16,1.16) if wide else Vector2.ONE
-	night_top.position=Vector2(-24,-16) if wide else Vector2.ZERO
+	view_ratio = Settings.WIDE_RATIO if Settings.wide_view and mode != Mode.TITLE else 1.0
+	var width := VIEW_W / view_ratio
+	var extra := width - VIEW_W
+	view_left = clampf(cam_x - extra * 0.5, 0.0, Stage.WIDTH - width) - cam_x
+	view_right = view_left + width
+	view_top = 180.0 - 180.0 / view_ratio
+	scale = Vector2.ONE * (Sheets.PX * view_ratio)
+	position = Vector2(-view_left,-view_top) * scale
+	frame_scenery()
 
 
 # --- terreno alto, tarefas, moedas e estrelas ------------------------------
@@ -2676,7 +2701,7 @@ func _sweep(list: Array[Dictionary], half: Vector2, fps: float, reach: float) ->
 		if d.has("light_id") and d.light_id in Save.data.luzes:
 			d.lost = true
 			continue
-		n.visible = absf(x - cam_x - VIEW_W * 0.5) < 190.0
+		n.visible = x >= cam_x + view_left - 30.0 and x <= cam_x + view_right + 30.0
 		if x < cam_x - 60.0 or (on and d["t"] > 14.0):
 			d["lost"] = true
 			continue
@@ -2847,3 +2872,44 @@ func _tick_runners(delta: float) -> void:
 			n.queue_free()
 			mark.queue_free()
 			runners.erase(r)
+
+## Prolonga a estrutura acima do teto sem deslocar o piso ou seus pontos de colisão.
+func extend_roof(panel: Sprite2D, rows: int) -> Sprite2D:
+	var strip:=Sprite2D.new()
+	strip.name="Cornija"
+	strip.centered=false
+	strip.texture=panel.texture
+	strip.region_enabled=true
+	strip.region_rect=Rect2(0,0,panel.texture.get_width(),rows)
+	strip.flip_v=true
+	strip.scale.y=34.0/rows
+	strip.position.y=-34.0
+	strip.use_parent_material=true
+	panel.add_child(strip)
+	return strip
+
+## Na subida do balão a câmera vê além da última linha do céu original.
+## Pontos fixos, sem consumir o gerador aleatório dos combates.
+func _draw_high_stars() -> void:
+	for i in 83:
+		var pos:=Vector2((i*167+i*i*7)%547,-1-(i*29+i*i*3)%73)
+		var light:=Color("60548f") if i%3 else Color("413869")
+		if i%11==0:
+			high_stars.draw_rect(Rect2(pos-Vector2(2,0),Vector2(5,1)),light)
+			high_stars.draw_rect(Rect2(pos-Vector2(0,2),Vector2(1,5)),light)
+			light=Color("fcdda6")
+		high_stars.draw_rect(Rect2(pos,Vector2.ONE),light)
+
+func frame_scenery() -> void:
+	var left:=floorf(view_left*Sheets.PX)
+	var width:=ceilf(view_right*Sheets.PX)-left
+	var cam:=Sheets.snap(Vector2(cam_x,cam_y))
+	front.region_rect=Rect2(roundf(cam.x*Sheets.PX*1.5)+left,0,width,96)
+	front.position=Vector2(left*Sheets.ART,cam.y+view_top)
+	night.region_rect=Rect2(roundf(cam.x*Sheets.PX*0.06)+left,0,width,270)
+	night.position=Vector2(left*Sheets.ART,roundf(cam.y*0.1*Sheets.PX)*Sheets.ART+view_top)
+	night_top.scale=Vector2.ONE/view_ratio
+	night_top.position=Vector2(view_left,view_top)
+	# A brasa é um gradiente sem objetos. Acompanha o horizonte do fundo.
+	ember.position=night_top.position
+	ember.scale=Vector2.ONE*Sheets.ART/view_ratio

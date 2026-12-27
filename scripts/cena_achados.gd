@@ -32,6 +32,7 @@ func _init(game: Node2D) -> void:
 	g = game
 	wall = g._picture("achados_fundo", g.world, Vector2(X * Sheets.PX, 0.0))
 	wall.z_index = -9
+	g.extend_roof(wall, 12)
 	box = g._picture("caixinha", g.world)
 	box.hframes = 8
 	_stand(box, BOX.x, BOX.y, 78.0, 84.0)

@@ -41,7 +41,7 @@ var wave_body: Polygon2D
 func _init(game: Node2D) -> void:
 	g = game
 	# Sobra de parede e de chão para fora da tela: aparece quando tudo inclina.
-	for r: Array in [[Rect2(0, 0, 825, 32), -21.33], [Rect2(0, 222, 825, 48), 180.0]]:
+	for r: Array in [[Rect2(0, 0, 825, 64), -42.67], [Rect2(0, 222, 825, 48), 180.0]]:
 		var s: Sprite2D = g._picture("coracao", g.world)
 		s.region_enabled = true
 		s.region_rect = r[0]
@@ -403,11 +403,11 @@ func _tick_syrup(delta: float) -> void:
 	if not syrup.visible:
 		return
 	var pts := PackedVector2Array()
-	for i in 21:
+	for i in range(-2,23):
 		pts.append(Vector2(g.cam_x + i * 16.0, 178.0 - syrup_h * 1.5 + sin(i * 0.8 + g.clock * 2.6) * 2.0))
 	foam.points = pts
-	pts.append(Vector2(g.cam_x + 320.0, 184.0))
-	pts.append(Vector2(g.cam_x, 184.0))
+	pts.append(Vector2(g.cam_x + 352.0, 184.0))
+	pts.append(Vector2(g.cam_x - 32.0, 184.0))
 	syrup.polygon = pts
 	var pl: Player = g.player
 	if syrup_h > 14.0 and pl.ground + pl.height < 12.0 and pl.can_be_hit():
@@ -528,20 +528,21 @@ func _wave(delta: float) -> void:
 		g.flor.sync_view()
 	p.sync_view()
 	# Entra pela direita, cobre tudo e, já no portão, escorre para baixo.
-	var x := lerpf(330.0, -118.0, smoothstep(0.0, 1.0, clampf(t / 2.0, 0.0, 1.0)))
+	var x := lerpf(g.view_right+10.0, g.view_left-118.0, smoothstep(0.0, 1.0, clampf(t / 2.0, 0.0, 1.0)))
 	var y := 0.0
 	if t > 2.3:
 		if not g.scene_done.has("coracao"):
 			_arrive()
 		y = smoothstep(0.0, 1.0, clampf((t - 2.4) / 1.5, 0.0, 1.0)) * 215.0
-	wave.position = Sheets.snap(Vector2(x, y + sin(g.clock * 3.0) * 2.0))
-	var side := maxf(x + 90.0, 0.0)
+	wave.scale.y=Sheets.ART/g.view_ratio
+	wave.position = Sheets.snap(Vector2(x, g.view_top + y + sin(g.clock * 3.0) * 2.0))
+	var side := maxf(x + 90.0, g.view_left)
 	# Na hora em que tudo está coberto, a crista também: nada muda de lugar à vista de quem joga.
-	var top := y + lerpf(60.0, -10.0, clampf((t - 1.3) / 0.7, 0.0, 1.0)) if t < 2.4 else y - 10.0 + 70.0 * clampf((t - 2.4) / 0.6, 0.0, 1.0)
+	var top:float = y + lerpf(60.0, -10.0, clampf((t - 1.3) / 0.7, 0.0, 1.0)) if t < 2.4 else y - 10.0 + 70.0 * clampf((t - 2.4) / 0.6, 0.0, 1.0)
 	var pts := PackedVector2Array()
 	for i in 21:
-		pts.append(Vector2(lerpf(side, 320.0, i / 20.0), top + sin(i * 0.7 + g.clock * 3.0) * 3.0))
-	pts.append(Vector2(320.0, 200.0 + y))
+		pts.append(Vector2(lerpf(side, g.view_right, i / 20.0), g.view_top + top + sin(i * 0.7 + g.clock * 3.0) * 3.0))
+	pts.append(Vector2(g.view_right, 200.0 + y))
 	pts.append(Vector2(side, 200.0 + y))
 	wave_body.polygon = pts
 	if t > 4.0:

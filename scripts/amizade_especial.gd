@@ -103,7 +103,7 @@ func step(dt:float)->void:
 		queue_redraw()
 
 func _at(a:Actor,height:float)->Vector2:
-	return (g.world.transform*Vector2(a.world_x,a.feet_y()-a.height-height)*Sheets.PX).round()
+	return g.world.to_global(Vector2(a.world_x,a.feet_y()-a.height-height)).round()
 
 func _thread(start:Vector2,end:Vector2,arc:float,c:Color,progress:float)->void:
 	if progress<=0 or progress>1.35:
