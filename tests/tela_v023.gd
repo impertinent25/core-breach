@@ -41,6 +41,16 @@ func snap(label:String)->void:
 		await RenderingServer.frame_post_draw
 		check(root.get_texture().get_image().save_png(out.path_join(label+".png"))==OK,"captura")
 
+# O tamanho lógico sozinho não detecta uma janela nativa presa em tela cheia.
+func check_window(width:int)->void:
+	var client:=DisplayServer.window_get_size(root.get_window_id())
+	var expected:=Vector2i(width,width*9/16)
+	check(root.mode==Window.MODE_WINDOWED and not root.borderless,"moldura")
+	check(client==expected and root.size==client,"área cliente %s vs %s"%[client,expected])
+	var rect:=Rect2i(DisplayServer.window_get_position_with_decorations(),DisplayServer.window_get_size_with_decorations())
+	check(s.area().encloses(rect),"janela inteira na área útil")
+	check((rect.get_center()-s.area().get_center()).length()<=2.0,"centralização")
+
 func run()->void:
 	var args:=OS.get_cmdline_user_args()
 	if not args.is_empty() and DisplayServer.get_name()!="headless":
@@ -85,7 +95,7 @@ func run()->void:
 		if gui:
 			var bounds:=Rect2i(root.position,root.size)
 			print("JANELA ",bounds)
-			check(s.area().encloses(bounds) and root.size.x==w,"encaixe")
+			check_window(w)
 		s._process(13.0)
 		check(s.timer==0,"reversão automática")
 	s.full=false
@@ -103,6 +113,16 @@ func run()->void:
 		key(KEY_F11)
 		await snap("janela")
 		check(not s.is_full() and root.size.x==s.fit(960),"retorno")
+		check_window(s.fit(960))
+		s.open()
+		s.full=true
+		s.apply()
+		await snap("timeout_cheia")
+		s._process(13.0)
+		await snap("timeout_janela")
+		check(not s.full and s.width_px==s.fit(960),"rótulo após timeout")
+		check_window(s.fit(960))
+		s.hide()
 	g.audio.extras.append("teste")
 	h.menu_i=h._video_row()
 	h.queue_redraw()
@@ -120,5 +140,6 @@ func run()->void:
 	paused=false
 	g.queue_free()
 	await process_frame
+	await create_timer(0.3,true,false,true).timeout
 	print("TELA erros=",bad)
 	quit(int(bad>0))

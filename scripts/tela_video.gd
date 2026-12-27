@@ -8,7 +8,9 @@ var game
 var cursor:=0
 var full:=false
 var width_px:=960
-var previous_mode:=false
+var previous_mode:=Window.MODE_WINDOWED
+var previous_stretch:=Window.CONTENT_SCALE_STRETCH_INTEGER
+var display_request:=0
 var previous_size:=Vector2i.ZERO
 var previous_pos:=Vector2i.ZERO
 var smooth:=true
@@ -29,8 +31,18 @@ func _ready()->void:
 		_mobile_apply()
 		return
 	_resize()
-	if Settings.window_width>0 and not OS.get_cmdline_args().has("--windowed") and not OS.get_cmdline_args().has("--fullscreen"):
+	# O Godot consome os parâmetros de vídeo nativos antes de iniciar a cena.
+	# O atalho usa -- --janela para ignorar a preferência sem apagá-la.
+	if OS.get_cmdline_user_args().has("--janela"):
+		set_display(false,960)
+		return
+	if is_full() or win.size!=Vector2i(960,540):
+		return
+	# Largura zero indica que ainda não houve uma escolha no menu.
+	if Settings.window_width>0:
 		set_display(Settings.fullscreen,Settings.window_width)
+	else:
+		set_display(false,960)
 
 func _resize()->void:
 	var win:=get_window()
@@ -65,19 +77,60 @@ func fit(request:int)->int:
 	return 480
 
 func set_display(fs:bool,n:int)->void:
-	if DisplayServer.get_name()=="headless":
+	if mobile or DisplayServer.get_name()=="headless":
 		return
+	if fs:
+		display_request+=1
+		var win:=get_window()
+		win.content_scale_stretch=Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+		win.mode=Window.MODE_FULLSCREEN
+		_resize()
+	else:
+		var width:=fit(n)
+		_windowed(Vector2i(width,width*9/16))
+
+# No Windows a troca de estilo da janela pode emitir outra notificação de
+# tamanho. Deixe o sistema restaurar a moldura antes de ajustar a área cliente.
+func _windowed(target:Vector2i,restore:=false,origin:=Vector2i.ZERO)->void:
+	display_request+=1
+	var ticket:=display_request
 	var win:=get_window()
 	var room:=area()
-	if fs:
-		win.content_scale_stretch=Window.CONTENT_SCALE_STRETCH_INTEGER
-		win.mode=Window.MODE_FULLSCREEN
-	else:
+	var changed:=win.mode!=Window.MODE_WINDOWED
+	if changed:
 		win.mode=Window.MODE_WINDOWED
-		var w:=fit(n)
-		win.content_scale_stretch=Window.CONTENT_SCALE_STRETCH_INTEGER if w%480==0 else Window.CONTENT_SCALE_STRETCH_FRACTIONAL
-		win.size=Vector2i(w,w*9/16)
-		win.position=room.position+(room.size-win.size)/2
+	win.borderless=false
+	win.content_scale_stretch=Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	if changed:
+		await get_tree().process_frame
+		if ticket!=display_request or not is_inside_tree():
+			return
+	var id:=win.get_window_id()
+	for attempt in 3:
+		if ticket!=display_request or not is_inside_tree():
+			return
+		# Iniciar direto em tela cheia pode passar pelo modo exclusivo.
+		if win.mode!=Window.MODE_WINDOWED:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED,id)
+			win.borderless=false
+			if win.mode!=Window.MODE_WINDOWED:
+				await get_tree().process_frame
+				continue
+		if win.size!=target:
+			win.size=target
+		# O viewport pode já ter o tamanho pedido enquanto o cliente nativo
+		# ainda conserva o da tela cheia. Nesse caso o setter de Window não basta.
+		if DisplayServer.window_get_size(id)!=target:
+			DisplayServer.window_set_size(target,id)
+		var inset:=win.position-DisplayServer.window_get_position_with_decorations(id)
+		var frame:=DisplayServer.window_get_size_with_decorations(id)-DisplayServer.window_get_size(id)
+		var spare:=(room.size-target-frame).max(Vector2i.ZERO)
+		var offset:=(origin-inset-room.position).clamp(Vector2i.ZERO,spare) if restore else spare/2
+		win.position=room.position+offset+inset
+		_resize()
+		if attempt>0 and win.size==target and DisplayServer.window_get_size(id)==target:
+			break
+		await get_tree().process_frame
 
 func remember()->void:
 	Settings.fullscreen=full
@@ -99,7 +152,8 @@ func refresh()->void:
 	queue_redraw()
 
 func apply()->void:
-	previous_mode=is_full()
+	previous_mode=get_window().mode
+	previous_stretch=get_window().content_scale_stretch
 	previous_size=get_window().size
 	previous_pos=get_window().position
 	timer=LIMIT
@@ -110,16 +164,24 @@ func apply()->void:
 	queue_redraw()
 
 func revert()->void:
+	var restoring_window:=timer>0.0 and previous_mode==Window.MODE_WINDOWED
 	if timer>0.0:
 		PixelFont.smooth=Settings.soft_text
-		set_display(previous_mode,previous_size.x)
+		if DisplayServer.get_name()!="headless":
+			if previous_mode==Window.MODE_WINDOWED:
+				_windowed(previous_size,true,previous_pos)
+			else:
+				display_request+=1
+				get_window().mode=previous_mode
+			get_window().content_scale_stretch=previous_stretch
 		_resize()
-		if not previous_mode and DisplayServer.get_name()!="headless":
-			get_window().size=previous_size
-			get_window().position=previous_pos
 	timer=0.0
 	cursor=0
 	refresh()
+	if restoring_window:
+		# A geometria nativa pode ser confirmada no próximo quadro.
+		full=false
+		width_px=fit(previous_size.x)
 
 func _process(delta:float)->void:
 	if timer>0.0:
