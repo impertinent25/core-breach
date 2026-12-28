@@ -24,25 +24,22 @@ func _task()->bool:
 	var grounded:bool=p.height<=0
 	match s.kind:
 		"vagalume":
-			var i:int=s.bits.find(false)
-			var x:float=q.firefly(s,i,b.age).x
+			var x:float=q.target(s,b.age)
 			_steer(x)
 			pad.jump=grounded and absf(p.world_x-x)<9
 		"flor":
-			var x:float=q.bit_x(s,q.lit(s))
+			var x:float=q.target(s,b.age)
 			_steer(x)
 			pad.jump=grounded and absf(p.world_x-x)<5 and absf(p.vel.x)<8
 		"retrato":
-			var x:float=q.bit_x(s,q.RIGHT[s.n])-16
+			var x:float=q.target(s,b.age)-16
 			_steer(x)
 			if absf(p.world_x-x)<5:
 				pad.dir.x=1.0 if p.facing<0 else 0.0
 				pad.attack=frame%9==0
-		"apito":
+		"apito","amigo":
 			_steer(s.x)
 			pad.jump=grounded and absf(p.world_x-s.x)<8 and absf(p.vel.x)<8
-		"amigo":
-			_steer(s.x)
 	pad.run=false
 	return true
 

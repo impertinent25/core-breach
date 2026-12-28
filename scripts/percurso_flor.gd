@@ -202,6 +202,8 @@ func step(g,dt: float) -> void:
 		return
 	var other: bool = p.plat!=support and p.height<=0 and not p.gone and not p.dead
 	var limit: bool = support!=null and support.on and (p.height>0 or other or Terrain.base<0 or f.ground>Terrain.base+Terrain.STEP)
+	# Brincadeiras do Bosque: quando a criança demora, a Flor vai mostrar o lugar certo.
+	if g.bosque.active and g.bosque.tarefas.show.is_finite():aim=g.bosque.tarefas.show
 	f.guide = _inside(support,aim) if limit else aim
 	f.tick(dt,p,g.enemies)
 	if f.bite_target:

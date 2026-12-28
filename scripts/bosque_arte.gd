@@ -605,9 +605,9 @@ func _tasks(c:CanvasItem,b)->void:
 				_shadow(c,base,22)
 				if s.done:_glow(c,base-Vector2(0,17),24,HONEY)
 				_pic(c,_obj(1 if s.done else 0),base+Vector2(0,3),30,Color.WHITE if s.done else Color("d6c8f2"))
-				for i in 3:
+				for i in s.need:
 					if s.bits[i]:
-						var a:float=t*2.4+i*TAU/3.
+						var a:float=t*2.4+i*TAU/s.need
 						_star(c,base+Vector2(11*cos(a),-17+5*sin(a)),HONEY,1.2)
 						continue
 					var fly:Vector2=q.firefly(s,i,t)
@@ -638,7 +638,7 @@ func _tasks(c:CanvasItem,b)->void:
 			"retrato":
 				for i in 3:
 					var x:float=q.bit_x(s,i)
-					var laugh:bool=s.done or (live and q.RIGHT[s.n]==i)
+					var laugh:bool=s.done or (live and q.lit(s)==i)
 					var bob:float=roundf(sin(t*7)*1.5) if laugh else 0.
 					if q.wrong>0 and s.miss==i:x+=roundf(sin(t*40)*1.5)
 					var base:=Vector2(x,b.FLOOR)
@@ -665,21 +665,30 @@ func _tasks(c:CanvasItem,b)->void:
 				c.draw_rect(Rect2(Sheets.snap(knob)-Vector2(3,-2),Vector2(3,2)),MILK)
 				for i in 3:
 					_star(c,Vector2(s.x-10+i*10,b.FLOOR-62),HONEY if i<s.got else Color("a99be0"),1.5)
+					# Cada apito acorda um passageiro, que fica acenando ao lado da corda.
+					if i<s.got:
+						var seat:=Vector2(s.x+[-34,34,-58][i],b.FLOOR-2)
+						var hop:float=absf(sin(t*4+i*1.3))*4+(pop*8 if i==s.got-1 else 0.)
+						_shadow(c,seat,18)
+						_ghost(c,seat-Vector2(0,hop),i+1,true,25,TAREFA+20+s.n*3+i,_follow(seat.x),[Color("ffe2da"),Color("c9f4ff"),Color("f6d0ff")][i])
+						_star(c,seat-Vector2(0,30+hop),HONEY,1.5)
 				if s.flash>0:
 					for j in 3:
 						_piece(c,Rect2(836,520,154,118),Vector2(s.x-14+j*14,top+18+j%2*6-(.5-s.flash)*14),22+j*4,Color("f3e6ffb0"))
 			"amigo":
 				if s.done:continue
 				var base:=Vector2(s.x,b.FLOOR)
-				var k:float=clampf(s.near/1.1,0.,1.)
+				# O amigo dá um pulinho de tempos em tempos: é o convite para pular junto.
+				var beat:float=fposmod(t,1.5)
+				var hop:float=sin(PI*beat/.5)*13 if live and beat<.5 else 0.
 				_shadow(c,base,34)
-				_ghost(c,base+Vector2(0,-8-10*k-2*sin(t*3)),s.n,k>.5,27,TAREFA+s.n,_follow(s.x),Color("d9c8ff"))
+				_ghost(c,base+Vector2(0,-12-hop-2*sin(t*3)),s.n,hop>0 or pop>0,27,TAREFA+s.n,_follow(s.x),Color("d9c8ff"))
 				_piece(c,FOLHAS,base+Vector2(0,4),50.)
 				if live:
-					_star(c,base-Vector2(0,44+2*sin(t*4)),PINK,2.)
-					if k>0:
-						c.draw_rect(Rect2(Sheets.snap(base-Vector2(13,39)),Vector2(26,5)),INK)
-						c.draw_rect(Rect2(Sheets.snap(base-Vector2(12,38)),Vector2(24*k,3)),PINK)
+					var y:float=base.y-50-hop*.5
+					c.draw_colored_polygon(PackedVector2Array([Sheets.snap(Vector2(base.x-5,y+6)),Sheets.snap(Vector2(base.x+5,y+6)),Sheets.snap(Vector2(base.x,y))]),PINK)
+					for i in s.need:
+						_star(c,base+Vector2((i-(s.need-1)*.5)*10,-58),HONEY if i<s.got else Color("a99be0"),1.5)
 	for f in q.line:
 		if not _in(f.x,30):continue
 		var pos:=Vector2(f.x,b.FLOOR-9-3*sin(t*3+f.i))

@@ -49,7 +49,7 @@ func run() -> void:
 		for n in 3:
 			var s: Dictionary = q.current()
 			p.world_x = s.x
-			for i in 3 - s.got:
+			for i in s.need - s.got:
 				q._got(b, s, Vector2(s.x, 100))
 			check(s.done and q.index == n + 1, "parada %d.%d resolvida" % [id, n])
 			check(is_equal_approx(b.checkpoint, s.x), "ponto de volta na parada %d.%d" % [id, n])
@@ -61,6 +61,7 @@ func run() -> void:
 	var s: Dictionary = q.current()
 	g.coins.clear()
 	b.wave_i = b.waves.size()
+	b.pair = 3
 	p.world_x = q.firefly(s, 0, b.age).x
 	p.height = 0
 	b.step(1.0 / 60)
@@ -70,11 +71,18 @@ func run() -> void:
 	b.step(1.0 / 60)
 	check(s.got == 1 and s.bits[0], "vaga-lume se pega pulando")
 	# Retrato: o errado só ri, o certo resolve. Flor: só a que brilha conta.
-	check(q.RIGHT.size() == 3 and q.ORDER.size() == 3, "tabelas das paradas")
-	for row in q.ORDER:
-		var sorted: Array = row.duplicate()
-		sorted.sort()
-		check(sorted == [0, 1, 2], "cada flor acende uma vez")
+	# Cada parada pede um pouco mais que a anterior e o retrato que ri muda de lugar.
+	for table in [q.SWARM, q.ORDER, q.LAUGH]:
+		check(table[0].size() <= table[1].size() and table[1].size() <= table[2].size(), "paradas crescem aos poucos")
+	for row in q.ORDER + q.LAUGH:
+		for i in row.size() - 1:
+			check(row[i] != row[i + 1], "a vez nunca repete o mesmo lugar")
+	# Quem demora ganha a ajuda da Flor, que vai até o lugar certo.
+	p.height = 0
+	p.world_x = s.x - 60
+	for i in int(q.PATIENCE * 60) + 30:
+		b.step(1.0 / 60)
+	check(q.show.is_finite() and is_equal_approx(q.show.x, q.target(s, b.age)), "Flor mostra o lugar depois da espera")
 	# Expresso: perto do apito as sombras dão sossego.
 	b.enter(3)
 	q = b.tarefas
@@ -90,9 +98,25 @@ func run() -> void:
 	b.wave_i = b.waves.size()
 	p.world_x = q.current().x
 	p.height = 0
-	for i in 80:
-		b.step(1.0 / 60)
-	check(q.index == 1 and q.line.size() == 1, "amigo tímido entra na fila")
+	b.step(1.0 / 60)
+	check(q.index == 0, "amigo espera o pulo")
+	p.height = 20
+	b.step(1.0 / 60)
+	p.height = 0
+	b.step(1.0 / 60)
+	check(q.index == 1 and q.line.size() == 1, "amigo entra na fila depois do pulo junto")
+	# No jogo de verdade a Flor anda até o amigo tímido.
+	b.enter(4)
+	q = b.tarefas
+	b.wave_i = b.waves.size()
+	var still := {"dir":Vector2.ZERO,"run":false,"attack":false,"strong":false,"jump":false,"jump_held":false,"special":false,"dodge":false,"toy":false,"toy_next":false,"toy_prev":false}
+	g.bot = func(): return still
+	p.world_x = q.current().x - 70
+	g.flor.world_x = p.world_x - 30
+	for i in int(q.PATIENCE * 60) + 240:
+		g._physics_process(1.0 / 60)
+	var goal: float = q.target(q.current(), b.age)
+	check(absf(g.flor.world_x - goal) < 12, "Flor chega ao lugar certo: %d de %d" % [int(g.flor.world_x), int(goal)])
 	print("TAREFAS_V076 ", fails, " falhas")
 	g.queue_free()
 	await process_frame
