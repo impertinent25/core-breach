@@ -42,6 +42,13 @@ A lógica v074 dos seis eventos de contato foi mantida, com a alternância, as e
 
 O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco portátil, além dos disparos de ataque. A lógica de busca de arquivos opcionais locais não autoriza a inclusão de vozes privadas ou de pacotes recebidos sem licença. Mantenha as pastas de efeitos adicionais fora do Git.
 
+## Refino v075 (28/12)
+
+- Bosque em pixel: `tools/bosque_pixel.py` reduz árvores, nuvens e céu a poucos tons com contorno; `scripts/luz_bosque.gdshader` ilumina as árvores em degraus. Rodar o script de novo só a partir dos renders originais (commit 52931b7), nunca em cima da saída.
+- `scripts/bosque.gd`: moedas pelo caminho (`TRAILS`, `ARCS`, `_coin_step`), aviso de luta por capítulo (`FIGHT`), duas ondas a mais na Mansão e uma na Festa. `scripts/bosque_arte.gd`: `_ground_life` enfeita o chão da Ponte e do Lago.
+- `scripts/hud.gd`: na partida a pausa abre curta (`SIMPLE`); "Mais opções" (`MORE`) mostra as linhas de antes. Os índices de `MENU` não mudaram.
+- Teste: `tests/refino_v075.gd`. Desempenho medido com desenho por software, v074 e v075 intercaladas: sem diferença fora do ruído.
+
 ## Próxima revisão
 
 Confira primeiro as mudanças pedidas pelo autor. Não tome resultados automatizados por validação de uso infantil, fluidez de uma campanha inteira ou aprovação em aparelho físico. O verificador opcional de atualizações consulta o canal do projeto e a distribuição exige uma versão própria, além de autorização. Não publique builds nem credenciais por meio desta cópia.
