@@ -348,6 +348,7 @@ func _floor_span(c:CanvasItem,a:float,b:float,ch:int)->void:
 			c.draw_rect(Rect2(dx,y,3+sin(j)*2,1),Color("8adfdb64"))
 	c.draw_rect(Rect2(a,112,b-a,2),Color("352049"))
 	c.draw_rect(Rect2(a,114,b-a,1),Color("79618a"))
+	if ch<2:_ground_life(c,a,b,ch)
 
 	if not timber:
 		for j in range(floori(a/24.),ceili(b/24.)):
@@ -358,6 +359,44 @@ func _floor_span(c:CanvasItem,a:float,b:float,ch:int)->void:
 			c.draw_rect(Rect2(x,112,end-x,2.5),hue)
 			c.draw_rect(Rect2(x,112,end-x,.9),Color("e9dbeb"))
 			c.draw_rect(Rect2(x,115,end-x,1.4),Color("130e31b3"))
+
+## Miudezas no chão de pedra da Ponte e do Lago: musgo, cogumelos, pétalas e poças.
+## Tudo parado ou quase, sorteado pela posição, para o piso não parecer um muro liso.
+func _ground_life(c:CanvasItem,a:float,b:float,ch:int)->void:
+	var moss:=Color("3d8f7a") if ch==0 else Color("7fd6c4")
+	var deep:=Color("1d4a55") if ch==0 else Color("2c7f8a")
+	for j in range(floori(a/29.),ceili(b/29.)):
+		var n:=posmod(j*7919+ch*131,97)
+		var x:=j*29.+n%23
+		if x<a+7. or x>b-7. or not _in(x,12):continue
+		var y:=121.+posmod(n*37,52)
+		var p:=Sheets.snap(Vector2(x,y))
+		match n%6:
+			0,1:
+				c.draw_rect(Rect2(p+Vector2(-4,0),Vector2(9,2)),Color("0f0a2a8c"))
+				_piece(c,COGUMELO,p+Vector2(0,1),7.+n%4)
+			2:
+				for k in 4:
+					var h:=2.+posmod(n+k*3,3)
+					c.draw_rect(Rect2(p+Vector2(k*2-4,-h),Vector2(1,h)),moss if k%2 else deep)
+				c.draw_rect(Rect2(p+Vector2(-5,0),Vector2(10,1)),deep)
+			3:
+				for k in 3:
+					c.draw_rect(Rect2(p+Vector2(k*4-5,posmod(n+k,3)),Vector2(2,1)),PINK if k!=1 else HONEY)
+			4:
+				c.draw_rect(Rect2(p+Vector2(-7,0),Vector2(14,3)),Color("160f2b9e"))
+				c.draw_rect(Rect2(p+Vector2(-6,1),Vector2(12,1)),Color("5a6fb49e"))
+				c.draw_rect(Rect2(p+Vector2(-3+2.*sin(t*.9+j),0),Vector2(4,1)),Color("c8d6ffb0"))
+			5:
+				c.draw_rect(Rect2(p+Vector2(-6,0),Vector2(5,2)),deep)
+				c.draw_rect(Rect2(p+Vector2(-2,-1),Vector2(6,2)),moss)
+				c.draw_rect(Rect2(p+Vector2(3,0),Vector2(4,2)),deep)
+	# Moita escura na beira de baixo: corta a altura da pedra e fecha o quadro.
+	for j in range(floori(a/88.),ceili(b/88.)):
+		var x:=j*88.+44.
+		if x<a+30. or x>b-30. or not _in(x,60):continue
+		_piece(c,FOLHAS,Vector2(x,184),104,Color("8f86cf"),15.+3.*sin(j*2.))
+		if posmod(j,2)==0:_piece(c,FLORES,Vector2(x+9,185),80,Color("e6c8f0"),11.)
 
 func _quay(c:CanvasItem,x:float,d:float)->void:
 	if not _in(x,22):return

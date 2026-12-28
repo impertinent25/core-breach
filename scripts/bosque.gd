@@ -14,6 +14,8 @@ const SONGS:=["bosque_ponte","bosque_lago","bosque_casa","bosque_expresso","bosq
 const PHOTOS:=["Lume fez BU e se escondeu atrás de mim!","O eco espirrou duas vezes.","O relógio dormiu e perdeu a hora."]
 const FLOOR:=150.0
 const ART:=preload("res://scripts/bosque_arte.gd")
+## Aviso de luta de cada capítulo, para a criança não ler sempre a mesma frase.
+const FIGHT:=["Liberte os visitantes!","Acorde os dorminhocos!","Espante o susto deles!","Ajude os passageiros!","Chame todos para a festa!"]
 var art:=ART.new()
 func photo_count()->int:
 	var total:=0
@@ -189,6 +191,36 @@ func _tile(x:float,top:float,moving:bool)->void:
 	Net.fit(p)
 	tiles.append({"x":x,"y":FLOOR-top,"w":84.0,"on":moving,"base":x,"ground":p})
 
+## Fileiras de moedas pelo caminho e por cima das peças de pular: dão o que fazer entre uma luta e outra
+## e enchem o cofrinho da loja. Em chão firme ficam rentes; em arco pedem um pulo.
+const TRAILS:=[
+	[110,690,1010,1400,1990,2300,2700,3300,3600,3900],
+	[130,450,700,1150,1500,2200,2500,3150],
+	[130,700,1450,1950,2450,2950,3330],
+	[130,640,1150,1850,2400,2950,3750],
+	[150,430]]
+const ARCS:=[[],[860,1650,2900],[],[900,2100,3250],[]]
+
+func _coin_trails()->void:
+	for d in g.coins:
+		if is_instance_valid(d.node):d.node.queue_free()
+	g.coins.clear()
+	for x in TRAILS[chapter]:
+		g.add_coins(x,26.0,6.0,5,16.0,0.0)
+	for x in ARCS[chapter]:
+		g.add_coins(x,26.0,20.0,6,13.0,26.0)
+	if chapter==0:
+		for tile in tiles:
+			g.add_coins(tile.x+27.0,26.0,FLOOR-tile.y+14.0,3,15.0,5.0)
+
+func _coin_step()->void:
+	for d in g._sweep(g.coins,Vector2(8,8),10.0,14.0):
+		g.earn(1)
+		g.score+=30
+		g.audio.sfx("moeda",0.08,g.COIN_DB)
+		if g.fx.size()<g.FX_BUDGET:
+			g._add_fx("fx_star",d["at"].x,d["at"].y,500,{"fps":8.0,"life":0.35,"vy":-40.0})
+
 func clean()->void:
 	g.dupla.cancel()
 	g.hazards_off()
@@ -295,7 +327,7 @@ func enter(id:int)->void:
 				var item:=_prop(["chest","clock","bed","clock","bed","chest"][i],x,tiles[i].y,44)
 				item.shake=true
 				_prop(["bed","chest","clock","bed","clock","bed"][i],x+127,FLOOR,44).on=true
-			waves=[[3180,"pisca","rodaranha","caramelo"]]
+			waves=[[1150,"suspiro","mordeficha"],[2150,"bocejo","rodinha","pisca"],[3180,"pisca","rodaranha","caramelo"]]
 		3:
 			for x in [270,810,1310,1720,2280,2830,3400]:
 				_prop("lever",x)
@@ -306,10 +338,11 @@ func enter(id:int)->void:
 			_prop("jar",810,FLOOR,40)
 			_prop("lamp",751)
 			_prop("lamp",948)
-			waves=[[290,"mordeficha","pisca"]]
+			waves=[[290,"mordeficha","pisca"],[560,"rodinha","caramelo"]]
 	if chapter<3 and not (int(Save.data.bosque.retratos)&(1<<chapter)):
 		_prop("photo",[1090,819,1090][id],95)
 	_prop("gate",width-55,FLOOR,44)
+	_coin_trails()
 	g._store_forest_gear()
 	Save.data.bosque.at=chapter
 	Save.store()
@@ -403,7 +436,7 @@ func _battle(kinds:Array)->void:
 
 func _waves()->bool:
 	if g.locked and not g.enemies.is_empty():
-		hint="Liberte os visitantes!"
+		hint=FIGHT[chapter]
 		return true
 	if g.locked:
 		g.locked=false
@@ -736,6 +769,7 @@ func step(dt:float)->void:
 	_chat(dt)
 	barrier=width-20
 	if p.dead or p.gone:return
+	_coin_step()
 	if chapter==0:_bridge(p)
 	_danger(p,dt)
 	var fighting:=_waves()
@@ -746,7 +780,7 @@ func step(dt:float)->void:
 			3:_train(p,dt)
 			4:_umbrella(p,dt)
 	elif chapter==0:
-		hint="Liberte os visitantes!"
+		hint=FIGHT[chapter]
 	p.world_x=minf(p.world_x,barrier)
 	for obj in props:
 		if obj.kind=="photo" and not obj.on and absf(p.world_x-obj.x)<18 and p.ground+p.height>25:
