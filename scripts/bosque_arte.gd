@@ -591,6 +591,101 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int,prop_id:int)->void:
 	if not on and (kind not in HOME or shake):
 		_star(c,base-Vector2(.3*w,w+4+pulse*2),HONEY,2.0)
 
+## Brincadeiras do caminho (scripts/bosque_tarefas.gd). Tudo o que flutua tem sombra no piso.
+const TAREFA:=300
+func _tasks(c:CanvasItem,b)->void:
+	var q=b.tarefas
+	for s in q.spots:
+		if not _in(s.x,90):continue
+		var live:bool=not s.done and q.index==s.n
+		var pop:float=s.flash*2.
+		match s.kind:
+			"vagalume":
+				var base:=Vector2(s.x,b.FLOOR)
+				_shadow(c,base,22)
+				if s.done:_glow(c,base-Vector2(0,17),24,HONEY)
+				_pic(c,_obj(1 if s.done else 0),base+Vector2(0,3),30,Color.WHITE if s.done else Color("d6c8f2"))
+				for i in 3:
+					if s.bits[i]:
+						var a:float=t*2.4+i*TAU/3.
+						_star(c,base+Vector2(11*cos(a),-17+5*sin(a)),HONEY,1.2)
+						continue
+					var fly:Vector2=q.firefly(s,i,t)
+					var at:=Vector2(fly.x,b.FLOOR-fly.y)
+					Ar.glow(c,Vector2(fly.x,b.FLOOR),Vector2(7,2.5),Color("0e062890"))
+					_glow(c,at,13+2*sin(t*5+i),HONEY if live else Color("8c84b8"))
+					var o:=Sheets.snap(at)
+					var flap:float=float(int(t*9+i)%2)
+					for side in [-1,1]:
+						c.draw_rect(Rect2(o+Vector2(side*4-1,-3-flap),Vector2(3,2)),Color("d7f6ffc8"))
+					c.draw_rect(Rect2(o-Vector2(3,2),Vector2(7,6)),INK)
+					c.draw_rect(Rect2(o-Vector2(2,1),Vector2(5,2)),Color("5b3a7a"))
+					c.draw_rect(Rect2(o-Vector2(2,-1),Vector2(5,2)),HONEY if live else Color("b7a9d8"))
+					c.draw_rect(Rect2(o-Vector2(1,-1),Vector2(2,1)),MILK)
+					if live and int(t*3+i)%2==0:_star(c,at+Vector2(6,-6),MILK,1.)
+			"flor":
+				for i in 3:
+					var base:=Vector2(q.bit_x(s,i),b.FLOOR+3)
+					var open:bool=s.bits[i]
+					var hot:bool=live and q.lit(s)==i
+					if hot:_glow(c,base-Vector2(0,5),15+2*sin(t*5),HONEY)
+					elif open:_glow(c,base-Vector2(0,5),11,MINT)
+					_piece(c,LIRIO,base,32.,Color.WHITE if open or hot else Color("8f86bd"))
+					if open:_star(c,base-Vector2(0,13+pop*3),PINK,2.)
+					if hot:
+						var y:float=base.y-25-absf(sin(t*4))*5
+						c.draw_colored_polygon(PackedVector2Array([Sheets.snap(Vector2(base.x-5,y)),Sheets.snap(Vector2(base.x+5,y)),Sheets.snap(Vector2(base.x,y+6))]),HONEY)
+			"retrato":
+				for i in 3:
+					var x:float=q.bit_x(s,i)
+					var laugh:bool=s.done or (live and q.RIGHT[s.n]==i)
+					var bob:float=roundf(sin(t*7)*1.5) if laugh else 0.
+					if q.wrong>0 and s.miss==i:x+=roundf(sin(t*40)*1.5)
+					var base:=Vector2(x,b.FLOOR)
+					_shadow(c,base,22)
+					for side in [-1,1]:
+						c.draw_line(base+Vector2(side*9,0),base+Vector2(side*3,-24),INK,3)
+						c.draw_line(base+Vector2(side*9,0),base+Vector2(side*3,-24),Color("9a5a3c"),1)
+					var frame:=Rect2(Sheets.snap(Vector2(x-12,b.FLOOR-52+bob)),Vector2(24,30))
+					if laugh:_glow(c,frame.get_center(),17,HONEY if not s.done else MINT)
+					c.draw_rect(frame.grow(2),INK)
+					c.draw_rect(frame.grow(1),Color("d99a4e"))
+					c.draw_rect(frame,Color("3a1d4c"))
+					_ghost(c,Vector2(x,frame.end.y-1),s.n+i,laugh,25,-1,0.,Color.WHITE if laugh else Color("c7a6cf"))
+					if laugh and int(t*3)%2==0:_star(c,Vector2(x+9,frame.position.y-4),HONEY,1.5)
+			"apito":
+				var pull:float=roundf(pop*7)
+				var knob:=Vector2(s.x,b.FLOOR-47+pull)
+				Ar.glow(c,Vector2(s.x,b.FLOOR),Vector2(9,3),Color("0e062890"))
+				c.draw_line(Vector2(s.x,top-6),knob,INK,3)
+				c.draw_line(Vector2(s.x,top-6),knob,Color("e0b25a"),1)
+				if live:_glow(c,knob,10+sin(t*5),HONEY)
+				c.draw_rect(Rect2(Sheets.snap(knob)-Vector2(5,0),Vector2(11,8)),INK)
+				c.draw_rect(Rect2(Sheets.snap(knob)-Vector2(4,-1),Vector2(9,6)),Color("e8574f") if not s.done else MINT)
+				c.draw_rect(Rect2(Sheets.snap(knob)-Vector2(3,-2),Vector2(3,2)),MILK)
+				for i in 3:
+					_star(c,Vector2(s.x-10+i*10,b.FLOOR-62),HONEY if i<s.got else Color("a99be0"),1.5)
+				if s.flash>0:
+					for j in 3:
+						_piece(c,Rect2(836,520,154,118),Vector2(s.x-14+j*14,top+18+j%2*6-(.5-s.flash)*14),22+j*4,Color("f3e6ffb0"))
+			"amigo":
+				if s.done:continue
+				var base:=Vector2(s.x,b.FLOOR)
+				var k:float=clampf(s.near/1.1,0.,1.)
+				_shadow(c,base,34)
+				_ghost(c,base+Vector2(0,-8-10*k-2*sin(t*3)),s.n,k>.5,27,TAREFA+s.n,_follow(s.x),Color("d9c8ff"))
+				_piece(c,FOLHAS,base+Vector2(0,4),50.)
+				if live:
+					_star(c,base-Vector2(0,44+2*sin(t*4)),PINK,2.)
+					if k>0:
+						c.draw_rect(Rect2(Sheets.snap(base-Vector2(13,39)),Vector2(26,5)),INK)
+						c.draw_rect(Rect2(Sheets.snap(base-Vector2(12,38)),Vector2(24*k,3)),PINK)
+	for f in q.line:
+		if not _in(f.x,30):continue
+		var pos:=Vector2(f.x,b.FLOOR-9-3*sin(t*3+f.i))
+		_shadow(c,Vector2(f.x,b.FLOOR),18)
+		_ghost(c,pos,f.style,true,25,TAREFA+10+f.i,_follow(f.x),Color("e6dcff"))
+
 func _bridge(c:CanvasItem,b)->void:
 	if b.chapter==0:
 		# Varal alto com catenária. Base: rede e margem reais da travessia.
@@ -714,6 +809,7 @@ func bank(c:Node2D,b)->void:
 		if ch==4 and b.exposed and o.kind=="jar":
 			_glow(c,Vector2(o.x,o.y-20),27,HONEY)
 			_pic(c,CHARM,Vector2(o.x,o.y-30+2*sin(t*5)),27)
+	_tasks(c,b)
 	if b.echo.is_finite():
 		_glow(c,b.echo-Vector2(0,13),20,MINT)
 		echo_trail.draw(c,t,Ar.CYAN,37)

@@ -23,6 +23,8 @@ func prepare(slot:int,wolf:bool)->Dictionary:
 	# As moedas do caminho dariam vida extra no meio das medições de pouso.
 	for d in g.coins:d.node.queue_free()
 	g.coins.clear()
+	# As paradas de brincar (v076) seguram o caminho; aqui só os lençóis são medidos.
+	b.tarefas.index=3
 	b.pair=slot/3
 	b.wave_i=b.pair*2
 	b.checkpoint=b.gaps[b.pair].x-54.

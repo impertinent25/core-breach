@@ -49,6 +49,12 @@ O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco po
 - `scripts/hud.gd`: na partida a pausa abre curta (`SIMPLE`); "Mais opções" (`MORE`) mostra as linhas de antes. Os índices de `MENU` não mudaram.
 - Teste: `tests/refino_v075.gd`. Desempenho medido com desenho por software, v074 e v075 intercaladas: sem diferença fora do ruído.
 
+## Brincadeiras do caminho v076 (28/12)
+
+- `scripts/bosque_tarefas.gd`: três paradas por capítulo do Bosque, cada capítulo com um jeito de brincar (Ponte: pular e pegar vaga-lumes; Lago: pular na flor que brilha; Mansão: bater no retrato que ri; Expresso: pular e puxar o apito; Festa: ficar perto do amigo tímido, que entra na fila). A parada segura o caminho (`barrier`) e o portal espera por `tarefas.done()`. Perto do apito as sombras do trem não nascem (`busy`).
+- Desenho em `scripts/bosque_arte.gd` (`_tasks`). Posições em `SPOTS`: ao mudar ondas ou peças de um capítulo, confira que nenhuma luta começa dentro de uma parada.
+- O robô de `tests/bosque_v032.gd` resolve as paradas (`_task`) e fecha o Bosque em cerca de 5 minutos (antes 4). Teste das regras: `tests/tarefas_v076.gd`. Testes que teleportam a dupla pelo capítulo devem pôr `b.tarefas.index=3`.
+
 ## Próxima revisão
 
 Confira primeiro as mudanças pedidas pelo autor. Não tome resultados automatizados por validação de uso infantil, fluidez de uma campanha inteira ou aprovação em aparelho físico. O verificador opcional de atualizações consulta o canal do projeto e a distribuição exige uma versão própria, além de autorização. Não publique builds nem credenciais por meio desta cópia.

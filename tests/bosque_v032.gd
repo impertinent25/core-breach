@@ -15,6 +15,37 @@ func _steer(x:float,z:=26.0)->void:
 	if absf(delta.y)<4:delta.y=0
 	pad.dir=delta.sign()
 
+## Brincadeiras do caminho (v076): o robô resolve a parada quando chega nela.
+func _task()->bool:
+	var q=b.tarefas
+	if q.done():return false
+	var s:Dictionary=q.current()
+	if p.world_x<s.x-70:return false
+	var grounded:bool=p.height<=0
+	match s.kind:
+		"vagalume":
+			var i:int=s.bits.find(false)
+			var x:float=q.firefly(s,i,b.age).x
+			_steer(x)
+			pad.jump=grounded and absf(p.world_x-x)<9
+		"flor":
+			var x:float=q.bit_x(s,q.lit(s))
+			_steer(x)
+			pad.jump=grounded and absf(p.world_x-x)<5 and absf(p.vel.x)<8
+		"retrato":
+			var x:float=q.bit_x(s,q.RIGHT[s.n])-16
+			_steer(x)
+			if absf(p.world_x-x)<5:
+				pad.dir.x=1.0 if p.facing<0 else 0.0
+				pad.attack=frame%9==0
+		"apito":
+			_steer(s.x)
+			pad.jump=grounded and absf(p.world_x-s.x)<8 and absf(p.vel.x)<8
+		"amigo":
+			_steer(s.x)
+	pad.run=false
+	return true
+
 func drive()->void:
 	pad.run=true
 	pad.jump=false
@@ -35,6 +66,8 @@ func drive()->void:
 				pad.dir.x=signf(dx) if p.facing*dx<0 else 0.0
 				pad.attack=frame%7==0
 				pad.jump=e.height>30 and p.height<=0
+	elif _task():
+		pass
 	elif b.chapter==0:
 		if b.pair>=3:return
 		var shift:float=b.gaps[b.pair].x-260

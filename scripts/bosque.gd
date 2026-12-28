@@ -80,6 +80,7 @@ var waves:Array=[]
 var barrier:=INF
 const Net := preload("res://scripts/rede.gd")
 var net := Net.new()
+var tarefas:=preload("res://scripts/bosque_tarefas.gd").new()
 var checkpoint:=60.0
 var left:=0.0
 var next_risk:=0.0
@@ -343,6 +344,7 @@ func enter(id:int)->void:
 		_prop("photo",[1090,819,1090][id],95)
 	_prop("gate",width-55,FLOOR,44)
 	_coin_trails()
+	tarefas.setup(id)
 	g._store_forest_gear()
 	Save.data.bosque.at=chapter
 	Save.store()
@@ -550,7 +552,7 @@ func _danger(p:Player,dt:float)->void:
 
 func _train(p:Player,dt:float)->void:
 	next_risk-=dt
-	if next_risk<=0 and not g.locked:
+	if next_risk<=0 and not g.locked and not tarefas.busy(p):
 		next_risk=3.9 if Settings.relaxed else 2.65
 		_risk(p.world_x+42,64 if other else 43)
 	if pair>=7:
@@ -781,6 +783,8 @@ func step(dt:float)->void:
 			4:_umbrella(p,dt)
 	elif chapter==0:
 		hint=FIGHT[chapter]
+	if not fighting:tarefas.step(self,p,dt)
+	barrier=minf(barrier,tarefas.barrier())
 	p.world_x=minf(p.world_x,barrier)
 	for obj in props:
 		if obj.kind=="photo" and not obj.on and absf(p.world_x-obj.x)<18 and p.ground+p.height>25:
@@ -789,7 +793,7 @@ func step(dt:float)->void:
 			say("Lume",PHOTOS[chapter])
 			Save.store()
 	var gate:=props.back() as Dictionary
-	gate.on=solved and not g.locked and wave_i==waves.size()
+	gate.on=solved and not g.locked and wave_i==waves.size() and tarefas.done()
 	if gate.on:
 		hint="Portal para " + ["o Lago","a Mansão","o Expresso","a Festa"][chapter] if chapter<4 else "Entre no portal"
 		if p.world_x>=gate.x-14 and p.height<=0 and not g.amizade.active and not g.dupla.active:
