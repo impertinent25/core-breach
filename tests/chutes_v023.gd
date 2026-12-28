@@ -98,8 +98,8 @@ func run() -> void:
 			target.sync_view()
 			seen.clear()
 			p.attack_started.connect(func(a):seen.append(a.anim))
-			var card := Node2D.new()
 			if film:
+				var card := Node2D.new()
 				g.hud.get_parent().add_child(card)
 				card.draw.connect(func():
 					var how := ("Pulo   J  J  K" if k_finish else "Pulo   J  J  J") if air else (("Baixo  " if low else "Cima   ") + (" J  J  J  J" if wanted==4 else " J  J  J"))
@@ -118,7 +118,7 @@ func run() -> void:
 						view.save_png(saved.path_join("%04d.png"%n))
 						n+=1
 				if p.attack_active() and Player.Chutes.DATA.has(p.anim):
-					check(p.body.hframes==6 and p.body.vframes==4,"grade")
+					check(p.body.hframes==6 and p.body.vframes==6,"grade")
 					if photos and not film and not snaps.has(p.anim):
 						snaps[p.anim]=true
 						await process_frame

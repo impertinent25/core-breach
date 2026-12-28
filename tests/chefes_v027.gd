@@ -172,6 +172,7 @@ func check_transition(phase:int)->void:
 			g.coracao.pad={"attack":true,"strong":true}
 			g.coracao.tick(DT)
 			expect(g.coracao.step=="espirro","ataque duplo")
+			expect(g.restaurado(4),"restauro após golpe duplo")
 			for t in 152:
 				g.coracao.tick(DT)
 			expect(g.coracao.step=="onda","onda final")

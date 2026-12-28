@@ -3,14 +3,14 @@ extends RefCounted
 ## O mapa tem progressão própria para nunca sobrescrever a partida do parque.
 const NAMES:=["A ponte dos lençóis","O lago que imita","A mansão sonâmbula","O expresso de papel","A festa do escuro"]
 const OPENING:=[
-	["Isis","Cadê sua sombra, Flor? Olha as pegadas!"],
+	["Lume","Sou Lume! Vi a sombra da Flor. Acenda a ponte!"],
 	["Lume","O lago imita cada salto. Ouça os sinos!"],
 	["Isis","O quarto saiu do lugar! Quem está rindo?"],
 	["Lume","Este trem viaja entre a noite e o dia."],
 	["Guarda-Chuva","Guardei as sombras. Elas têm medo de mim?"]
 ]
 const WIDTHS:=[4060.0,3520.0,3550.0,4010.0,1030.0]
-const SONGS:=["area_achados","area2_calda","area3_espelhos","musica_final","area4_torre"]
+const SONGS:=["bosque_ponte","bosque_lago","bosque_casa","bosque_expresso","bosque_festa"]
 const PHOTOS:=["Lume fez BU e se escondeu atrás de mim!","O eco espirrou duas vezes.","O relógio dormiu e perdeu a hora."]
 const FLOOR:=150.0
 const ART:=preload("res://scripts/bosque_arte.gd")
@@ -32,6 +32,36 @@ var tiles:Array[Dictionary]=[]
 var risks:Array[Dictionary]=[]
 var shade:=Vector2.INF
 var friend:=Vector2.INF
+var friend_node:Node2D
+var friend_z:=26.0
+var friend_altitude:=61.0
+var friend_size:=33.0
+var friend_yaw:=0.0
+var friend_pose:=-1
+var _flight_velocity:=Vector2.ZERO
+var _pose_until:=0.0
+var _from_x:=0.0
+var _to_x:=0.0
+var _leg_age:=0.0
+var _leg_duration:=0.0
+var _leg:=0
+var _returning:=false
+enum Flight { CROSS, EIGHT, DIVE, WEAVE, PEEK, SPIN, STARTLE }
+var friend_move:=-1
+var friend_gesture:=-1
+var _moves:Array[int]=[]
+var _flight_rng:=RandomNumberGenerator.new()
+var quip:=""
+var quip_time:=0.0
+var next_quip:=6.0
+var _quip_index:=[0,0,0,0,0]
+const QUIPS:=[
+	["Bu! Ops, era eu!","Lençol com cócegas!","Cadê meus pés?","Vento no laço!"],
+	["Meu eco faz bu!","Peixe tem soluço?","Molhei meu bu!","Meu reflexo piscou!"],
+	["A cama roncou!","O baú espirrou!","Bu de pijama!","O relógio bocejou!"],
+	["Piuí! Ou buuí?","Cadê meu bilhete?","Janela ou nuvem?","Próxima parada... Bu!"],
+	["Bu de festa!","Balão sem fio!","Meu laço dança!","Quem soprou a lua?"]
+]
 var echo:=Vector2.INF
 var other:=false
 var exposed:=false
@@ -46,6 +76,8 @@ var solved:=false
 var wave_i:=0
 var waves:Array=[]
 var barrier:=INF
+const Net := preload("res://scripts/rede.gd")
+var net := Net.new()
 var checkpoint:=60.0
 var left:=0.0
 var next_risk:=0.0
@@ -61,13 +93,16 @@ var strikes:=0
 var exposed_for:=0.0
 var finish_time:=0.0
 var page:=0
+var credits:=preload("res://scripts/creditos.gd").new()
 var next_page:=false
 var reunited:=false
 var back:Node2D
+var river:Node2D
+var bank:Node2D
 var front:Node2D
 
 func start(game,id:int)->void:
-	if active or game.mode!=0 or id<0 or id>=int(Save.data.bosque.aberto):
+	if active or game.mode!=0 or id<0 or id>=5 or (id>=int(Save.data.bosque.aberto) and not game.visiting):
 		return
 	g=game
 	active=true
@@ -75,6 +110,7 @@ func start(game,id:int)->void:
 	g.cinema.discard()
 	g.show_stage("jogo")
 	g._set_mode(g.Mode.PLAY)
+	g._restore_bag(Save.data.forest_run)
 	g._recover_gear()
 	g.props.clear()
 	g.stars.clear()
@@ -93,12 +129,32 @@ func start(game,id:int)->void:
 	front.z_index=340
 	g.world.add_child(back)
 	g.world.add_child(front)
+	# O espelho lê o céu e a vegetação antes de desenhar chão, atores e HUD.
+	river=Node2D.new()
+	bank=Node2D.new()
+	back.add_child(river)
+	back.add_child(bank)
+	friend_node=Node2D.new()
+	back.add_child(friend_node)
+	friend_node.draw.connect(_draw_friend)
+	art.setup(back,river,bank)
 	back.draw.connect(_background)
+	river.draw.connect(_reflection)
+	bank.draw.connect(_bank)
 	front.draw.connect(_overlay)
 	enter(id)
 
 func _background()->void:
 	art.draw(back,self)
+
+func _reflection()->void:
+	art.reflection(river,self)
+
+func _draw_friend()->void:
+	art.draw_friend(friend_node,self)
+
+func _bank()->void:
+	art.bank(bank,self)
 
 func _overlay()->void:
 	art.overlay(front,self)
@@ -130,6 +186,7 @@ func _surface(x:float,w:float,top:float,on:bool)->Dictionary:
 
 func _tile(x:float,top:float,moving:bool)->void:
 	var p:=_surface(x,84,top,moving)
+	Net.fit(p)
 	tiles.append({"x":x,"y":FLOOR-top,"w":84.0,"on":moving,"base":x,"ground":p})
 
 func clean()->void:
@@ -172,6 +229,7 @@ func enter(id:int)->void:
 	ending=false
 	exposed_for=0.0
 	checkpoint=60
+	net=Net.new()
 	left=0
 	phase_reset()
 	g.mode_t=0
@@ -196,6 +254,13 @@ func enter(id:int)->void:
 	hint=""
 	shade=Vector2.INF
 	friend=Vector2.INF
+	_leg=0
+	_flight_rng.seed=1143+chapter*71+_quip_index[chapter]
+	_moves.clear()
+	friend_move=-1
+	quip=""
+	quip_time=0
+	next_quip=6.0+.38*chapter
 	echo=Vector2.INF
 	wave_i=0
 	pair=0
@@ -213,6 +278,8 @@ func enter(id:int)->void:
 					_tile(gap.x+32+i*126,top,false)
 				bank=gap.y
 			_surface(bank,width-bank+40,0,true)
+			net.anchor=Terrain.under(60.,26.,0.)
+			net.offset=60.-net.anchor.x
 			waves=[[800,"mordeficha","bocejo"],[1130,"rodinha","pisca"],
 				[2110,"rodaranha","caramelo"],[2460,"suspiro","mordeficha","bocejo"],
 				[3420,"rodinha","mordeficha"],[3760,"caramelo","pirulito","pisca"]]
@@ -243,6 +310,7 @@ func enter(id:int)->void:
 	if chapter<3 and not (int(Save.data.bosque.retratos)&(1<<chapter)):
 		_prop("photo",[1090,819,1090][id],95)
 	_prop("gate",width-55,FLOOR,44)
+	g._store_forest_gear()
 	Save.data.bosque.at=chapter
 	Save.store()
 	say(OPENING[id][0],OPENING[id][1])
@@ -278,7 +346,15 @@ func before(dt:float)->void:
 	together=maxf(0,together-dt)
 	pulse=maxf(0,pulse-dt)
 	last_light=maxf(0,last_light-dt)
-	if chapter==2:
+	# Mova o tecido antes de Terrain.carry. O desenho e os pés usam o mesmo passo.
+	if chapter==0 and props[1].on:
+		for i in range(3,6):
+			var tile:=tiles[i]
+			var x:float=tile.base+sin(age*1.7)*9
+			tile.ground.dx=x-tile.x
+			tile.ground.x=x
+			tile.x=x
+	elif chapter==2:
 		for i in tiles.size():
 			var tile:=tiles[i]
 			var x:float=tile.base+sin(age*(1.25+i*.18)+i*2)*47
@@ -292,12 +368,27 @@ func camera(dt:float)->void:
 	var target:=clampf(p.world_x-116,left,width-320)
 	if g.locked:target=g.cam_x
 	g.cam_x=move_toward(g.cam_x,target,dt*260)
-	g.refresh_framing()
-	g.world.position=Vector2(-g.cam_x,0)
+	g.refresh_framing(width)
+	var win:Window=g.get_window()
+	var pixels:=win.get_stretch_transform().get_scale() if win.content_scale_mode==Window.CONTENT_SCALE_MODE_CANVAS_ITEMS else Vector2.ONE
+	g.world.transform=Transform2D(0.0,g._pixel_origin(Vector2(-g.cam_x,0),pixels))
 
 func update_nodes()->void:
 	art.sample_trails(self)
+	friend_node.z_index=int(Actor.FRONT_Y-friend_z*Actor.DEPTH)
+	# Na entrada a física pode avançar oito vezes antes da mesma imagem.
+	# Amostrar todas as posições, mas desenhar apenas a última delas.
+	if Engine.is_in_physics_frame():
+		var frame:Signal=g.get_tree().process_frame
+		if not frame.is_connected(_redraw):frame.connect(_redraw,CONNECT_ONE_SHOT)
+	else:_redraw()
+
+func _redraw()->void:
+	if not is_instance_valid(back) or not back.is_inside_tree():return
 	back.queue_redraw()
+	river.queue_redraw()
+	bank.queue_redraw()
+	friend_node.queue_redraw()
 	front.queue_redraw()
 
 func _battle(kinds:Array)->void:
@@ -338,6 +429,8 @@ func _success(obj:Dictionary)->void:
 	if obj.kind!="photo":checkpoint=g.player.world_x
 
 func _bridge(p:Player)->void:
+	net.observe(g,p)
+	if net.duration>0.:return
 	if pair>=gaps.size():
 		solved=true
 		hint="Siga as pegadas"
@@ -358,28 +451,11 @@ func _bridge(p:Player)->void:
 			var tile:=tiles[pair*3+i]
 			tile.on=last_light<1.7-0.31*i
 			tile.ground.on=tile.on
-			if pair==1:
-				var x:float=tile.base+sin(age*1.7)*9
-				tile.ground.dx=x-tile.x
-				tile.ground.x=x
-				tile.x=x
 		hint="Pule nos lençóis!"
-	if p.world_x>=gap.y+5 and p.ground>=0:
+	if lamp.on and p.world_x>=gap.y+5 and p.ground==0 and p.height<=0 and p.plat!=null:
 		checkpoint=gap.y+28
 		pair+=1
 		say(["Lume","Isis","Lume"][pair-1],["Eu tenho medo do escuro. Fica comigo?","Claro! É a sombra da Flor lá no vidro!","Eu vi quem a levou. Rápido, para o lago!"][pair-1])
-	if p.ground+p.height< -15:
-		p.world_x=checkpoint
-		g.cam_x=maxf(0,checkpoint-116)
-		p.ground=0
-		p.height=8
-		p.vy=142
-		p.vel=Vector2.ZERO
-		p.plat=null
-		p.set_state(Actor.State.JUMP,"jump")
-		p.air_used=false
-		g.audio.sfx("pouso")
-		say("Lume","A rede fez cócegas! Tente de novo.",2)
 
 func _lake(p:Player,dt:float)->void:
 	record.append(Vector2(p.world_x,p.feet_y()-p.height))
@@ -450,7 +526,7 @@ func _train(p:Player,dt:float)->void:
 		return
 	var lever:=props[pair]
 	barrier=lever.x+66
-	hint="Pule o X e bata na alavanca"
+	hint="Pule a sombra e bata na alavanca"
 	if other:hint="Salte e bata na alavanca"
 	if _lit(lever) and (not other or p.height>4 or pulse>0):
 		_success(lever)
@@ -514,9 +590,150 @@ func _umbrella(p:Player,dt:float)->void:
 		pulse=0
 		say("Lume","O fecho apareceu! Acerte o vidro!",1.8)
 
+# Baralho privado para que um gesto não mude encontros ou recompensas.
+func _next_move()->int:
+	if _moves.is_empty():
+		for i in Flight.size():
+			_moves.insert(_flight_rng.randi_range(0,i),i)
+		if _moves.back()==friend_move:
+			_moves.push_front(_moves.pop_back())
+	return _moves.pop_back()
+
+# Duas poses com passagem pela intermediária na entrada e na saída.
+func _gesture(row:int,u:float)->int:
+	if u<=0 or u>=1:return -1
+	return row+int(u>.26 and u<.74)
+
+# O enquadramento só escolhe a próxima parada. Cada arco fica preso
+# ao cenário, mesmo que a câmera ou a dupla invertam a marcha.
+func _route(lo:float,span:float)->void:
+	_from_x=friend.x
+	_returning=friend.x<lo-48 or friend.x>lo+span+48
+	var dest:float=[.77,.27,.63,.16,.84,.4][(_leg+2*chapter)%6]
+	if absf(lo+span*dest-_from_x)<span*.22:
+		dest=.82 if _from_x<lo+span*.5 else .18
+	_to_x=lo+span*dest
+	var distance:=absf(_to_x-_from_x)
+	_leg_duration=clampf(distance/68,1.85,3.4)
+	if not _returning:
+		friend_move=_next_move()
+		_leg_duration+=[.1,2.25,.58,.78,1.18,.42,.91][friend_move]
+	_leg_age=0
+	_leg+=1
+
+func _fly(lo:float,span:float,dt:float)->void:
+	if dt<=0:return
+	if not friend.is_finite():
+		friend=Vector2(lo+span*(.2+.045*chapter),76)
+		friend_z=26
+		friend_size=33
+		friend_yaw=.8
+		friend_pose=-1
+		_pose_until=age
+		_flight_velocity=Vector2.ZERO
+		_route(lo,span)
+	var last:=Vector2(friend.x,friend_z)
+	_leg_age+=dt
+	var pause:=_leg_age-_leg_duration
+	var outside:=friend.x<lo-48 or friend.x>lo+span+48
+	if outside and (_to_x<lo or _to_x>lo+span):
+		_route(lo,span)
+	elif pause>.62+.25*(_leg%3) and quip_time<=0:
+		_route(lo,span)
+	var u:=minf(1,_leg_age/_leg_duration)
+	var phase:=age*(1.35+.08*chapter)+chapter*1.9
+	var x:=lerpf(_from_x,_to_x,smoothstep(0,1,u))
+	var z:=26+18*sin(phase)+4*sin(phase*2.31)
+	var arc:=0.0
+	var yaw:=INF
+	var side:=signf(_to_x-_from_x)
+	var envelope:=sin(PI*u)**2
+	friend_gesture=-1
+	if not _returning:
+		match friend_move:
+			Flight.EIGHT:
+				# Duas alças que se cruzam no espaço X/Z.
+				var loop:=smoothstep(.19,.81,u)*TAU
+				var progress:=.5*(smoothstep(0,.21,u)+smoothstep(.79,1,u))
+				x=lerpf(_from_x,_to_x,progress)+side*36*sin(loop)
+				z=lerpf(z,26+19*sin(loop*2),smoothstep(0,.2,u)*smoothstep(0,.2,1-u))
+				arc=5*(1-cos(loop))
+			Flight.DIVE:
+				arc=22*sin(TAU*(u+.24))*envelope
+				z=lerpf(z,9,envelope)
+			Flight.WEAVE:
+				z=lerpf(z,26+21*sin(3*TAU*u),smoothstep(0,.16,u)*smoothstep(0,.16,1-u))
+				arc=6*envelope*cos(3*TAU*u)
+			Flight.PEEK:
+				x=lerpf(_from_x,_to_x,.42*smoothstep(0,.34,u)+.58*smoothstep(.63,1,u))
+				arc=-13*envelope
+				friend_gesture=_gesture(0,(u-.24)/.46)
+				if friend_gesture>=0:yaw=-side*.8
+			Flight.SPIN:
+				arc=12*envelope
+				friend_gesture=_gesture(6,(u-.16)/.68)
+				if friend_gesture>=0:yaw=wrapf(side*(2+8*smoothstep(.16,.84,u)),-4,4)
+			Flight.STARTLE:
+				var jump:=smoothstep(.32,.46,u)*smoothstep(.25,.57,1-u)
+				x-=side*jump*24
+				arc=jump*23
+				friend_gesture=_gesture(2,(u-.25)/.45)
+				if friend_gesture>=0:yaw=0
+		if quip_time>0:
+			friend_gesture=_gesture(4,(2.4-quip_time)/1.4)
+			arc+=1.7*sin(quip_time*13)
+	# Mantenha um retorno contínuo se o jogador atravessou várias telas.
+	if _returning:
+		x=_to_x
+		if absf(x-last.x)>34:_leg_age=0
+		else:
+			x=lerpf(last.x,_to_x,1-exp(-dt*5.4))
+			_leg_age=_leg_duration-minf(.6,absf(last.x-_to_x)/60)
+			if absf(x-_to_x)<.5:_returning=false
+	var next:=last.move_toward(Vector2(x,z),dt*182)
+	var velocity:=(next-last)/dt
+	var slowing:=_flight_velocity.length()-velocity.length()
+	_flight_velocity=_flight_velocity.lerp(velocity,1-exp(-dt*14))
+	if _flight_velocity.length()>5:
+		friend_yaw=atan2(_flight_velocity.x,-_flight_velocity.y)*4/PI
+	if is_finite(yaw):friend_yaw=yaw
+	if u>.98:
+		friend_yaw=0.0 if quip_time>0 else -signf(_to_x-_from_x)*1.1
+	if age>=_pose_until:
+		var pose:=-1
+		if u<.98:
+			if slowing>6 or u>.79:pose=1
+			elif velocity.length()>30:pose=0
+		if friend_pose!=pose:
+			friend_pose=-1 if friend_pose>=0 else pose
+			_pose_until=age+(.10 if friend_pose<0 else .18)
+	friend_z=next.y
+	var floor_y:=Actor.FRONT_Y-friend_z*Actor.DEPTH
+	var lift:=72.0+arc+7*sin(phase*1.72)+6*sin(PI*u)+2*cos(age*3.6)
+	var ty:=clampf(floor_y-lift,53,89 if chapter==0 else 100)
+	friend=Vector2(next.x,lerpf(friend.y,ty,1-exp(-dt*10)))
+	friend_altitude=floor_y-friend.y
+	var size:=33+(26-friend_z)*.17
+	if absf(size-friend_size)>.72:friend_size=roundf(size)
+
+func _chat(dt:float)->void:
+	quip_time=maxf(0,quip_time-dt)
+	if speech>0 or hug>0 or together>0 or ending or not risks.is_empty() or g.locked or exposed:
+		quip_time=0
+		return
+	if age<next_quip or _leg_age<_leg_duration:return
+	var x:float=friend.x-g.cam_x-g.view_left
+	if x<60 or x>g.view_right-g.view_left-60:return
+	var i:int=_quip_index[chapter]
+	quip=QUIPS[chapter][i]
+	_quip_index[chapter]=(i+1)%QUIPS[chapter].size()
+	quip_time=2.4
+	next_quip=age+15+posmod(i*3+chapter,6)
+
 func step(dt:float)->void:
 	var p:Player=g.player
-	friend=Vector2(p.world_x-30,p.feet_y()-61+3*sin(age*3))
+	_fly(g.cam_x+g.view_left,g.view_right-g.view_left,dt)
+	_chat(dt)
 	barrier=width-20
 	if p.dead or p.gone:return
 	if chapter==0:_bridge(p)
@@ -540,11 +757,12 @@ func step(dt:float)->void:
 	var gate:=props.back() as Dictionary
 	gate.on=solved and not g.locked and wave_i==waves.size()
 	if gate.on:
-		hint="Entre no portal"
+		hint="Portal para " + ["o Lago","a Mansão","o Expresso","a Festa"][chapter] if chapter<4 else "Entre no portal"
 		if p.world_x>=gate.x-14 and p.height<=0 and not g.amizade.active and not g.dupla.active:
 			_finish()
 
 func _finish()->void:
+	g.flor.get_node("VidaFlor").comemorar(10+chapter)
 	var progress:Dictionary=Save.data.bosque
 	if progress.aberto==chapter+1 and (chapter<4 or progress.vitorias==0):
 		g.earn(35)
@@ -552,6 +770,7 @@ func _finish()->void:
 	if chapter<4:
 		enter(chapter+1)
 	else:
+		Save.data.forest_run={}
 		progress.vitorias+=1
 		ending=true
 		g.banner_t=0
@@ -577,7 +796,13 @@ func goodbye(dt:float,pad:Dictionary)->void:
 		actor.world_z=move_toward(actor.world_z,26,dt*50)
 		actor.height=move_toward(actor.height,0,dt*65)
 	var rise:=smoothstep(0,1.75,finish_time)
-	friend=Vector2(819+rise*16,116-sin(age*2)*4)
+	var farewell:=Vector2(819+rise*16,116-sin(age*2)*4)
+	friend=friend.move_toward(farewell,dt*170) if friend.is_finite() else farewell
+	friend_z=move_toward(friend_z,26,dt*40)
+	friend_altitude=Actor.FRONT_Y-friend_z*Actor.DEPTH-friend.y
+	friend_size=33
+	friend_pose=-1
+	friend_gesture=-1
 	if not reunited and rise>=1:
 		reunited=true
 		g.audio.sfx("energia")
@@ -587,14 +812,38 @@ func goodbye(dt:float,pad:Dictionary)->void:
 	g._view_all()
 	update_nodes()
 	if finish_time>1.85 and (next_page or pad.get("attack",false) or pad.get("jump",false)):
-		if page==0:
-			page=1
+		if page<2:
+			page+=1
 			g.audio.sfx("menu")
-		else:
-			g.back_to_menu()
 	next_page=false
 
+func _bubble(h)->void:
+	if quip_time<=0 or speech>0 or not risks.is_empty() or g.locked or hug>0 or together>0:return
+	var scale:float=Sheets.PX*g.view_ratio
+	var screen:Vector2=(friend-Vector2(g.cam_x+g.view_left,g.view_top))*scale
+	var w:=PixelFont.width(quip)+14
+	var x:=roundf(screen.x)
+	var head:=roundf(screen.y-friend_size*.8*scale)
+	if x<70 or x>410:return
+	# A borda lateral evita que o balão salte entre cima e baixo durante o voo.
+	var side:=1 if x<240 else -1
+	var bx:=x+side*31-(w if side<0 else 0)
+	var by:=clampf(head-7,49,90)
+	if bx<115:by=maxf(81,by)
+	var box:=Rect2(bx,by,w,20)
+	var tip:=Vector2(x+side*25,by+10)
+	for actor:Actor in [g.player,g.flor]:
+		var feet:Vector2=(actor.position-Vector2(g.cam_x+g.view_left,g.view_top))*scale
+		if box.intersects(Rect2(feet-Vector2(33,92),Vector2(66,97))):return
+	Moldura.panel(h,box,Color("251d42"),Color("94f5dd"),.95)
+	var base:=tip.clamp(box.position+Vector2.ONE*2,box.end-Vector2.ONE*2)
+	h.draw_line(base,tip,Color("94f5dd"),3)
+	PixelFont.draw(h,box.position+Vector2(7,5),quip,Hud.CREAM)
+
 func status(h)->void:
+	if ending and page==2:
+		credits.draw(h,g)
+		return
 	if ending:
 		Moldura.panel(h,Rect2(62,9,356,81),Color("282049"),Hud.GOLD)
 		PixelFont.centered(h,19,"A SOMBRA VOLTOU!" if page==0 else "UM BU DE LUZ",Hud.GOLD,2)
@@ -603,7 +852,7 @@ func status(h)->void:
 		if finish_time>1.85:
 			var prompt:String="Toque" if h.touch_hints() else g.label("attack")
 			Moldura.panel(h,Rect2(136,230,208,26),Color("282049"),Hud.GOLD)
-			PixelFont.centered(h,238,prompt+("  Continuar" if page==0 else "  Voltar ao menu"),Hud.GOLD)
+			PixelFont.centered(h,238,prompt+("  Continuar" if page==0 else "  Ver créditos"),Hud.GOLD)
 		return
 	if speech>0:
 		Moldura.panel(h,Rect2(145,5,329,37),Color("251d42"),Color("ba9ee0"),0.94)
@@ -614,6 +863,7 @@ func status(h)->void:
 		PixelFont.draw(h,Vector2(214,14),"Guarda-Chuva   %d / 3"%strikes,Hud.CREAM)
 	elif age<10:
 		PixelFont.draw(h,Vector2(181,15),NAMES[chapter],Hud.GOLD)
+	_bubble(h)
 	var caption:=hint
 	if together>0:
 		caption="Ataque agora!" if h.touch_hints() else "%s  Abraço de Luz"%g.label("attack")

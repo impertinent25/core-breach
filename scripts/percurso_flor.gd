@@ -166,12 +166,27 @@ func step(g,dt: float) -> void:
 		goal = null
 	wait = maxf(0,wait-dt)
 	if duration>0:
+		# O prato pode subir enquanto a líder ainda desliza depois de pousar.
+		# Corrija o destino local sem mover a companheira de uma vez.
+		if goal!=null and goal.kind=="prato" and goal==p.plat and p.height<=0.0:
+			var local_x:float=p.world_x-goal.x
+			if absf(local_x-landing.x)<24.0:
+				var direction:float=1.0 if origin.x>p.world_x else -1.0
+				var dest:float=local_x+direction*26.0
+				if dest<INSET or dest>goal.w-INSET:dest=local_x-direction*26.0
+				landing.x=move_toward(landing.x,dest,115*dt)
 		_arc(f,dt)
 		return
 	Terrain.carry(f)
 	var at := Vector2(f.world_x,f.world_z)
 	var support: Variant = f.plat
 	var aim := _aim(g,p,f,dt)
+	# Na emenda dos pratos, use o próprio lado até haver espaço para
+	# aterrissar ao lado da líder. Cruzar cedo demais esconde o focinho.
+	var adjacent:bool = support!=null and p.plat!=null and support!=p.plat and support.kind=="prato" and p.plat.kind=="prato"
+	var hold_side:bool=adjacent and p.height<=0 and absf(p.world_x-f.world_x)<82 and absf(p.world_x-CenaTorre.X-160.0)<40.0
+	if hold_side:
+		aim=_inside(support,Vector2(p.world_x+signf(f.world_x-p.world_x)*34.,p.world_z+6.))
 	if f.height>0:
 		# Desmontagem do carrossel ou apoio que saiu debaixo dos pés.
 		f.vy -= Actor.GRAVITY*dt
@@ -200,6 +215,7 @@ func step(g,dt: float) -> void:
 		return
 	if p.height>0 and f.hunting==null:
 		return
+	if hold_side:return
 	if f.bumped!=null:
 		var wall: Dictionary = f.bumped
 		var atop := _inside(wall,aim)

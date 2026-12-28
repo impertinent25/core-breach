@@ -37,13 +37,6 @@ func _mark(row:int, x:float, y:float, reverse:=false) -> void:
 func _draw() -> void:
 	markers=0
 	if not visible: return
-	for h in g.hazards:
-		# Só mostrar o progresso quando a mira da queda já está visível.
-		if not h.shadow.visible: continue
-		var k := clampi(floori(8.0*float(h.t)/float(h.delay)),0,7)
-		var at := (Vector2(h.x,g._ground_y(h.z,h.g))*Sheets.PX).round()
-		draw_texture_rect_region(ART,Rect2(at+Vector2(-14,15),Vector2(28,6)),Rect2(k*56+14,109,28,6))
-		markers+=1
 	if g.trem.active() and g.trem.lift<0:
 		for i in g.trem.wagons.size():
 			var car:Dictionary=g.trem.wagons[i]

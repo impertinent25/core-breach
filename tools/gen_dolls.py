@@ -307,7 +307,34 @@ def isis(d, p):
     ar = L.get("armr", (4, 3.5, 3.1))
     ls, rs = (chest[0], 7.4, chest[2] - 2), (chest[0], -7.4, chest[2] - 2)
     hands, elbows = [], []
-    if g["tool"] == "two":
+    if "pencil_pose" in g:
+        # Braços e bastão compartilham a mesma empunhadura em 3D.
+        # Eixos da câmera ortográfica, compensando apenas o giro do torso.
+        angle, reach, rise = g["pencil_pose"]
+        yaw = 42 - g["turn"]
+        right = Vector((cos(radians(yaw)), sin(radians(yaw)), 0))
+        near = Vector((right.y, -right.x, 0))
+        up = Vector((0, 0, 1))
+        grip = Vector(chest) + right * reach + up * rise + near * 12
+        axis = right * sin(radians(angle)) - up * cos(radians(angle))
+        d.m = root @ T(*grip) @ R("Z", yaw)
+        pencil(d, (0, 0, 0), angle, 1.03)
+        # O punho escuro separa as luvas da borracha, mesmo na roupa vermelha.
+        def hilt(u):
+            return (sin(radians(angle))*u, 0, -cos(radians(angle))*u)
+        tube(d, hilt(-12), hilt(10), 5.1, mat("#55315e", .65))
+        tube(d, hilt(-13), hilt(-11), 5.4, M(GOLD))
+        tube(d, hilt(10), hilt(12), 5.4, M(GOLD))
+        d.m = root.copy()
+        for shoulder, span in ((ls, 6.2), (rs, -5.3)):
+            palm = grip + axis * span + near * 4.8
+            elbow = Vector(shoulder).lerp(palm, .52) - up * (4 if span > 0 else 6)
+            elbow += near * (1 if span > 0 else 5)
+            d.cap(shoulder, elbow, ar[0], ar[1], M(upper))
+            d.cap(elbow, palm, ar[1], ar[2], M(lower))
+            hands.append(palm)
+            elbows.append(elbow)
+    elif g["tool"] == "two":
         a = radians(g["tool_ang"])
         hx, hz = chest[0] + sin(a) * g["reach"], chest[2] - 2 - cos(a) * g["reach"]
         ITEMS.get(g.get("item"), mallet)(d, (hx, -3, hz), g["tool_ang"], 1.12)
@@ -347,7 +374,8 @@ def isis(d, p):
     paws = g["tool"] == "duas"
     for i, e in enumerate(hands):
         if not paws:
-            d.ell(e, (3.7, 3.4, 3.6), M(L.get("hand", skin)))
+            size = (4.6, 4.2, 4.6) if "pencil_pose" in g else (3.7, 3.4, 3.6)
+            d.ell(e, size, M(L.get("hand", skin)))
         if "arm" in L:
             v = Vector(e) - Vector(elbows[i])
             d.m = root @ T(*e) @ Vector((0, 0, 1)).rotation_difference(-v.normalized()).to_matrix().to_4x4()   # +Z sobe pelo braço

@@ -78,6 +78,10 @@ func draw(h,g)->void:
 	if not _normal(g):
 		return
 	var box:=rect(g)
+	# A troca só funciona no chão. Deixe a trajetória livre quando a dupla sobe.
+	if g.player.height>0:
+		var foot:Vector2=g.player.get_global_transform_with_canvas().origin
+		if box.intersects(Rect2(foot-Vector2(40,88),Vector2(80,92))):return
 	var ready:=available(g)
 	var tint:=Hud.TEAL if ready else Hud.TRIM
 	Moldura.panel(h,box,Moldura.NIGHT,tint)

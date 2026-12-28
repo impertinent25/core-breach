@@ -8,6 +8,25 @@ const LEAVES := [Color("a9f0cf"), Color("82caca"), Color("ea97bc"), Color("ffdb9
 const TRAIL_LIFE := 0.42
 const STEP := 0.03
 
+# Uma única textura radial para penumbra, brilho das lâmpadas e poeira.
+static var _halo: GradientTexture2D
+static func halo() -> GradientTexture2D:
+	if _halo == null:
+		var ramp := Gradient.new()
+		ramp.offsets = PackedFloat32Array([0.,.20,.48,.76,1.])
+		ramp.colors = PackedColorArray([Color.WHITE, Color(1,1,1,.80), Color(1,1,1,.36), Color(1,1,1,.09), Color(1,1,1,0)])
+		_halo = GradientTexture2D.new()
+		_halo.width = 96
+		_halo.height = 96
+		_halo.gradient = ramp
+		_halo.fill = GradientTexture2D.FILL_RADIAL
+		_halo.fill_from = Vector2(.5,.5)
+		_halo.fill_to = Vector2(1,.5)
+	return _halo
+
+static func glow(c: CanvasItem, center: Vector2, radius: Vector2, hue: Color) -> void:
+	c.draw_texture_rect(halo(), Rect2(center-radius, radius*2), false, hue)
+
 class Rastro:
 	var path: Array[Vector3] = []
 
@@ -48,6 +67,11 @@ class Rastro:
 			pos = Sheets.snap(pos)
 			var lace := Sheets.snap(pos + Vector2(0, cos(t*6.0-age*9.0)*5.0))
 			if i > 0 and alpha > 0.015:
+				# Exposição curta ao longo da velocidade local, só nas fitas.
+				if not Settings.mobile_lite and prev.distance_squared_to(pos)>8.0:
+					for step in [0.35,0.7]:
+						var offset: Vector2 = (prev-pos)*step
+						c.draw_line(prev+offset,pos+offset,Color(hue,alpha*.12),6.0)
 				c.draw_line(prev, pos, Color(hue, alpha*0.35), 3.0 + 6.0*(1.0-age))
 				c.draw_line(prev, pos, Color(hue.lerp(Color.WHITE,0.48), alpha*0.9), 1.6)
 				c.draw_line(prev_lace, lace, Color(LILAC, alpha*0.78), 1.2)
@@ -58,29 +82,21 @@ class Rastro:
 			prev = pos
 			prev_lace = lace
 
-static func moon(c: CanvasItem, xy: Vector2, r: float, t: float) -> void:
-	var center := Sheets.snap(xy)
-	for i in range(6,0,-1):
-		c.draw_circle(center, r*(1.0+i*0.38+0.05*sin(t)), Color(0.77,0.76,1.0,0.05))
-	c.draw_circle(center,r,Color("ffe4bd"))
-	var unit := r/11.0
-	for k in range(-10,11):
-		var x := int(sqrt(121-k*k))
-		c.draw_rect(Rect2(center+Vector2(-x,k)*unit,Vector2(maxi(1,x*2-2),1)*unit),Color("fff5de"))
-	for spot in [Vector3(-6,-3,3),Vector3(-4,-5,2),Vector3(-2,6,2),Vector3(4,3,3),Vector3(3,5,2),Vector3(6,-3,1)]:
-		c.draw_rect(Rect2(center+Vector2(spot.x,spot.y)*unit,Vector2(spot.z,spot.z*0.68)*unit),Color("e5bad577"))
+# O disco pré-renderizado é o mesmo da clareira do Bosque. Os gradientes
+# pertencem ao céu, antes da passagem de nuvens, cabos, pilares e carrinhos.
+const SKY_ART:=preload("res://assets/bosque_v037/orla.png")
+const DISK:=Rect2(852,400,96,96)
 
-# Filetes de luz entre a copa e a neblina. O gradiente acaba antes dos pés.
-static func shafts(c: CanvasItem, origin: Vector2, t: float, s: float, hue: Color) -> void:
-	var warm := Color(hue, 0.12+0.025*sin(t*1.4))
-	var end := Color(hue, 0)
-	for i in 5:
-		var offset := (i*9.0 + sin(i*17.0)*3.0 + sin(t+i)*1.6)*s
-		var base := origin + Vector2(offset,0)
-		var span := (3.5 + 2.5*cos(i*15.0))*s
-		var drift := Vector2(-65+i*7+sin(t*0.7)*3, 146)*s
-		var a := PackedVector2Array([base,base+Vector2(span,0),base+drift+Vector2(3*span,0),base+drift])
-		c.draw_polygon(a, PackedColorArray([warm,warm,end,end]))
+static func moon(c:CanvasItem,center:Vector2)->void:
+	# Bruma inclinada em três escalas, sem uma borda comum sob o disco.
+	c.draw_set_transform(center,.34)
+	glow(c,Vector2(0,35),Vector2(44,70),Color("a89feb",.115))
+	glow(c,Vector2(-8,32),Vector2(13,48),Color("d4c8ff",.104))
+	glow(c,Vector2(11,22),Vector2(8,40),Color("e9d8fe",.076))
+	c.draw_set_transform(Vector2.ZERO)
+	glow(c,center,Vector2(60,57),Color("d9b8ee",.28))
+	glow(c,center,Vector2.ONE*32,Color("ffc79c",.34))
+	c.draw_texture_rect_region(SKY_ART,Rect2(center-Vector2.ONE*16,Vector2.ONE*32),DISK,Color("fff5f5"))
 
 static func wind(c: CanvasItem, x0: float, t: float, s: float, room: int, scroll: float) -> void:
 	var indoor := room==2

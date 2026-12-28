@@ -144,6 +144,8 @@ func _strike() -> void:
 		joins += 1
 		game._count_hit(target)
 		game.itens_fx.dupla(target)
+		# A ajuda da Flor não toma o controle de quem lidera.
+		preload("res://scripts/resposta72.gd").contato(game,target,Vector2(tip.x,game._ground_y(tip.y,tip.z)),facing,2,"dupla")
 
 func tick(dt: float) -> void:
 	if game.get_tree().paused:

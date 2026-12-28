@@ -2,10 +2,40 @@ extends RefCounted
 ## Bosque dos Sonhos. Atlas ortográficos para os recortes móveis.
 ## A luz respeita as bordas da peça. Efeitos físicos ficam no plano dos pés.
 const ART:=preload("res://assets/bosque_v032/atlas.png")
+const GESTURES:=preload("res://assets/bosque/gestos_v043.png")
+const FLIGHT:=preload("res://assets/bosque/fantasmas_v043.png")
 const SPIRITS:=preload("res://assets/bosque/fantasmas_v033.png")
-const SKY:=preload("res://assets/stage/noite.png")
-const COBBLE:=preload("res://assets/stage/parede_v0.png")
-const FLOOR:=preload("res://assets/stage/vagao.png")
+const CLOUDS:=preload("res://assets/bosque_v035/ceu.png")
+const CUMULUS:=preload("res://assets/bosque_v038/nuvens.png")
+const GARLAND:=preload("res://assets/bosque_v038/estrelas.png")
+const TERRAIN:=preload("res://assets/bosque_v038/pavimentos.png")
+const GROVE:=preload("res://assets/bosque_v035/arvores.png")
+const ORLA:=preload("res://assets/bosque_v037/orla.png")
+const CASA:=Rect2(400,160,360,240)
+const VELUDO:=Rect2(768,128,240,236)
+const FOLHAS:=Rect2(0,0,256,64)
+const FLORES:=Rect2(0,64,256,64)
+const LIRIO:=Rect2(320,0,80,48)
+const COGUMELO:=Rect2(256,0,64,64)
+const LIGHT:=preload("res://assets/bosque_v035/lanterna.png")
+const COBBLE:=preload("res://assets/bosque_v035/piso.png")
+const COPA:=preload("res://assets/bosque_v035/arvores_nra.png")
+const STONE:=preload("res://assets/bosque_v035/piso_nra.png")
+var sky:=preload("res://scripts/luar.gd").new()
+var lamps:=PackedVector2Array()
+var light_map:=ShaderMaterial.new()
+var water:=ShaderMaterial.new()
+
+func setup(back:Node2D,river:Node2D,bank_node:Node2D)->void:
+	light_map.shader=preload("res://scripts/luz_bosque.gdshader")
+	light_map.set_shader_parameter("copa",COPA)
+	light_map.set_shader_parameter("pedras",STONE)
+	back.material=light_map
+	bank_node.material=light_map
+	back.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	water.shader=preload("res://scripts/espelho_agua.gdshader")
+	river.material=water
+
 const INK:=Color("160f2b")
 const HONEY:=Color("ffc557")
 const MILK:=Color("fff4bc")
@@ -17,8 +47,24 @@ const DOOR:=Rect2(912,88,112,146)
 const CHARM:=Rect2(920,472,104,76)
 const MANOR:=Rect2(540,248,304,224)
 const WINDOW:=Rect2(844,248,180,224)
-const ENGINE:=Rect2(0,472,320,184)
-const WAGON:=Rect2(320,472,320,184)
+const ENGINE:=Rect2(416,512,412,198)
+const WAGON:=Rect2(0,512,412,198)
+func _piece(c:CanvasItem,r:Rect2,base:Vector2,w:float,color:=Color.WHITE,height:=0.0)->void:
+	var h:=w*r.size.y/r.size.x if height==0 else height
+	c.draw_texture_rect_region(ORLA,Rect2(Sheets.snap(base-Vector2(.5*w,h)),Vector2(w,h)),r,color)
+
+func _fair(c:CanvasItem)->void:
+	# Arco de bandeirolas da festa e luzes nas torres.
+	var prev:=Vector2.ZERO
+	for i in range(floori(left/12.)-1,ceili(right/12.)+1):
+		var x:=i*12.
+		var y:=8.+10.*sin(PI*posmod(i,10)/10.)
+		var point:=Sheets.snap(Vector2(x,y))
+		if prev!=Vector2.ZERO:c.draw_line(prev,point,Color("fcaf73"),.8)
+		var hue:Color=[PINK,HONEY,MINT,PALE][posmod(i,4)]
+		c.draw_colored_polygon(PackedVector2Array([point-Vector2(4,0),point+Vector2(4,0),point+Vector2(sin(t*2.+x)*1.8,7)]),hue)
+		_star(c,point,hue,.8)
+		prev=point
 const OBJECT:={"lamp":0,"bell":2,"lever":3,"jar":4,"photo":5}
 const HOME:={"chest":0,"bed":1,"clock":2,"gate":3}
 var t:=0.0
@@ -39,7 +85,7 @@ func _obj(i:int)->Rect2:
 	return Rect2(432+i*64,0,64,72)
 
 func _tree(i:int)->Rect2:
-	return Rect2(180*(i%3),248,180,224)
+	return Rect2(180*(i%3),0,180,224)
 
 func _star(c:CanvasItem,p:Vector2,col:Color=HONEY,size:=2.0)->void:
 	var a:=Sheets.snap(p)
@@ -48,8 +94,16 @@ func _star(c:CanvasItem,p:Vector2,col:Color=HONEY,size:=2.0)->void:
 	c.draw_rect(Rect2(a-Vector2(.25,.25),Vector2(1.5,1.5)),MILK)
 
 func _glow(c:CanvasItem,p:Vector2,r:float,hue:Color)->void:
-	for n in range(4,0,-1):
-		c.draw_circle(p,r*n*0.25,Color(hue,0.05+0.035*(4-n)))
+	Ar.glow(c,p,Vector2.ONE*r*1.35,Color(hue,.48))
+
+func _lamp(c:CanvasItem,lamp:Vector2,w:float)->void:
+	lamps.append(lamp)
+	var flicker:=.84+.10*sin(t*3+lamp.x*.06)
+	Ar.glow(c,lamp,Vector2.ONE*w*2.1,Color(1,.38,.11,.40*flicker))
+	Ar.glow(c,lamp,Vector2.ONE*w,Color(1,.6,.21,.34*flicker))
+	var size:=Vector2(w,w*1.25)
+	c.draw_texture_rect(LIGHT,Rect2(Sheets.snap(lamp-size*.5),size),false)
+	Ar.glow(c,lamp,Vector2.ONE*w*.65,Color(1,.82,.32,.28*flicker))
 
 # Frente = 0. A cada lado vêm três quartos, perfil e costas parciais.
 # Lume e o eco pertencem à cena, os outros ficam presos a objetos estáveis.
@@ -78,6 +132,10 @@ func reset_poses()->void:
 func _follow(x:float)->float:
 	return clampf((_hero_x-x)/43.0,-2,2)
 
+func _lean(speed:float)->int:
+	if absf(speed)<.42:return -1
+	return 0 if speed>0 else 1
+
 func _turn(id:int,target:float)->int:
 	# Um passo de cada vez, mesmo ao inverter a corrida. O relógio de
 	# simulação para nas pausas, independentemente da taxa de desenho.
@@ -93,26 +151,49 @@ func _turn(id:int,target:float)->int:
 	_poses[id]=prev
 	return posmod(int(prev.x)+3,8)
 
-func _ghost(c:CanvasItem,pos:Vector2,style:int,smile:bool,w:float,id:int,target:float,col:=Color.WHITE)->void:
+func _ghost(c:CanvasItem,pos:Vector2,style:int,smile:bool,w:float,id:int,target:float,col:=Color.WHITE,pose:=-1,gesture:=-1)->void:
 	var row:=posmod(style,3)*2+int(smile)
 	var column:=_turn(id,target) if id>=0 else 3+roundi(target)
 	var origin:=Sheets.snap(pos-Vector2(w*.5,w*.85))
-	c.draw_texture_rect_region(SPIRITS,Rect2(origin,Vector2(w,w)),Rect2(column*64,row*64,64,64),col)
+	var sheet:=SPIRITS if pose<0 else FLIGHT
+	if pose==1:row+=6
+	if gesture>=0:
+		sheet=GESTURES
+		row=gesture
+	c.draw_texture_rect_region(sheet,Rect2(origin,Vector2(w,w)),Rect2(column*64,row*64,64,64),col)
 
 func _lume(b)->float:
 	if b.ending:
 		# Acompanha a sombra antes de se despedir de frente.
 		return 0.0 if b.reunited else 2.0
-	if b.hug>0 or (b.speech>0 and b.speaker=="Lume"):
+	if b.quip_time>0 or b.hug>0 or (b.speech>0 and b.speaker=="Lume"):
 		return 0.0
-	var hero:Player=b.g.player
 	if b.chapter==4 and b.shade.is_finite() and not b.exposed and not b.risks.is_empty():
 		return 3.0 if b.shade.x>b.friend.x else -3.0
-	if absf(hero.vel.x)>12:
-		return 2.0*signf(hero.vel.x)
-	if absf(hero.vel.y)>12:
-		return 0.0 if hero.vel.y>0 else 4.0
-	return .6+.65*cos(t*2)
+	return b.friend_yaw
+
+func draw_friend(c:Node2D,b)->void:
+	if not b.friend.is_finite():return
+	t=b.age
+	var smile:bool=b.quip_time>0 or b.hug>0 or b.reunited or int(t*2)%5==2
+	var pose:int=-1 if b.ending or b.hug>0 or (b.speech>0 and b.speaker=="Lume") else b.friend_pose
+	# O voo não muda com a dupla. Perto de um rosto, só a transparência muda.
+	var opacity:=1.0
+	for actor:Actor in [b.g.player,b.g.flor]:
+		if c.z_index<actor.z_index:continue
+		var head:=actor.position-Vector2(0,34 if actor==b.g.player else 17)
+		var distance:float=(b.friend-Vector2(0,15)).distance_to(head)
+		opacity=minf(opacity,.16+.84*smoothstep(15,43,distance))
+	var gesture:int=-1 if b.ending or b.hug>0 or (b.speech>0 and b.speaker=="Lume") else b.friend_gesture
+	_ghost(c,b.friend,0,smile,b.friend_size,LUME,_lume(b),Color(1,1,1,opacity),pose,gesture)
+
+func _friend_shadow(c:Node2D,b)->void:
+	var foot:=Vector2(b.friend.x,Actor.FRONT_Y-b.friend_z*Actor.DEPTH)
+	if b.chapter==0:
+		for gap in b.gaps:
+			if foot.x>gap.x and foot.x<gap.y:return
+	var strength:=clampf(1.2-b.friend_altitude*.008,.2,.85)
+	Ar.glow(c,Sheets.snap(foot),Vector2(b.friend_size*.52,3.5),Color(.05,.04,.15,strength))
 
 func _echo(b)->float:
 	# O eco se vira conforme a trajetória gravada, não a posição atual da dupla.
@@ -123,81 +204,143 @@ func _echo(b)->float:
 	return clampf(_follow(b.echo.x),-1,1)
 
 func _shadow(c:CanvasItem,xy:Vector2,w:float)->void:
-	var center:=Sheets.snap(xy)
-	c.draw_rect(Rect2(center-Vector2(w*.36,2),Vector2(w*.72,4)),Color("11092684"))
-	c.draw_rect(Rect2(center-Vector2(w*.5,1),Vector2(w,2)),Color("12092484"))
+	Ar.glow(c,Sheets.snap(xy),Vector2(w*.76,5.5),Color("0e0628d8"))
 
 func _night(c:CanvasItem,chapter:int,dark:bool)->void:
 
-	var scroll:=cam*.91
-	var hue:Color=[Color("a895d8"),Color("80b9ed"),Color("87678d"),Color("efb1c4"),Color("8974b2")][chapter]
+	var hue:Color=[Color.WHITE,Color("c6edff"),Color("87678d"),Color("ffdfed"),Color("c89fef")][chapter]
 	if dark:hue=Color("8653c3")
-	# Repete o tom da primeira linha do céu quando a câmera sobe.
 	c.draw_rect(Rect2(left-6,top-16,right-left+12,214-top),Color("070323")*hue)
-	var anchor:=floorf((left-scroll)/640.0)*640.0+scroll
+	var anchor:=floorf((left-cam*.91-6)/640.0)*640.0+cam*.91
 	for i in 2:
-		c.draw_texture_rect_region(SKY,Rect2(Sheets.snap(Vector2(anchor+640*i,-3)),Vector2(640,180)),Rect2(0,0,960,270),hue)
-		var moon_x:=anchor+640*i+313.5
-		if _in(moon_x,44):
-			Ar.moon(c, Vector2(moon_x,15.6),11.5,t)
+		c.draw_texture_rect(CLOUDS,Rect2(Sheets.snap(Vector2(anchor+640*i,-60)),Vector2(640,180)),false,hue)
 	for i in 24:
 		var x:=left+fposmod(73*i-cam*.08,374)
 		var y:=top+fposmod(i*13.2+7,69)
 		if sin(t*1.8+i)>0.5:_star(c,Vector2(x,y),Color("c192c7"),.8)
 		else:c.draw_rect(Rect2(Sheets.snap(Vector2(x,y)),Vector2.ONE),Color("805b9a"))
-	for i in 5:
-		var x:=left+fposmod(117*i-cam*.13-t*3.7,515)-84
-		_pic(c,Rect2(640+128*((i+chapter)%3),552,128,96),Vector2(x,12+i*8),61+3*i,Color("a0ade290"))
+	# Dois estratos de nuvens passam atrás do disco, com a borda fria mais próxima do luar.
+	if chapter!=2:
+		for depth in (1 if Settings.mobile_lite else 2):
+			var flow:=cam*(.976-.023*depth)+t*(.8+depth*.65)
+			var stride:=136.-depth*23.
+			for j in range(floori((left-flow)/stride)-1,ceili((right-flow)/stride)+1):
+				var x:=j*stride+flow
+				var y:=(-4. if depth==0 else 19.)+sin(j*43.+depth)*11.
+				var w:=135.+sin(j*2.)*23.
+				var h:=42. if depth==0 else 37.
+				var glow:=maxf(0.,1.-absf(x-sky.center.x)/150.)
+				var tint:=Color("a1a1d8") if depth==0 else Color("8286d1")
+				tint.a=.54+glow*.39 if depth==0 else .45+glow*.22
+				var uv:=Rect2(posmod(j+1,3)*256,96*(1-depth),256,96)
+				c.draw_texture_rect_region(CUMULUS,Rect2(Sheets.snap(Vector2(x-w*.5,y-h*.5)),Vector2(w,h)),uv,tint*hue)
+		sky.draw_moon(c,ORLA,t,chapter)
+
+func _skyline(c:CanvasItem)->void:
+	# Os trilhos do parque ao longe reaparecem nos vãos entre os troncos.
+	var offset:=cam*.79
+	var start:=floori((left-offset-8.)/8.)
+	var last:=Vector2.ZERO
+	for i in range(start,ceili((right-offset)/8.)+2):
+		var y:=80.+9.*sin(i*.51)+7.*sin(i*.247)
+		var point:=Sheets.snap(Vector2(i*8.+offset,y))
+		if i%2==0:
+			c.draw_line(point,Vector2(point.x,112),Color("21133a"),1.5)
+		if i>start:
+			c.draw_line(last,point,Color("2b163d"),2.)
+			c.draw_line(last-Vector2.DOWN,point-Vector2.DOWN,Color("b36099"),.65)
+			var bulb:=Color("ffd6b8") if i%2 else Color("ff93e3")
+			bulb.a=.81+.18*sin(i*1.71+t*1.9)
+			var dot_pos:=Sheets.snap(point-Vector2(0,1.8))
+			if not Settings.mobile_lite and i%2==0:
+				Ar.glow(c,dot_pos,Vector2.ONE*3.4,Color(bulb,.25))
+			c.draw_rect(Rect2(dot_pos,Vector2.ONE*1.3),bulb)
+			c.draw_rect(Rect2(Sheets.snap(last.lerp(point,.5)-Vector2(0,1.8)),Vector2.ONE),bulb)
+		last=point
 
 func _trees(c:CanvasItem,chapter:int)->void:
 	var factor:=cam*.72
-	var start:=floorf((left-factor)/320)*320+factor
+	var start:=floorf((left-factor)/300)*300+factor
 	for i in 3:
-		_pic(c,Rect2(512*(chapter%2),656,512,240),Vector2(start+160+i*320,121),320,Color("8581c8"),134)
-	var delta:=cam*.46
-	var first:=floori((left-delta)/103)
-	for i in range(first-1,first+6):
-		var x:=103*i+delta+14
-		var light:=Color("a183b1") if chapter!=1 else Color("6f9cbe")
-		var variant:=posmod(i+chapter*2,3)
-		_pic(c,_tree(variant),Vector2(x,115+3*sin(i*23)),106+10*sin(i*97),light)
-		if variant!=1:
-			var knot:=Vector2(x+26,35+6*sin(i))
-			var lamp:=knot+Vector2(roundf(2*sin(t+i)),26)
-			c.draw_line(knot,lamp,INK,1.5)
-			_glow(c,lamp,12,HONEY)
-			_pic(c,_obj(1),lamp+Vector2(0,9),15,Color("e5c2b9"))
-	for i in range(floori(left/38)-1,floori(right/38)+2):
-		var x:=i*38.0+14
-		for j in 4:
-			var pt:=Vector2(x-15+j*9,113)
-			var r:=6+3*sin(i*7.23+j)
-			c.draw_circle(pt,r+1,Color("100f2d"))
-			c.draw_circle(pt,r,Color("214263") if (i+j)%2 else Color("163358"))
-			c.draw_rect(Rect2(pt.x-3,pt.y-r+1,4,1),Color("406488"))
-		if i%3==0:_pic(c,_obj(6),Vector2(x+4,116),21,Color("d995c7"))
+		_piece(c,Rect2(0,864,600,150),Vector2(start+150+i*300,113),300,Color("acb2efbd"),89)
+	# A segunda fileira fica entre o luar e os trilhos.
+	var layer:=cam*.795
+	for i in range(floori((left-layer)/68.)-1,ceili((right-layer)/68.)+1):
+		var x:=layer+i*68.
+		var h:=77.+9.*sin(i*4.)
+		var p:=Sheets.snap(Vector2(x-37.,118.-h))
+		c.draw_texture_rect_region(GROVE,Rect2(p,Vector2(74,h)),_tree(posmod(i+2,3)),Color("848ed39c") if i%2 else Color("6684cbc2"))
+	# A roda distante acompanha o trilho, com a névoa à frente.
+	for i in range(floori((left-cam*.79)/310.)-1,ceili((right-cam*.79)/310.)):
+		var hub:=Sheets.snap(Vector2(cam*.79+310*i+119,78))
+		if not _in(hub.x,35):continue
+		c.draw_arc(hub,26.,0.,TAU,44,Color("422352"),2.)
+		c.draw_arc(hub,24.,0.,TAU,44,Color("9d588b"),.7)
+		for j in 12:
+			var v:=Vector2.from_angle(t*.06+TAU*j/12.)
+			c.draw_line(hub,hub+v*25.,Color("572c63"),.8)
+			c.draw_rect(Rect2(Sheets.snap(hub+v*26.),Vector2(2,2)),Color("ed99bd"))
+		for d in [-1.,1.]:c.draw_line(hub,hub+Vector2(12.*d,34),Color("321e4b"),2.)
+	_skyline(c)
+	# A névoa baixa separa o parque distante das árvores da frente.
+	_mist(c)
+
+	for i in sky.boxes.size():
+		var light:=Color("f2e7ff") if chapter!=1 else Color("aed5ff")
+		c.draw_texture_rect_region(GROVE,sky.boxes[i],_tree(sky.cols[i]),light)
+	for i in sky.boxes.size():
+		if sky.cols[i]==1:continue
+		var x:=sky.positions[i]
+		var knot:=Vector2(x+(22 if sky.cols[i]==0 else 29),33+4*sin(i+sky.index))
+		var lamp:=knot+Vector2(roundf(1.7*sin(t+i+sky.index)),13 if chapter==1 else 21.+sin(i+sky.index)*4.)
+		c.draw_line(knot-Vector2(0,3),lamp,INK,1.25)
+		c.draw_line(knot+Vector2(.6,0),lamp+Vector2(.6,0),Color("ab6253"),.6)
+		_lamp(c,lamp,14)
+	for i in range(floori(left/96.)-1,ceili(right/96.)+1):
+		var x:=i*96.
+		var y:=83. if chapter==1 else 114.
+		_piece(c,FOLHAS,Vector2(x+48,y),112,Color("716cad"),(13. if chapter==1 else 21.)+sin(i*3.)*4.)
+		_piece(c,FOLHAS,Vector2(x+61,y+1),99,Color("998fb7"),(9. if chapter==1 else 15.)+cos(i*2.)*3.)
+		if chapter!=1:
+			_piece(c,COGUMELO,Vector2(x+15+9.*sin(i*4.),114),16.+sin(i)*3.)
+			if posmod(i,3)==1:_piece(c,COGUMELO,Vector2(x+25,115),9.)
+		if chapter==4:_piece(c,FLORES,Vector2(x+48,117),96,Color("ffc5e7"),13.)
+
+	for lamp in lamps:
+		if _in(lamp.x):
+			var ground:=76. if chapter==1 else 107.
+			Ar.glow(c,Vector2(lamp.x,ground),Vector2(30.,12.),Color("ff8f5051"))
+			for k in 4:
+				var spot:=Sheets.snap(Vector2(lamp.x+sin(k*9.+lamp.x*.05)*13.,ground+sin(k)*3.))
+				c.draw_rect(Rect2(spot,Vector2(1.4,.85)),Color("ffcb6a9c"))
 
 func _floor_span(c:CanvasItem,a:float,b:float,ch:int)->void:
 	if b<=a:return
-	var tint:Color=[Color("c9dcf1"),Color("67dada"),Color("d499ba"),Color("ceb8d7"),Color("b980d3")][ch]
 	var timber:=ch in [2,3]
-	var unit:=376 if timber else 550
-	for i in range(floori(a/unit),floori(b/unit)+1):
-		var x:=maxf(a,i*unit)
-		var end:=minf(b,(i+1)*unit)
+	const span:=640.
+	for i in range(floori(a/span),ceili(b/span)):
+		var x:=maxf(a,i*span)
+		var end:=minf(b,(i+1)*span)
 		if x>=end:continue
 		var r:=Rect2(x,112,end-x,69)
-		var area:=Rect2((x-i*unit)*1.5+(22 if timber else 0),0 if timber else 168,(end-x)*1.5,77 if timber else 102)
-		c.draw_texture_rect_region(FLOOR if timber else COBBLE,r,area,tint)
+		var area:=Rect2((x-i*span)*2.,138*ch,(end-x)*2.,138)
+		c.draw_texture_rect_region(TERRAIN,r,area)
+	# Poças de luz pequenas seguem as luminárias, sem cobrir vãos.
+	for l in lamps:
+		if l.x>a+18. and l.x<b-18.:
+			Ar.glow(c,Vector2(l.x,126.),Vector2(20,16),Color("f591543d"))
 	if ch==2:
-		c.draw_rect(Rect2(a,127,b-a,42),Color("552044ce"))
 		for y in [127,129,166,168]:c.draw_rect(Rect2(a,y,b-a,1),Color("ad6976"))
-		for j in range(ceili(a/30),ceili(b/30)):
-			for y in [132,163]:_star(c,Vector2(j*30,y),Color("c07177"),1.1)
 	if ch==3:
 		for y in [115,173]:
 			c.draw_rect(Rect2(a,y,b-a,3),Color("29204a"))
 			c.draw_rect(Rect2(a,y,b-a,1),Color("ffae6d"))
+	if ch==4:
+		for j in range(ceili(a/24.),floori(b/24.)):
+			var x:=j*24.+12.
+			c.draw_line(Vector2(x-12,174),Vector2(x,169),Color("dd907e"),1.)
+			c.draw_line(Vector2(x+12,174),Vector2(x,169),Color("dd907e"),1.)
+			_star(c,Vector2(x,170),PINK,1.3)
 	if ch==1:
 		for j in range(ceili(a/13),ceili(b/13)):
 			var y:=118+posmod(j*31,57)
@@ -206,28 +349,65 @@ func _floor_span(c:CanvasItem,a:float,b:float,ch:int)->void:
 	c.draw_rect(Rect2(a,112,b-a,2),Color("352049"))
 	c.draw_rect(Rect2(a,114,b-a,1),Color("79618a"))
 
+	if not timber:
+		for j in range(floori(a/24.),ceili(b/24.)):
+			var x:=maxf(j*24.,a)
+			var end:=minf((j+1)*24.-1.,b)
+			if end<=x:continue
+			var hue:=Color("8194bd") if j%2 else Color("b19fcd")
+			c.draw_rect(Rect2(x,112,end-x,2.5),hue)
+			c.draw_rect(Rect2(x,112,end-x,.9),Color("e9dbeb"))
+			c.draw_rect(Rect2(x,115,end-x,1.4),Color("130e31b3"))
+
+func _quay(c:CanvasItem,x:float,d:float)->void:
+	if not _in(x,22):return
+	var a:=x if d>0 else x-2
+	c.draw_rect(Rect2(a,115,2,66),Color("94ace979"))
+	for j in 6:
+		var y:=119+j*10
+		var p:=Vector2(x-d*3,y)
+		Ar.glow(c,p,Vector2(6,14),Color("0b07286b"))
+		c.draw_rect(Rect2(p.x-1,y,4+sin(t*2+j),.85),Color("93ddff8c"))
+	# A hera cresce sobre a quina e se afina antes da zona de combate.
+	for i in 3:
+		var root:=Vector2(x+d*(2+i*4),115)
+		for j in (6-i*2):
+			var v:=Vector2(d*(1.7 if j%2 else -1.7),j*2.4)
+			var h:=Color("195068") if j%2 else Color("26667d")
+			c.draw_rect(Rect2(root+v-Vector2(1,0),Vector2(3,3)),Color("100d31"))
+			c.draw_rect(Rect2(root+v-Vector2(1,0),Vector2(3,2)),h)
+			c.draw_rect(Rect2(root+v,Vector2(1,1)),Color("62c5b6"))
+	_star(c,Vector2(x+d*2,113),HONEY,2.)
+
+func reflection(c:Node2D,b)->void:
+	if b.chapter==1:
+		c.draw_rect(Rect2(left-6,81,right-left+12,100),Color.WHITE)
+	elif b.chapter==0:
+		for gap in b.gaps:
+			if gap.x<=right+6 and gap.y>=left-6:
+				c.draw_rect(Rect2(gap.x,112,gap.y-gap.x,69),Color.WHITE)
+
 func _river(c:CanvasItem,a:float,b:float,net:bool)->void:
 	var y:=112 if net else 81
-	c.draw_rect(Rect2(a,y,b-a,181-y),Color("16204a"))
-	for line in range(y,181,6):
-		c.draw_rect(Rect2(a,line,b-a,4),Color("2d427657"))
-	for i in 62:
-		var px:=left+fposmod(i*43.0-t*(3+i%7),380)-6
-		if px<a or px+9>b:continue
-		var py:=y+fposmod(i*29,180-y)+.8*sin(t*2+i)
-		c.draw_rect(Rect2(Sheets.snap(Vector2(px,py)),Vector2(4+i%6,1)),Color("6190ba98") if i%3 else Color("97f4d8b0"))
+	# O reflexo das lâmpadas distantes se estende em riscos dourados.
+	for l in lamps:
+		if l.x<a+6 or l.x>b-6:continue
+		var h:=62 if net else 28
+		var k:=l.x*.21
+		Ar.glow(c,Vector2(l.x,y+h*.43),Vector2(6,h*.63),Color("ff924b48"))
+		for n in (8 if Settings.mobile_lite else 16):
+			var pulse:=sin(t*2.7+k+n*4.31)
+			var w:=6.6+4.2*pulse
+			var pt:=Vector2(l.x+2*sin(t*1.9+n*.78+k)-w*.5,y+3+n*h/16.0)
+			c.draw_rect(Rect2(Sheets.snap(pt),Vector2(w,1.15)),Color(1,.72,.42,.76+pulse*.22))
 	if not net:
-		for j in range(floori(a/58)-1,ceili(b/58)):
-			for k in 8:
-				var u:=Vector2(j*58+sin(k*3+j+t*2)*5,83+3*k)
-				c.draw_rect(Rect2(Sheets.snap(u),Vector2(13+6*sin(k+j),1)),Color("ffb083aa") if j%3==0 else Color("80e6ed99"))
+		for j in range(floori(a/76.),ceili(b/76.)):
+			var p:=Sheets.snap(Vector2(j*76.+19.+sin(t*.8+j)*2.,94.+sin(j*32.)*6.+cos(t+j)))
+			Ar.glow(c,p,Vector2(15,3),Color("fda7ed66"))
+			_piece(c,LIRIO,p,20.+6.*sin(j*2.))
+			c.draw_line(p-Vector2(10,0),p+Vector2(10,0),Color("76e3f893"),.8)
 		return
-	for j in range(21):
-		var x:=a+19.4*j
-		if not _in(x):continue
-		var ht:=166+7*sin(j*PI/20)
-		for k in [-1,1]:c.draw_line(Vector2(x,ht-6),Vector2(x+k*11,ht+6),Color("517c95"),2)
-		_pic(c,_obj(7),Vector2(x,ht+11),24,Color("92b893"))
+	c.draw_texture_rect(GARLAND,Rect2(a,159,b-a,22),false,Color("f4efd8"))
 
 func _hall(c:CanvasItem,b)->void:
 	c.draw_rect(Rect2(left-8,top-10,right-left+16,130-top),Color("271335"))
@@ -235,17 +415,23 @@ func _hall(c:CanvasItem,b)->void:
 		c.draw_rect(Rect2(j*10,top-8,4,130-top),Color("361943"))
 	for j in range(floori(left/120.0)-1,ceili(right/120.0)+1):
 		var x:=j*120
+		_piece(c,Rect2(0,128,240,256),Vector2(x+60,112),120,Color("e5bcdd"),129.)
 		if posmod(j,3)==0:
-			_pic(c,WINDOW,Vector2(x+60,110),93,Color("c4acf2"))
-			Ar.shafts(c,Vector2(x+41,28),t,0.79,Color("f3d3ff"))
+			# O crescente e as estrelas já estão atrás das travessas na própria pintura.
+			_pic(c,WINDOW,Vector2(x+60,110),93,Color("e0ccf6"))
+			_piece(c,VELUDO,Vector2(x+60,111),120)
+
 		else:
 			var portrait:=Rect2(x+31,12,61,67)
 			c.draw_rect(portrait.grow(3),INK)
 			c.draw_rect(portrait.grow(2),Color("b9714b"))
 			c.draw_rect(portrait.grow(1),Color("71333a"))
 			c.draw_rect(portrait,Color("341a46"))
+			_piece(c,Rect2(876,792,140,160),Vector2(x+61,83),70,Color("ffd6bf"),75.)
 			_ghost(c,Vector2(x+61,65),j,int(t*.75+j)%4==0,46,RETRATO+j,_follow(x+61)*.65,Color("c893a8"))
 			_star(c,Vector2(x+61,11),HONEY,3)
+			for d in [-1,1]:
+				for edge in [13,77]:_star(c,Vector2(x+61+d*29,edge),HONEY,1.4)
 		for y in [3,105]:
 			c.draw_rect(Rect2(x,y,120,2),Color("7c3850"))
 			c.draw_rect(Rect2(x,y+2,120,1),Color("cc7958"))
@@ -256,13 +442,22 @@ func _hall(c:CanvasItem,b)->void:
 	for tile in b.tiles:
 		if not _in(tile.x,140):continue
 		var x:float=tile.x+tile.w*.5
-		c.draw_rect(Rect2(x-tile.w*.5,top-10,tile.w,122-top),Color("271738"))
+		_piece(c,Rect2(0,128,240,256),Vector2(x,112),tile.w,Color("ddb3d3"),122.-top)
 		_pic(c,WINDOW,Vector2(x,114),tile.w,Color("ffd0cd"))
+		_piece(c,VELUDO,Vector2(x,114),tile.w,Color("fdd6de"),116.)
+		for y0 in [-7.,-5.]:c.draw_rect(Rect2(x-tile.w*.5,y0,tile.w,1),Color("af6957"))
 		c.draw_line(Vector2(x-tile.w*.5,108),Vector2(x+tile.w*.5,108),HONEY,2)
 		for side in [-1,1]:
 			c.draw_line(Vector2(x+side*tile.w*.5,top-6),Vector2(x+side*tile.w*.5,112),Color("a95360"),3)
 
+func _mist(c:CanvasItem)->void:
+	for i in 6:
+		var x:=left+fposmod(i*93+cam*.12+t*2,552)-95
+		Ar.glow(c,Vector2(x,92+7*sin(i+t*.5)),Vector2(112,28),Color("ac8dff48"))
+
 func _train(c:CanvasItem,b)->void:
+	_mist(c)
+
 	var offset:=cam*.6+t*28
 	var base:=floorf((left-offset)/156)*156+offset
 	for j in 4:
@@ -270,34 +465,46 @@ func _train(c:CanvasItem,b)->void:
 		c.draw_rect(Rect2(x,42,10,72),Color("171332"))
 		for y in [54,106]:c.draw_rect(Rect2(x,y,157,3),Color("786499"))
 		if b.other:
-			_pic(c,MANOR,Vector2(x+84,102),132,Color("b27de4"))
+			_piece(c,CASA,Vector2(x+84,102),132,Color("b27de4"))
 			_ghost(c,Vector2(x+67,44+6*sin(t*2+j)),j,true,29,JANELA+posmod(roundi((x-offset)/156),4),3.8*maxf(0,sin(t*1.7+(x-offset)*.016)),Color("bafbf8b2"))
 		else:
-			_pic(c,_tree(j%2),Vector2(x+70,115),86,Color("8ccbcfa8"))
+			c.draw_texture_rect_region(GROVE,Rect2(Sheets.snap(Vector2(x+27,8)),Vector2(86,107)),_tree(j%2),Color("8ccbcfa8"))
 	var x:float=left+fposmod(425+t*37-cam*.34,916)-113
 	for k in range(3,-1,-1):
 		var pos:=x-k*188
 		if _in(pos,125):
-			_pic(c,WAGON if k else ENGINE,Vector2(pos,110),206,Color("bc82ea") if b.other else Color.WHITE,99)
+			_piece(c,WAGON if k else ENGINE,Vector2(pos,110),206,Color("bc82ea") if b.other else Color.WHITE,99)
 			if k:
 				for j in [0,2]:
 					_ghost(c,Vector2(pos-35+j*35,65+sin(t*4+j)),j+k,int(t*2+k+j)%4==0,21,VAGAO+3*k+j,_follow(pos-35+j*35),Color("dda3e2") if b.other else Color("ffe2da"))
 			if not k:
 				for j in 6:
-					var at:=Vector2(pos+44-j*12,21-j*4+3*sin(t*5+j*1.5))
-					_pic(c,Rect2(640,552,128,96),at,20+j*5,Color("dcacf5cb"))
+					var at:=Vector2(pos+44-j*12,30-j*4+3*sin(t*5+j*1.5))
+					_piece(c,Rect2(836,520,154,118),at,24+j*5,Color("dcacf5cb"))
 	var tone:=Color("ef76bc") if b.other else HONEY
 	for j in range(floori(left/74.0)-1,ceili(right/74.0)+1):
 		var px:=74*j
 		c.draw_rect(Rect2(px,top-8,5,120-top),Color("191533"))
 		c.draw_rect(Rect2(px,top-8,1,120-top),tone)
-		_pic(c,_obj(1),Vector2(px+3,12),20)
+		_piece(c,Rect2(240,160,148,256),Vector2(px+37,112),74,Color("cf86bf") if b.other else Color.WHITE,132.)
+		_lamp(c,Vector2(px+3,13),12.)
+		_piece(c,Rect2(874,960,104,64),Vector2(px+4,102),31.)
+		_piece(c,Rect2(876,720,48,64),Vector2(px+4,112),11.)
+
+# Os seis esconderijos viajam com o tapete. Só o relógio da sala e o
+# índice fixo determinam a animação local, inclusive fora da câmera.
+static func _peek_phase(seconds:float,prop_id:int)->float:
+	var slot:=prop_id >> 1
+	return seconds*(2.06+.13*posmod(slot*5,6))+slot*2.4
+
 func _prop(c:CanvasItem,o:Dictionary,chapter:int,prop_id:int)->void:
 	var kind:String=o.kind
 	var base:=Vector2(o.x,o.y)
 	if not _in(base.x):return
 	var on:bool=o.on
-	var pulse:=sin(t*4+base.x)
+	var moving_hideout:=chapter==2 and bool(o.get("shake",false))
+	var phase:=_peek_phase(t,prop_id) if moving_hideout else 0.0
+	var pulse:=sin(phase) if moving_hideout else sin(t*4+base.x)
 	var w:float=clampf(o.w,26,58)
 	var shake:bool=o.get("shake",false) and not on
 	if kind=="photo" and on:return
@@ -307,11 +514,13 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int,prop_id:int)->void:
 		_glow(c,base-Vector2(0,w*.65),w*.9+pulse*2,tint)
 	if HOME.has(kind):
 		var i:int=HOME[kind]
-		var pivot:=base+Vector2(roundf(sin(t*21)*1.8) if shake and pulse>.4 else 0,3)
+		var nudge:=roundf(sin(phase*2.)*smoothstep(-.1,.8,pulse)) if shake else 0.
+		var pivot:=base+Vector2(nudge,3)
 		var h:=w*1.5
 		if shake:
-			var ghost_pos:=base-Vector2(0,h*(.32 if kind=="bed" else .65)+9*pulse)
-			_ghost(c,ghost_pos,i,pulse<0,31,MOVEL+prop_id,_follow(base.x)*.8)
+			var peek:=phase*.69+prop_id*.33
+			var ghost_pos:=base-Vector2(6*cos(peek),h*(.32 if kind=="bed" else .65)+5.5*pulse+1.5*sin(peek))
+			_ghost(c,ghost_pos,i,pulse<0,31+roundf(2*sin(peek)),MOVEL+prop_id,_follow(base.x)*.8+.6*cos(peek),Color.WHITE,_lean(cos(peek)))
 		_pic(c,Rect2(576+112*i,72,112,164),pivot,w+7,Color.WHITE,h)
 		if kind=="gate":
 			if on:
@@ -332,6 +541,11 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int,prop_id:int)->void:
 		if kind=="bell":
 			c.draw_line(Vector2(base.x,top-4),base-Vector2(0,w*.87),Color("759c83"),1)
 		_pic(c,_obj(index),base+Vector2(0,3),w,Color.WHITE if on or kind!="jar" else Color("c594e4"))
+		if kind=="bell":
+			var rim:=base-Vector2(0,w*.20)
+			Ar.glow(c,rim,Vector2(w*.39,4.),Color("ffcf7048"))
+			c.draw_line(rim-Vector2(w*.23,0),rim+Vector2(w*.23,0),Color("f9c65d"),1.)
+			_star(c,rim-Vector2(w*.12,w*.25),MILK,1.)
 		if kind=="jar" and on:_ghost(c,base+Vector2(0,-w+3*pulse),0,true,24,MOVEL+prop_id,_follow(base.x))
 	else:
 		_pic(c,CHARM,base,w)
@@ -343,13 +557,15 @@ func _bridge(c:CanvasItem,b)->void:
 		# Varal alto com catenária. Base: rede e margem reais da travessia.
 		for gap in b.gaps:
 			if gap.x>right or gap.y<left:continue
+			for edge in [gap.x,gap.y]:
+				c.draw_line(Vector2(edge,top-1.),Vector2(edge,31),Color("89516c"),1.)
+				c.draw_circle(Vector2(edge,31),1.6,Color("ffbb70"))
 			for i in range(15):
 				var x:float=gap.x+i*388.0/15
-				var y:=26+13*sin(PI*i/15)
-				c.draw_line(Vector2(x,y),Vector2(x+388.0/15,26+13*sin(PI*(i+1)/15)),Color("994e69"),1)
+				var y:=31+9*sin(PI*i/15)
+				c.draw_line(Vector2(x,y),Vector2(x+388.0/15,31+9*sin(PI*(i+1)/15)),Color("d7906b"),.75)
 				if i%3==1:
-					_pic(c,_obj(1),Vector2(x,y+11),12)
-					_glow(c,Vector2(x,y+6),10,HONEY)
+					_lamp(c,Vector2(x,y+6),12)
 	var j:=0
 	for tile in b.tiles:
 		j+=1
@@ -361,18 +577,20 @@ func _bridge(c:CanvasItem,b)->void:
 		var carpet:bool=b.chapter==2
 		var tilt:=sin(t*2+j)*2
 		if not on and not carpet:
-			var foot:=Vector2(x,y+4+tilt)
+			var swing:=t*(1.7+.09*(j%3))+j*2.2
+			var foot:=Vector2(x+6*cos(swing),y+4+tilt+3*sin(swing))
 			_shadow(c,Vector2(x,y+14),w*.6)
-			_ghost(c,foot,j-1,false,40,PONTE+j,_follow(x))
+			_ghost(c,foot,j-1,false,40+roundf(2*sin(swing)),PONTE+j,_follow(x)+.5*cos(swing),Color.WHITE,_lean(cos(swing)))
 			_star(c,foot-Vector2(-19,33),MILK,2)
 			for i in range(0,int(w)-4,6):c.draw_rect(Rect2(tile.x+i,y+9,4,1),Color("afbed1"))
 			continue
 		_shadow(c,Vector2(x,y+19),w*.85)
-		var crop:=Rect2(780,486,140,41) if carpet else Rect2(646,484,128,41)
-		_pic(c,crop,Vector2(x,y+18),w,Color.WHITE,34)
-		for a in [-1,1]:
-			c.draw_rect(Rect2(tile.x,y+15*a,w,1),MILK)
-			for i in range(0,int(w)-3,7):c.draw_rect(Rect2(tile.x+i,y+13*a,4,1),HONEY)
+		var crop:=Rect2(400,80 if carpet else 0,256,80)
+		_piece(c,crop,Vector2(x,y+20),w+5,Color.WHITE,40)
+		for side in [-1.,1.]:
+			var pin:=Vector2(x+side*(w*.5-2.),y-15.)
+			Ar.glow(c,pin,Vector2(5,5),Color("ff8e5189"))
+			_star(c,pin,MILK,1.3)
 		if not carpet:
 			_ghost(c,Vector2(x,y+23),j-1,true,23,PONTE+j,_follow(x)*.6)
 			for p in [-1,1]:_star(c,Vector2(x+p*(w*.5-6),y-17+tilt),HONEY,1.4)
@@ -403,18 +621,38 @@ func draw(c:Node2D,b)->void:
 	top=b.g.view_top-b.g.cam_y-5
 	var ch:int=b.chapter
 	var dark:bool=ch==3 and b.other
-	if c.material==null:
-		c.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-		c.material=b.g._pixel_art
+	lamps.clear()
+	sky.prepare(GROVE,cam,left,right,ch)
+	light_map.set_shader_parameter("lua",sky.center.x)
+	light_map.set_shader_parameter("relogio",t)
+	water.set_shader_parameter("relogio",t)
+	water.set_shader_parameter("lua",sky.center.x)
+	water.set_shader_parameter("margem",81.0 if ch==1 else 112.0)
+	water.set_shader_parameter("leve",Settings.mobile_lite)
 	_night(c,ch,dark)
 	match ch:
 		2:_hall(c,b)
 		3:_train(c,b)
 		_:
 			_trees(c,ch)
-			if ch==1:_river(c,left-5,right+5,false)
-			if ch==4:_pic(c,MANOR,Vector2(cam*.8+160,116),161,Color("a481bf"))
+			if ch==4:
+				var parallax:=cam*.73
+				for j in range(floori((left-parallax)/415.)-1,ceili((right-parallax)/415.)+1):
+					var x:=parallax+415*j+155.
+					if _in(x,150.):
+						_piece(c,Rect2(660,720,208,292),Vector2(x-99,114),81.,Color("a88ac1"))
+						_piece(c,CASA,Vector2(x,114),166.,Color("d4a3c9"))
+						Ar.glow(c,Vector2(x,72),Vector2(38,48),Color("f9886b44"))
+						_piece(c,FOLHAS,Vector2(x-63,114),85.)
+						_piece(c,FOLHAS,Vector2(x+62,114),85.)
+						_piece(c,Rect2(876,720,48,64),Vector2(x+84,114),12.)
+						_piece(c,Rect2(874,960,104,64),Vector2(x+84,103),30.)
+				_fair(c)
+
+func bank(c:Node2D,b)->void:
+	var ch:int=b.chapter
 	var lo:=left-6
+	if ch==1:_river(c,left-5,right+5,false)
 	var hi:=right+6
 	if ch==0:
 		var start:=lo
@@ -424,11 +662,10 @@ func draw(c:Node2D,b)->void:
 			_river(c,gap.x,gap.y,true)
 			start=gap.y
 		if start<hi:_floor_span(c,start,hi,ch)
+		for gap in b.gaps:
+			_quay(c,gap.x,-1.)
+			_quay(c,gap.y,1.)
 	else:_floor_span(c,lo,hi,ch)
-	if ch!=2:
-		var moon_x:=left+fposmod(313.5+cam*0.91-left,640.0)
-		if moon_x>right+125:moon_x-=640.0
-		Ar.shafts(c,Vector2(moon_x-14,19),t,1.0,Color("9de5ff") if ch==1 else Color("ded7ff"))
 	Ar.wind(c,left,t,1.0,ch,cam)
 	_bridge(c,b)
 	_boss(c,b)
@@ -444,20 +681,18 @@ func draw(c:Node2D,b)->void:
 		_ghost(c,b.echo,1,true,37,ECO,_echo(b),Color("bdfff5c6"))
 		_shadow(c,b.echo,24)
 	if b.friend.is_finite():
-		lume_trail.draw(c,t,Ar.CYAN,33)
-		_ghost(c,b.friend+Vector2(0,roundf(sin(t*3)*2)),0,b.hug>0 or b.reunited or int(t*2)%5==2,33,LUME,_lume(b))
+		_friend_shadow(c,b)
+		lume_trail.draw(c,t,Ar.CYAN,b.friend_size)
 	for r in b.risks:
 		var center:=Vector2(r.x,r.y)
 		var w:float=r.w
-		var progress:=clampf(r.t,0,1)
-		var col:=PINK if r.t<.75 else Color("ff554a")
-		c.draw_rect(Rect2(center-Vector2(w*.5,9),Vector2(w,18)),Color("591b47ad"))
-		for d in [-1,1]:
-			c.draw_line(center+Vector2(-w*.5,d*9),center+Vector2(w*.5,d*9),col,1.5)
-			c.draw_line(center+Vector2(-5,d*5),center+Vector2(5,-d*5),INK,4)
-			c.draw_line(center+Vector2(-5,d*5),center+Vector2(5,-d*5),MILK,2)
-		c.draw_rect(Rect2(center.x-w*.5,center.y+8,w*progress,2),MILK)
-		if r.t>=1.0:_pic(c,_obj(8),center+Vector2(0,9),w)
+		# A própria assombração surge da névoa antes de saltar.
+		var k:=smoothstep(0.,1.,r.t)
+		var lift:=sin(PI*clampf((r.t-1.)/.24,0.,1.))
+		_shadow(c,center,w*(.7+.24*k))
+		var base:=center+Vector2(0,4.+w*.09-5.*lift)
+		var high:=w*(.27+.52*k+.27*lift)
+		_pic(c,_obj(8),base,w,Color(1.,1.,1.,.48+.52*k),high)
 
 func overlay(c:Node2D,b)->void:
 	if not is_instance_valid(b.g.player):return
@@ -502,12 +737,12 @@ func overlay(c:Node2D,b)->void:
 			_glow(c,xy-Vector2(0,6),9,HONEY)
 
 func map_background(h,selected:int,open_count:int,won:bool)->void:
-	h.draw_texture_rect_region(SKY,Rect2(0,0,480,270),Rect2(0,0,480,270),Color("aea0df"))
+	h.draw_texture_rect_region(CLOUDS,Rect2(0,0,480,270),Rect2(0,0,480,270),Color("ddd1f8"))
 	for i in 4:
 		_pic(h,Rect2(512*(i%2),656,512,240),Vector2(85+153*i,237),255,Color("745297"),194)
 	_pic(h,MANOR,Vector2(242,177),176,Color("e5bdcf"))
 	for i in [0,1,2,3]:
-		_pic(h,_tree(i),Vector2([33,116,363,462][i],207),113,Color("a889b9"))
+		h.draw_texture_rect_region(GROVE,Rect2([0,62,306,405][i],67,113,140),_tree(i),Color("a889b9"))
 	h.draw_rect(Rect2(0,0,480,270),Color("120d336b"))
 	for i in range(5):
 		var x:=62+i*89

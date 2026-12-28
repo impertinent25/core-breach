@@ -26,6 +26,21 @@ var clock: float = 0.0
 var badge
 var gear:=preload("res://scripts/equipamento.gd").new()
 
+## A lua impressa cruza o O do título. Separamos a faixa no carregamento
+## para que o céu da bilheteria possa ter sua própria lua.
+func _letreiro()->Texture2D:
+	var original:=Sheets.texture("logo")
+	if original.get_size()!=Vector2(300,104):return original
+	var art:=original.get_image()
+	if art==null:return original
+	if art.is_compressed() and art.decompress()!=OK:return original
+	for box in [Rect2i(200,0,56,9),Rect2i(207,17,10,15),Rect2i(217,19,1,2),
+			Rect2i(207,47,49,15),Rect2i(216,45,4,2),Rect2i(249,59,51,34)]:
+		art.fill_rect(box,Color.TRANSPARENT)
+	for y in range(40,47):
+		art.fill_rect(Rect2i(219,y,1+(y-40)*2,1),Color.TRANSPARENT)
+	return ImageTexture.create_from_image(art)
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	size = Vector2(W, H)
@@ -36,7 +51,7 @@ func _ready() -> void:
 	fruits = Sheets.texture("frutas")
 	toys = Sheets.texture("brinquedos")
 	back = Sheets.texture("costas")
-	logo = Sheets.texture("logo")
+	logo = _letreiro()
 	coin = load("res://assets/stage/moeda.png")
 	star = load("res://assets/stage/estrela.png")
 	factory = load("res://assets/stage/fabrica.png")
@@ -144,17 +159,30 @@ func _menu_mouse(event: InputEventMouse) -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode in [KEY_ESCAPE, KEY_BACK] or event.physical_keycode in [KEY_ESCAPE, KEY_BACK]):
+		if game._mobile_back():
+			get_viewport().set_input_as_handled()
+			return
 	if game.bosque.ending and not get_tree().paused:
+		if game.bosque.page==2:
+			if game.bosque.credits.input(game,event):get_viewport().set_input_as_handled()
+			return
+		if event.device==InputEvent.DEVICE_ID_EMULATION:return
 		if (event is InputEventScreenTouch and event.pressed and not event.canceled) or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):
 			game.bosque.next_page=true
 			get_viewport().set_input_as_handled()
+		return
+	var touch = game.get_meta("touch_ui") if game.has_meta("touch_ui") else null
+	var pad_active: bool = is_instance_valid(touch) and touch.pad_active
+	if pad_active and game.mode==2 and not get_tree().paused and (event is InputEventScreenTouch or event is InputEventScreenDrag or event is InputEventMouse):
 		return
 	if game.mode==0 or get_tree().paused:
 		if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.device==InputEvent.DEVICE_ID_EMULATION:
 			return
 		if event is InputEventScreenTouch and event.pressed and not event.canceled:
-			game.using_pad=false
-			game.get_meta("touch_ui").enabled=true
+			if not pad_active and is_instance_valid(touch):
+				game.using_pad=false
+				touch.enabled=true
 		if event is InputEventScreenTouch:
 			var tap:=InputEventMouseButton.new()
 			tap.position=event.position
@@ -237,6 +265,9 @@ func _menu_ok() -> void:
 		7:
 			Settings.still_camera = not Settings.still_camera
 		8:
+			if game.visiting:
+				save_result="CAMPANHA PROTEGIDA"
+				return
 			save_result = ("SALVO! BOSQUE %d/5"%(game.point+1) if game.bosque.active else "SALVO! PARADA %02d" % (game.point+1)) if game.save_here() else "NÃO SALVOU. TENTE DE NOVO"
 			if save_result.begins_with("SALVO"):
 				game.audio.sfx("pega",0.0)
@@ -317,7 +348,9 @@ func _draw_menu() -> void:
 		return
 	var title:bool=game.mode==0
 	var heading:="OPÇÕES" if title else "PAUSA"
-	PixelFont.centered(self,18,heading,GOLD,2)
+	for x in [145,335]:
+		preload("res://scripts/oficina.gd").piece(self,15 if not title else 7,Vector2(x,26),25)
+	Moldura.heading(self,18,heading)
 	var y:=41.0
 	var touch_only:=touch_hints() and Input.get_connected_joypads().is_empty()
 	for i in _rows():
@@ -334,6 +367,8 @@ func _draw_menu() -> void:
 		var mid:=y+floorf(row.size.y/2.0)
 		if on:
 			_round_panel(row,GRAPE,GOLD)
+			draw_rect(Rect2(row.position+Vector2(5,1),Vector2(row.size.x-10,2)),Color("fff1bd35"))
+			preload("res://scripts/atmosfera.gd").glow(self,Vector2(130,mid),Vector2(13,10),Color("ffca6766"))
 			for n in 4:
 				draw_rect(Rect2(129+n,mid+n-3,1,7-n*2),GOLD)
 		elif i%2==1:
@@ -358,6 +393,8 @@ func _draw_menu() -> void:
 				text="Ligue a voz extra"
 			elif Settings.voice==0:
 				text="Aumente as vozes"
+		elif i==8 and game.visiting:
+			text="Fase livre não salva" if save_result.is_empty() else "Campanha protegida"
 		elif i==8 and not save_result.is_empty():
 			text=_sentence(save_result)
 		elif i==6:
@@ -428,6 +465,58 @@ func _portrait(i: int, pos: Vector2) -> void:
 func _dim(a: float) -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(INK, a))
 
+# O diálogo só existe em OVER. Não adiciona avisos durante a partida.
+func _retry_tip(place:int)->String:
+	if not Settings.attack_tips:return ""
+	if game.bosque.active:
+		var hint:String=game.bosque.hint
+		if not hint.is_empty() and PixelFont.width(hint)<=302:return hint
+		return "Olhe o caminho antes de pular."
+	var chief:Enemy=game.boss()
+	if chief!=null:
+		match chief.kind:
+			"canudo":return "Quando a calda subir, pule no pudim!"
+			"reflexo":return "Troque de golpe para ela não copiar."
+		return "Desvie e ataque quando ele cansar."
+	if game.poco.flying:return "Ande contra o vento!"
+	match place:
+		2:return "Pule quando faltar um pedaço do trilho."
+		3:return "Pule duas vezes para subir mais alto."
+		5:return "Qual espelho se mexe ao contrário?"
+		7:return "Pule de um vagão para o outro."
+		8:return "Na gangorra, pule e bata forte."
+		9:return "Pule ou rebata as engrenagens."
+	return "Desvie primeiro. Depois, ataque!"
+
+func _retry_destination(place:int)->String:
+	if game.bosque.active:
+		var nome:String=game.bosque.NAMES[game.bosque.chapter]
+		return ("Você volta à " if nome.begins_with("A ") else "Você volta ao ")+nome.substr(2)
+	var artigo:="aos" if place in [1,6] else ("à" if place in [3,8] else "ao")
+	return "Você volta "+artigo+" "+_sentence(Stage.ZONES[place][1])
+
+func _draw_retry()->void:
+	_dim(0.60)
+	var place:=Stage.place_of(game.cam_x)
+	var destino:=_retry_destination(place)
+	var tip:=_retry_tip(place)
+	var y:=0 if not tip.is_empty() else 12
+	Moldura.frame(self,Rect2(68,43+y,344,184-2*y),clock)
+	PixelFont.centered(self,59+y,"As vidas acabaram",GOLD,2)
+	PixelFont.centered(self,92+y,destino,CREAM)
+	var pts:=int(game.score/2.0)
+	var pontos:="1 ponto" if pts==1 else "%d pontos"%pts
+	for i in 3:Moldura.sign(self,"coracao",Vector2(155+22*i,121+y))
+	PixelFont.draw(self,Vector2(218,115+y),"3 vidas e "+pontos,TEAL)
+	if not tip.is_empty():PixelFont.centered(self,147,tip,CREAM)
+	var r:=Rect2(152,179-y,176,31)
+	if game.mode_t<=1.2:
+		Moldura.panel(self,r,Color("403657"),SOFT)
+		PixelFont.centered(self,188-y,"Respire um pouco...",SOFT)
+		draw_rect(Rect2(r.position+Vector2(5,26),Vector2(roundf(166*clampf(game.mode_t/1.2,0.,1.)),2)),TEAL)
+	else:
+		_prompt(r,"attack","coracao","Tentar de novo")
+
 func _draw() -> void:
 	match game.mode:
 		0:
@@ -442,11 +531,7 @@ func _draw() -> void:
 		4:
 			_draw_clear()
 		5:
-			_dim(0.6)
-			Moldura.frame(self, Rect2(90, 62, 300, 140), clock)
-			PixelFont.centered(self, 81, "Que sono...", GOLD, 2)
-			PixelFont.centered(self, 118, "Vamos descansar e tentar de novo?", CREAM)
-			_prompt(Rect2(165, 150, 150, 28), "attack", "coracao", "Tentar de novo")
+			_draw_retry()
 	if curtain > 0.0:
 		_dim(smoothstep(0.0, 1.0, minf(curtain, 1.0)))
 	if get_tree().paused:
@@ -510,6 +595,8 @@ func _draw_controls(y: float) -> void:
 		["run", "Correr"], ["toy", "Usar o brinquedo"], ["special", "Especial com 10 frutas"]]
 	for i in rows.size():
 		var at := Vector2(104, y + i * 19)
+		if i%2==0:Moldura._round(self,Rect2(88,at.y-1,311,17),Color("826bb926"),3)
+		draw_rect(Rect2(193,at.y+5,2,5),TEAL if i%2==0 else GOLD)
 		if rows[i][0] == "":
 			if pad:
 				Moldura.key(self, at, "DIRECIONAL", false)
@@ -660,7 +747,12 @@ func _draw_boss(e:Enemy) -> void:
 		note=game.segunda.TIPS[game.segunda.style] if Settings.attack_tips else game.segunda.NAMES[game.segunda.style]
 		color=game.segunda.COLORS[game.segunda.style]
 	elif e.casting>0:
-		note="Suba no pudim!" if e.kind=="canudo" else "Cuidado com o chão!"
+		if e.kind=="canudo" and game.poco.at_top:
+			note="Suba no pudim!"
+		elif not game.hazards.is_empty():
+			note="Desvie das sombras!"
+		else:
+			note="Desvie do golpe!"
 		color=GOLD
 	if game.arena.chief==e and not game.arena.hint.is_empty():
 		note=game.arena.hint
@@ -771,6 +863,14 @@ func _draw_clear() -> void:
 	var show := clampf(t / 1.2, 0.0, 1.0)
 	_dim(show)
 	draw_texture(factory, Vector2.ZERO, Color(1, 1, 1, show))
+	var stage:=preload("res://scripts/oficina.gd")
+	stage.piece(self,2,Vector2(186,139),84,Color("9879cd",.66*show))
+	stage.piece(self,0,Vector2(242,148),79,Color("b587be",.62*show))
+	for x in [281,465]:
+		stage.piece(self,3,Vector2(x,183),73,Color(1,1,1,show))
+		preload("res://scripts/atmosfera.gd").glow(self,Vector2(x,169),Vector2(21,20),Color(1,.75,.27,.41*show))
+	for i in 5:
+		stage.piece(self,5,Vector2(193+i*28,207),35,Color(.77,.78,1,show))
 	var lit := smoothstep(1.6, 3.8, t)
 	var r := factory_window.get_height()
 	var i := int(game.clock * 7.0) % (factory_window.get_width() / r)
@@ -804,7 +904,7 @@ func _draw_clear() -> void:
 	var gift:=telas.can_buy("weapons") or telas.can_buy("outfits")
 	_mid(165,"Tem um presente na loja!" if gift else "Continua...",GOLD)
 	if t>REVEAL+1.2:
-		_prompt(Rect2(172,197,157,26),"attack","presente" if gift else "certo","Abrir o Bosque")
+		_prompt(Rect2(136,197,208,26),"attack","presente" if gift else "certo","Continuar no Bosque")
 
 func _mid(y:float,text:String,color:Color) -> void:
 	PixelFont.draw(self,Vector2(147-floori(PixelFont.width(text)/2.0),y),text,color)

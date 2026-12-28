@@ -61,7 +61,14 @@ func run() -> void:
 			await process_frame
 			await RenderingServer.frame_post_draw
 			var im := root.get_texture().get_image()
-			check(fx.markers>0,"indicadores "+str(i))
+			if i==3:
+				check(fx.markers==0,"quedas sem barras de progresso")
+				check(g.hazards.size()==2,"duas quedas")
+				for h in g.hazards:
+					check(h.shadow.visible and h.shadow.z_index<p.z_index,"sombra atrás da Isis")
+					check(is_equal_approx(h.shadow.progress,h.t/h.delay),"sombra sincronizada")
+			else:
+				check(fx.markers>0,"indicadores "+str(i))
 			check(im.save_png(out.path_join("%02d.png"%i))==OK,"salvar")
 	Settings.still_camera=true
 	fx._process(DT)

@@ -19,6 +19,8 @@ var _floor:=0.0
 var _side:=1.0
 var _order:=1
 var _pressure:=0.0
+var _warned:=false
+var _valve_grace:=0.0
 var _seen_id:=0
 var _seen_phase:=-1
 var _entry:=0.0
@@ -85,6 +87,8 @@ func start(e:Enemy)->bool:
 	_hit=false
 	_order=1
 	_pressure=0.0
+	_warned=false
+	_valve_grace=0.0
 	_entry=0.0
 	_left=g.cam_x
 	_floor=Stage.SHAFT_TOP if kind=="canudo" and g.poco.at_top else e.ground
@@ -101,7 +105,7 @@ func start(e:Enemy)->bool:
 			_from=_left+8 if e.world_x<px else _left+312
 			_mark("danger",_left+160,pz,152,9)
 			_mark("switch",px+_side*35,other,18,9)
-			tip="Pise no freio ou pule a roda"
+			tip="Pise no pedal ou pule"
 		"canudo":
 			# Uma faixa baixa livre de pudins dá acesso à válvula.
 			_mark("danger",px,27,14,25)
@@ -127,14 +131,14 @@ func start(e:Enemy)->bool:
 			if phase>=1:
 				_mark("danger",px+_side*124,27,15,25)
 			_mark("target",towards,pz,24,16)
-			tip="Pule no para-raios"
+			tip="Pule junto à antena"
 		"coracao":
 			# A dupla só pode andar até o portão em X + 172.
 			var first:=48.0 if phase!=1 else 134.0
 			_mark("danger",_left+94,27,79,25)
 			_mark("switch",_left+first,16 if phase<2 else 40,20,13,1)
 			_mark("switch",_left+182-first,38 if phase<2 else 14,20,13,2)
-			tip="Pise no 1 e depois no 2"
+			tip="Pise no botão aceso"
 	# A última fase mantém pelo menos o mesmo tempo para cruzar a pista.
 	var extra:=0.65 if Settings.relaxed else 0.0
 	_set_state("warning",float(TIMING[kind])+extra,tip)
@@ -195,7 +199,8 @@ func _counter()->void:
 			chief.vy=0
 		chief.stun(seconds)
 	chief.exposed=true
-	_set_state("counter",seconds,"Agora! Ataque o chefe")
+	var opening:String={"manivela":"Freou! Ataque agora","canudo":"Sem pressão! Ataque","reflexo":"É a verdadeira! Bata","barao":"Ele desceu! Bata","coracao":"Núcleo aberto! Bata"}[kind]
+	_set_state("counter",seconds,opening)
 	g.audio.sfx("energia",0.0,-4.0)
 	g._stars(chief.world_x,chief.feet_y()-chief.height-32,chief.z_index+3,7)
 
@@ -203,7 +208,7 @@ func _react(delta:float,pad:Dictionary)->void:
 	var p:Player=g.player
 	if p.is_busy():
 		return
-	if kind=="barao" and time<duration-1.35:
+	if kind=="barao" and time<duration-(1.65 if Settings.relaxed else 1.35):
 		marks[0].x=clampf(p.world_x,_left+18,_left+302)
 	for m in marks:
 		if m.role=="danger" or m.done:
@@ -214,7 +219,10 @@ func _react(delta:float,pad:Dictionary)->void:
 			"manivela":
 				if not standing: continue
 			"canudo":
-				_pressure=clampf(_pressure+(delta if standing else -2*delta),0,0.32)
+				# Pequenas correções de direção não zeram a válvula no modo leve.
+				_valve_grace=0.14 if standing and Settings.relaxed else maxf(0.0,_valve_grace-delta)
+				var change:=delta if standing else (0.0 if _valve_grace>0 else -2.0*delta)
+				_pressure=clampf(_pressure+change,0,0.32)
 				m.progress=_pressure/0.32
 				if _pressure<0.32: continue
 			"reflexo":
@@ -232,7 +240,7 @@ func _react(delta:float,pad:Dictionary)->void:
 				if _order==1:
 					_order=2
 					m.done=true
-					hint="Agora pise no 2!"
+					hint="Agora no outro!"
 					g.audio.sfx("pega",0.0)
 					continue
 		m.done=true
@@ -257,7 +265,7 @@ func _impact()->void:
 func _release()->void:
 	g.audio.sfx(SOUND[kind])
 	if kind=="manivela":
-		_next_gear=1.32-0.13*phase
+		_next_gear=1.32-0.13*phase+(0.24 if Settings.relaxed else 0.0)
 		_set_state("active",_next_gear*(2 if phase==2 else 1),"Pule ou saia da faixa")
 		marks[0].x=_from
 		marks[0].rx=13.0
@@ -295,6 +303,10 @@ func step(delta:float,pad:Dictionary)->void:
 	match state:
 		"warning":
 			_react(delta,pad)
+			# Um único aviso final, distinto do impacto e da resposta bem-sucedida.
+			if state=="warning" and not _warned and duration-time<=0.55 and time<duration:
+				_warned=true
+				g.audio.sfx("vento",0.0,-7.0)
 			if state=="warning" and time>=duration:
 				_release()
 		"active":

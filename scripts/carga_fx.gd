@@ -1,5 +1,8 @@
 extends Node2D
 ## Efeitos em pixels nativos. Não altera câmera, colisões ou relógio de combate.
+const Finais62 := preload("res://scripts/finais62.gd")
+const Poses62 := preload("res://scripts/poses62.gd")
+var spark := Vector2.ZERO
 const INK := Color("301738")
 const LIGHT := Color("fff7d7")
 const GOLD := Color("ffd44d")
@@ -7,7 +10,7 @@ const GOLD := Color("ffd44d")
 const FOCUS := {
 	"martelo":Vector2(10,-69), "patas":Vector2(23,-42), "sombrinha":Vector2(30,-22),
 	"foice":Vector2(5,-57), "corda":Vector2(-10,-33), "varinha":Vector2(15,-3),
-	"guitarra":Vector2(6,-90), "lapis":Vector2(23,-67), "agua":Vector2(31,-25),
+	"guitarra":Vector2(6,-90), "lapis":Vector2(46,-65), "agua":Vector2(31,-25),
 	"flor":Vector2(17,-17), "loba":Vector2(41,-59),
 }
 const TINT := {
@@ -73,6 +76,8 @@ func _process(_delta: float) -> void:
 		if not fired and p.frame_index() >= int(p.move.get("from",0)):
 			fired = true
 			impact = now
+			if energy>=.85 and Finais62.TINT.has(kind):
+				spark = (Poses62.tip(p)-p.position)*Sheets.PX*Vector2(p.facing,1)
 	elif not fired or now-impact>0.35:
 		_reset()
 		return
@@ -145,6 +150,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0.0,Vector2(facing,1))
 	if not fired:
 		var focus: Vector2 = FOCUS.get(kind,Vector2(10,-40))
+		if preload("res://scripts/poses62.gd").GRIPS.has(kind):
+			focus=preload("res://scripts/poses62.gd").grip(kind,energy)
 		var tick := 0.0 if Settings.still_camera else float(game.clock)
 		var frame := floori(tick*19.0)%8
 		var source := Rect2(48*frame,48*AURA.find(kind),48,48)
@@ -161,6 +168,8 @@ func _draw() -> void:
 		_burst(clampf(elapsed/0.35,0,1))
 
 func _burst(u: float) -> void:
+	if energy>=.85 and Finais62.TINT.has(kind):
+		Finais62.emblem(self,kind,spark+Vector2(14.+30.*u,0),u,.82)
 	if sheets.has(kind):
 		var idx := mini(7,int(u*8.0))
 		var source := Rect2(Vector2(idx%4,floori(idx/4.0))*CELL,CELL)

@@ -26,7 +26,6 @@ uniform float pulse = 1.0;
 // Luz local da festa e do trilho. Zero para os demais atores.
 uniform vec4 light_tint : source_color = vec4(0.0);
 uniform bool on_water = false;
-uniform float water_t = 0.0;
 uniform float water_line = 0.0;
 // Folha em dobro apenas nos closes. A UV de gameplay continua original.
 uniform sampler2D close_color : source_color, filter_linear, repeat_disable;
@@ -89,9 +88,11 @@ void fragment() {
 	COLOR.rgb = mix(COLOR.rgb, flash_color.rgb, flash);
 	if (on_water) {
 		float row = floor(scene_y - water_line);
-		if (row < 0.0 || row > 43.0) discard;
-		float ripple = step(0.8, sin(row * 1.85 + water_t * 3.0));
-		COLOR.rgb = mix(COLOR.rgb, vec3(0.32,0.47,0.78),0.28);
-		COLOR.a *= (0.68 - ripple * 0.25) * (1.0 - row / 60.0);
+		// Apenas a cópia no verniz do piso. O contato conserva a sombra do ator.
+		if (row < 0.0 || row >= 16.0) discard;
+		float fade = 1.0 - smoothstep(0.0, 16.0, row);
+		vec3 tinta = vec3(0.066, 0.054, 0.132) + min(lightness, 1.0) * 0.10;
+		COLOR.rgb = mix(tinta, clamp(COLOR.rgb,0.0,1.0),0.075);
+		COLOR.a *= 0.17 * fade;
 	}
 }

@@ -17,6 +17,7 @@ func prepare()->bool:
 		var data=JSON.parse_string(FileAccess.get_file_as_string(TRACKS))
 		if data is Array and data.size()==4:
 			shots=data
+			_atuacao()
 	if lights.is_empty() and FileAccess.file_exists(LIGHTS):
 		var info=JSON.parse_string(FileAccess.get_file_as_string(LIGHTS))
 		if info is Array and info.size()==4:
@@ -160,3 +161,26 @@ func between(id:int,frame:int,weight:float)->void:
 				node.position=a.lerp(b,weight)
 				node.scale=sa.lerp(sb,weight)*(1.0 if key=="coracao" else .5)
 			break
+
+
+# Compõe os deslocamentos da tomada uma única vez. A luz e a interpolação
+# entre quadros passam a ler o mesmo ponto que o figurino e a estrela.
+func _atuacao()->void:
+	const G:=preload("res://scripts/gestos73.gd")
+	for id in [0,2,3]:
+		for n in shots[id].size():
+			for track in shots[id][n]:
+				var key:String=track[0]
+				if key=="coracao":
+					track[3]=maxf(36.,float(track[3]))
+					continue
+				var pista:Array=G.PISTAS[str(id)+("_Isis" if key=="isis" else "_Flor")][n]
+				track[2]+=float(pista[0])*(.47 if id==3 else 1.)
+				track[3]+=float(pista[1])
+				if id==3 and key=="flor_vida":
+					# O focinho toca a franja sem cobrir o olho de Isis.
+					track[3]-=8.*smoothstep(66.,84.,n)*(1.-smoothstep(134.,148.,n))
+				if key=="isis":
+					if id==2 and n>=86 and n<93:track[1]=44 if n<89 else 45
+					if id==0 and ((n>=91 and n<99) or (n>=112 and n<118)):track[1]=44
+					if id==3 and n>=144 and n<150:track[1]=44

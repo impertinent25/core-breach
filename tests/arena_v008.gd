@@ -4,7 +4,7 @@ extends SceneTree
 const CAST := [
 	["mordeficha","BOTE DA MOLA",50,"SAIA DA LINHA DA MORDIDA"],
 	["pisca","PULSO DE LUZ",100,"MUDE DE FAIXA ANTES DO RAIO"],
-	["caramelo","CALDA EM ARCO",98,"SAIA DA MARCA NO CHÃO"],
+	["caramelo","CALDA EM ARCO",98,"DESVIE DA CALDA"],
 	["rodaranha","ONDA DE IMPACTO",66,"PULE QUANDO A ONDA CHEGAR"],
 	["suspiro","LEQUE DE BOLHAS",100,"FIQUE ENTRE DUAS BOLHAS"]
 ]
@@ -45,7 +45,7 @@ func _prepare() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 	game._begin_play()
-	# A arena remove itens de cenário para não esconder as marcas no chão.
+	# A arena remove itens de cenário para não esconder a preparação do golpe.
 	for prop in game.props:
 		prop.node.queue_free()
 	game.props.clear()

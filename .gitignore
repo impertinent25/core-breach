@@ -3,3 +3,12 @@
 export/
 *.tmp
 __pycache__/
+
+# Material pessoal e de assinatura local
+/assets/audio/extras/
+/assets/arcade_v074/
+/sons/
+*.keystore
+*.jks
+*.p12
+.env

@@ -7,6 +7,7 @@ config_version=5
 [application]
 
 config/name="Isis e Maria Flor"
+config/version="0.74.0"
 config/description="Beat 'em up original. Fase 1: os bastidores do carrossel."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")

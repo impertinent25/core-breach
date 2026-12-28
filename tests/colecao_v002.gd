@@ -17,7 +17,7 @@ func finger(id: int, pos: Vector2, down := true) -> void:
 	ev.index = id
 	ev.position = pos
 	ev.pressed = down
-	root.push_input(ev,true)
+	t._input(ev)
 
 func run() -> void:
 	g = load("res://scenes/main.tscn").instantiate()
@@ -25,9 +25,9 @@ func run() -> void:
 	await physics_frame
 	Save.use(0)
 	g.start_from(1,false)
-	t = g.hud.get_parent().get_child(1)
+	t = g.get_meta("touch_ui")
 	t.enabled = true
-	await process_frame
+	for i in 125:await physics_frame
 	for k in ["toy","toy_next","toy_prev"]:
 		check(not t._available(k),"contextual vazio "+k)
 	for kind: String in Player.TOYS:

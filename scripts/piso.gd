@@ -13,43 +13,52 @@ static func install(p:Dictionary,parent:Sprite2D,origin:Vector2)->void:
 	node.w=roundi(float(p.w)*Sheets.PX)
 	node.d=roundi(float(p.d)*Actor.DEPTH*Sheets.PX)
 	parent.add_child(node)
-	if p.kind=="nuvem":
-		parent.texture_changed.connect(node.queue_redraw)
 
 func bar(x:int,y:int,width:int,height:int,ink:Color)->void:
 	draw_rect(Rect2(x,y,width,height),ink)
 
-func _cotton()->void:
-	var night:bool=get_parent().texture.resource_path.ends_with("sombra.png")
-	var bright:=Color("dda5ff") if night else Color("fff5cf")
-	var rim:=Color("9852bf") if night else Color("ff8aca")
-	var base:=Color("572579") if night else Color("d73e9e")
-	var edge:=Color("30175a") if night else Color("842568")
-	# Gomos planos por cima do volume fofo. A faixa toca todas as linhas
-	# onde um pé encontra apoio, mesmo no quadro comprimido da nuvem.
-	for x in range(-3,w+3):
-		var bump:=roundi(2.0+2.0*cos((x-8)*TAU/24))
-		var corner:=clampi(4-mini(x,w-x),0,7)
-		var y:=-1-bump+corner
-		var bottom:=d+2+bump-corner
-		bar(x,y-1,1,1,edge)
-		bar(x,y,1,bottom-y,Color(base,0.94))
-		bar(x,y,1,2,bright)
-		bar(x,y+2,1,4,rim)
-		bar(x,bottom-5,1,4,rim)
-		bar(x,bottom-2,1,1,bright)
-	for i in 13:
-		var x:=6+i*9
-		var y:=8+((i*13)%18)
-		bar(x-2,y,6,2,rim)
-		bar(x,y-1,3,1,rim)
-		if i%4==0:
-			bar(x,y-2,1,5,bright)
-			bar(x-2,y,5,1,bright)
+# A luz marca a borda exata da chapa. O filete desliga com o apoio.
+var reparada:=false
+
+func acender(ligada:bool)->void:
+	if reparada==ligada:return
+	reparada=ligada
+	queue_redraw()
+
+func _passarela()->void:
+	var luz:=Color("99ffe6") if reparada else Color("ffdc83")
+	bar(1,d-1,w-2,1,luz)
+	for x in [2,w-13]:
+		bar(x,d-1,11,1,Color("fff3bf"))
+		if reparada:
+			bar(x,1,11,1,luz)
+			bar(x+2,d+1,7,2,Color("428685"))
+			bar(x+4,d+1,3,1,luz)
 
 func _draw()->void:
+	if kind=="prato":
+		# Espessura do tampo dentro do retângulo jogável. O encontro de
+		# dois pratos deixa a mudança de altura legível junto à junta.
+		# Lamelas transversais recuam até a borda fria. A aba dourada fica
+		# na frente e não passa da altura útil de contato.
+		for i in 7:
+			var y0:=roundi(i*d/7.)
+			var y1:=roundi((i+1)*d/7.)
+			bar(1,y0,w-2,y1-y0,Color(Color("261948"),.24*(1.-i/6.)))
+		for i in [1,2]:
+			var y:=roundi(i*d/3.)
+			bar(1,y-1,w-2,1,Color("28184888"))
+			bar(1,y,w-2,1,Color("ffe1c357"))
+		bar(0,0,w,1,Color("4c224a"))
+		bar(1,1,w-2,1,Color("ffe5a1"))
+		for x in [0,w-2]:
+			bar(x,1,2,d-1,Color("51264ac4"))
+			bar(x,1,1,d-2,Color("ffd47fa8"))
+		bar(0,d-2,w,2,Color("ffdb83"))
+		bar(0,d,w,2,Color("532046"))
+		return
 	if kind=="nuvem":
-		_cotton()
+		_passarela()
 		return
 	var metal:=kind in ["andaime","engrenagem","tampa"]
 	var light:=Color("92d8fb") if metal else Color("ffdf8c")

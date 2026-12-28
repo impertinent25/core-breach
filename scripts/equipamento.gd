@@ -5,7 +5,6 @@ const CARD:=Rect2(378,202,94,58)
 const ZOOM:=Rect2(378,9,94,26)
 var pending:=""
 var flash:=0.0
-var showed_hint:=false
 var caption:=""
 
 func has_other(p:Player)->bool:
@@ -89,12 +88,6 @@ func tick(h,dt:float)->void:
 		return
 	if not pending.is_empty():
 		apply(h)
-	if not showed_hint and h.game.mode_t>1.0 and h.game.banner_t<=0 and h.game.missoes.timer<=0 and h.game.arena.state=="idle":
-		if has_other(h.game.player):
-			showed_hint=true
-			if flash<=0:
-				caption="Toque na arma para trocar" if h._mobile() else ("Trocar arma   L3" if h.game.using_pad else "Trocar arma   R / T")
-				flash=2.6
 
 func input(h,e:InputEvent)->bool:
 	var g=h.game

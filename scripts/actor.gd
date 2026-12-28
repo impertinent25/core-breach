@@ -62,6 +62,7 @@ var anim_t: float = 0.0
 var anim_rate: float = 1.0
 var body: Sprite2D
 var shadow: Sprite2D
+var contato: Sprite2D
 var mat: ShaderMaterial
 var _info: Dictionary = {}
 var _hurt_alt: bool = false
@@ -131,9 +132,19 @@ func build(p_sheet: String, x: float, z: float) -> void:
 	world_z = z
 	hp = max_hp
 	_info = Sheets.meta(sheet)
-	shadow = Sheets.sprite("shadow")
-	shadow.scale = Vector2(half_width * 2.6 / 40.0, 1.0) * Sheets.ART
+	shadow = Sprite2D.new()
+	shadow.texture = preload("res://scripts/atmosfera.gd").halo()
+	shadow.self_modulate = Color("0e0628df")
+	_size_shadow()
 	add_child(shadow)
+	if sheet in ["isis","flor","loba"]:
+		_movimento71=preload("res://scripts/movimento71.gd").new()
+		# Núcleo dos pés preso à mesma projeção da penumbra. Some na decolagem.
+		contato=Sprite2D.new()
+		contato.texture=shadow.texture
+		contato.self_modulate=Color("130b2c")
+		contato.scale=Vector2(.66,.45)
+		shadow.add_child(contato)
 	body = Sheets.sprite(sheet)
 	body.texture_filter = TEXTURE_FILTER_LINEAR
 	body.centered = false
@@ -178,10 +189,68 @@ func set_state(s: State, p_anim: String) -> void:
 func flipped() -> bool:
 	return facing < 0
 
+# Linhas da sola medidas nas folhas originais (alfa > 0,5).
+# Apenas repouso e passos apoiados. Os quadros de voo preservam a passada.
+const SOLA := {
+	"isis.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_abobora.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_aranha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_astronauta.png": [4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,3,2,2,2,3,2,3,2,2,2,4,1,0,0,4,1,0,0,5,5,5,4,4,4,5,4,4,5,0,0,0,0,0,5,5,4,4],
+	"isis_bailarina.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_bombeira.png": [3,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,2,3,2,2,2,2,2,3,2,2,2,4,1,0,0,4,1,0,0,5,5,5,4,3,4,5,4,4,5,0,0,0,0,0,5,5,4,3],
+	"isis_borboleta.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_cavaleira.png": [3,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_ceifadora.png": [4,4,4,4,3,3,3,3,3,3,4,4,4,4,4,4,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,5,4,4,5,6,4,4,7,5,6,0,0,0,0,0,5,4,4,5],
+	"isis_diabinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_dinossaura.png": [4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,4,3,3,3,2,2,2,3,2,3,2,2,3,4,1,0,0,4,1,0,0,5,5,5,4,4,4,5,4,4,5,0,0,0,0,0,6,5,4,4],
+	"isis_doutora.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_elfa.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_esqueletinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_fada.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_frankenstina.png": [3,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,2,3,2,2,2,2,2,3,2,2,2,4,1,0,0,4,1,0,0,5,5,5,4,3,4,5,4,4,5,0,0,0,0,0,5,5,4,3],
+	"isis_gata.png": [3,3,4,4,4,4,4,3,3,3,3,3,3,3,3,3,2,2,3,2,2,2,2,2,3,2,2,2,4,0,0,0,4,0,0,0,5,5,4,4,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_heroina.png": [3,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_joaninha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_lobisomem.png": [4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,4,3,3,3,2,2,2,3,2,3,2,2,3,4,1,0,0,4,1,0,0,5,5,5,4,4,4,5,4,4,5,0,0,0,0,0,6,5,4,4],
+	"isis_medusa.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,6,4,3,3],
+	"isis_mumia.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_noiva.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,2,1,2,2,2,2,2,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,6,0,0,0,0,0,7,4,3,3],
+	"isis_pirata.png": [3,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_polvo.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_rainha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,7,4,3,3],
+	"isis_sereia.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,3,3],
+	"isis_unicornio.png": [3,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,3,3,3,2,2,2,3,3,3,2,2,4,1,0,0,4,1,0,0,6,5,5,4,3,4,4,4,6,6,0,0,0,0,0,6,6,4,3],
+	"isis_vampirinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_vodu.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_zumbizinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"flor.png": [2,2,1,2,2,2,2,2,2,0,-1,0,2,0,-1,0],
+	"piloto.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"florista.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"bosque.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"dragao.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"estrela.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+}
+var _movimento71
+var _sapato:Texture2D
+var _passos:Array=[]
+
+func apoio_visual() -> float:
+	if plat!=null and plat.get("on",false):
+		return float(plat.top)
+	return ground
+
 func sync_view() -> void:
 	position = Sheets.snap(Vector2(world_x, feet_y() - height))
-	shadow.position = Sheets.snap(Vector2(0, height))
-	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
+	if contato!=null:
+		# Uma só quantização em coordenadas do mundo, inclusive com pratos móveis.
+		var plane:=apoio_visual()
+		var gap:=maxf(0.,ground+height-plane)
+		shadow.position=Sheets.snap(Vector2(world_x,depth_y()-plane))-position
+		shadow.modulate.a=lerpf(1.,.49,smoothstep(0.,72.,gap))
+		contato.modulate.a=1.-smoothstep(1.,13.,gap)
+	else:
+		shadow.position = Sheets.snap(Vector2(0, height))
+		shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
 	z_index = int(depth_y())
 	if plat!=null and plat.get("on",false) and plat.has("node") and is_instance_valid(plat.node):
@@ -189,6 +258,8 @@ func sync_view() -> void:
 		z_index=maxi(z_index,plat.node.z_index+1)
 	var a: Dictionary = _info["anims"][anim]
 	body.frame = Sheets.frame_at(a, frame_index())
+	if _movimento71!=null and sheet in ["isis","flor"]:
+		body.frame=_movimento71.pose(self,body.frame)
 	if sheet in ["isis","flor","loba"]:
 		_sync_close()
 	var flip := flipped()
@@ -200,6 +271,14 @@ func sync_view() -> void:
 	var kv := Vector2(k,k) if sheet in ["isis","flor","loba"] else Vector2(k * stretch.x, k * stretch.y)
 	body.scale = kv
 	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * kv - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
+	if contato!=null and seat==0. and grow==1. and height<=0. and anim in ["idle","walk","run","land","turn","stop","squat"]:
+		if _sapato!=body.texture:
+			_sapato=body.texture
+			_passos=SOLA.get(_sapato.resource_path.get_file(),[])
+		if sheet=="flor" and body.frame==42:
+			body.position.y-=3.*Sheets.ART
+		elif body.frame<_passos.size():
+			body.position.y-=float(_passos[body.frame])*Sheets.ART
 	body.position = Sheets.snap(body.position)
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
@@ -277,6 +356,7 @@ func stun(t: float) -> void:
 
 ## Avança os estados comuns. Devolve true quando o estado controla o corpo.
 func tick_common(delta: float) -> bool:
+	if _movimento71!=null:_movimento71.tick(delta)
 	anim_t += delta * anim_rate
 	state_t += delta
 	invuln = maxf(invuln - delta, 0.0)
@@ -341,3 +421,7 @@ func wake_invuln() -> float:
 
 func clamp_depth() -> void:
 	world_z = clampf(world_z, Z_MIN, Z_MAX)
+
+
+func _size_shadow() -> void:
+	shadow.scale = Vector2(half_width * 3.85, 9.0 if half_width < 12.0 else 14.4) / shadow.texture.get_size()

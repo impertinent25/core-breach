@@ -277,7 +277,9 @@ func _input(e:InputEvent)->void:
 func _draw()->void:
 	draw_rect(Rect2(0,0,480,270),Color("110b22f8"))
 	Moldura.frame(self,Rect2(90,22,300,226),0.0)
-	PixelFont.centered(self,35,"Vídeo",Hud.GOLD,2)
+	for x in [155,325]:
+		preload("res://scripts/oficina.gd").piece(self,8,Vector2(x,45),28)
+	Moldura.heading(self,35,"Vídeo")
 	if mobile:
 		_mobile_draw()
 		return

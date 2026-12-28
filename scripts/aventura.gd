@@ -1,5 +1,6 @@
 extends Node2D
 ## Dicas de movimento antes da luta e de defesa durante a primeira aproximação.
+var tutor:=preload("res://scripts/aprendizado.gd").new()
 var g
 var touch
 var scarf: Node2D
@@ -19,6 +20,7 @@ func _process(dt: float) -> void:
 		_look=current
 		preload("res://scripts/figurino_flor.gd").apply(g)
 	_guide(dt)
+	tutor.tick(g,dt,readable)
 	queue_redraw()
 	if is_instance_valid(scarf):
 		scarf.queue_redraw()
@@ -47,7 +49,7 @@ func _scarf() -> void:
 const COUNTERS := {
 	"mordeficha": "MUDE DE FAIXA",
 	"pisca": "MUDE DE FAIXA",
-	"caramelo": "SAIA DA MARCA",
+	"caramelo": "DESVIE DA CALDA",
 	"rodaranha": "PULE A ONDA",
 	"suspiro": "ENTRE AS BOLHAS",
 }
@@ -113,16 +115,23 @@ func _counter() -> void:
 	PixelFont.draw(self,Vector2(x+12,y-5),title,Hud.GOLD)
 	PixelFont.draw(self,Vector2(x+18+PixelFont.width(title),y-5),g.hud._sentence(COUNTERS[hint]),Hud.CREAM)
 
+
+func _input(event:InputEvent)->void:
+	if tutor.dismiss(event):get_viewport().set_input_as_handled()
+
 func _draw() -> void:
+	if tutor.exposed:
+		tutor.draw(self,g)
+		return
 	if g.bosque.active:return
 	if readable and not g.get_tree().paused:
 		_counter()
 		return
+	if g.point<2 or not Settings.attack_tips:return
 	if g.mode != 2 or g.get_tree().paused or not g.goal.is_empty() or g.missoes.timer>0 or g.amizade.active or g.banner_t > 0 or g.mode_t > 8 or g.mode_t < 2.4 or g.locked:
 		return
 	var guide: Array = [["attack","GOLPE","ATAQUE"],["jump","PULO DUPLO","PULAR 2X"],["jump","PULAR","PULAR"],["jump","SUBIR","PULAR"],["strong","GOLPE FORTE","FORTE"],["attack","DEFENDA A CAIXA","ATAQUE"],["jump","SALTE OS VÃOS","PULAR"],["strong","MERGULHO","FORTE NO AR"],["dodge","ESQUIVA","ESQUIVAR"],["special","ESPECIAL","ESPECIAL"]][clampi(g.point,0,9)]
-	var charging: bool = Settings.attack_tips and g.point in [0,4] and g.mode_t >= 4.6
-	var pairing: bool = Settings.attack_tips and g.point==0 and not charging
+	var charging: bool = Settings.attack_tips and g.point==4 and g.mode_t>=4.6 and not tutor.learned.has("strong")
 	if charging:
 		guide = ["strong","SEGURE E SOLTE NA ESTRELA","SEGURE O FORTE E SOLTE NA ESTRELA"]
 	if touch.enabled:
@@ -131,16 +140,9 @@ func _draw() -> void:
 		var top := p.y-r-10+roundf(sin(g.clock*7)*2)
 		for j in 4:
 			draw_rect(Rect2(p.x-5+j,top+j*2,10-2*j,2),Hud.GOLD)
-		if not charging and not pairing:
+		if not charging:
 			return
 	var caption: String = g.hud._sentence(guide[2]) if touch.enabled else g.label(guide[0])+"   "+g.hud._sentence(guide[1])
-	if pairing:
-		var attack:String="Ataque" if touch.enabled else g.label("attack")
-		if g.player.flor_livre:
-			var strong:String="Forte" if touch.enabled else g.label("strong")
-			caption=attack+" 2x + "+strong+"   /   Isis ajuda"
-		else:
-			caption=attack+" 4x   /   Flor pode ajudar"
 	var y:=_tip_area().position.y
 	if g.hud._high():
 		return

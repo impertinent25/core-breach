@@ -10,6 +10,7 @@ const JUMP_V := 236.0
 const METER_MAX := 10
 ## Tempo em que um botão apertado cedo demais ainda vale.
 const BUFFER := 0.2
+var serie := preload("res://scripts/sequencia.gd").new()
 ## Esquiva: uma cambalhota curta em qualquer direção, sem levar dano em quase toda ela.
 const DODGE_T := 0.34
 const DODGE_V := 215.0
@@ -83,7 +84,7 @@ const TOYS := {
 ## segue o caminho médio; apertar o forte segue o caminho forte. Todos fecham num golpe final.
 const Chutes := preload("res://scripts/chutes.gd")
 var _kicks := Chutes.new()
-const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"], ["m1","rasteira","m3","m4"], ["m2","m6","crescente","m4"], ["rasteira","m1","m5","m4"]]
+const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"], ["m1","rasteira","m3","m4"], ["m2","m6","crescente","m4"], ["rasteira","m1","m5","m4"], ["m6","rasteira","m2","m4"], ["m5","m1","crescente","m4"]]
 const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 ## Quantos brinquedos diferentes cabem na mochila.
 const BAG_MAX := 9
@@ -261,6 +262,7 @@ func _draw_scarf() -> void:
 	var giant := sheet=="loba"
 	var step := body.frame%8
 	var bob := float([0,-2,-3,-2,0,-2,-3,-2][step]) if anim!="idle" else 0.0
+	if not giant and body.frame in [42,46]:bob=1. if body.frame==42 else -1.
 	var y := (-35.0 if giant else -13.0)+bob*(3.0 if giant else 1.0)
 	var unit := 2.15 if giant else 1.0
 	var side := -1.0 if body.flip_h else 1.0
@@ -293,6 +295,7 @@ func wear_outfit(name: String) -> void:
 	_sync_close()
 
 func equip(kind: String) -> void:
+	serie.clear()
 	cancel_charge()
 	arsenal = kind if Armas.INFO.has(kind) else "martelo"
 	move = {}
@@ -304,8 +307,12 @@ func fancy() -> bool:
 func is_special() -> bool:
 	return state == State.ATTACK and move.get("special", false)
 
+func attack_active() -> bool:
+	return not move.get("ranged",false) and super.attack_active()
+
 func sync_view() -> void:
 	super.sync_view()
+	preload("res://scripts/poses62.gd").apply(self)
 	if _scarf:
 		_scarf.visible=is_flor()
 		if _scarf.visible: _scarf.queue_redraw()
@@ -335,6 +342,7 @@ func _flor_move(kind: String) -> Dictionary:
 
 ## Troca quem o jogador controla, sem mexer em vida, pontos ou mochila.
 func become(who: String) -> void:
+	serie.clear()
 	flor_livre = false
 	_kicks.release_pose()
 	cancel_charge()
@@ -348,7 +356,7 @@ func become(who: String) -> void:
 	body.vframes = int(_info["rows"])
 	half_width = {"flor": 9.0, "loba": 20.0}.get(who, 8.0)
 	body_height = {"flor": 24.0, "loba": 58.0}.get(who, 42.0)
-	shadow.scale = Vector2(half_width * 2.6 / 40.0, 1.0 if half_width < 12.0 else 1.6) * Sheets.ART
+	_size_shadow()
 	Outfit.apply(self)
 	vel = Vector2.ZERO
 	running = false
@@ -359,14 +367,19 @@ func become(who: String) -> void:
 func play(p_anim: String, restart: bool = false) -> void:
 	if sheet=="isis" and not _info.is_empty() and has_anim("voadora") != Chutes.DATA.has(p_anim):
 		_kicks.dress(self,Chutes.DATA.has(p_anim))
+	if sheet=="isis" and Chutes.DATA.has(p_anim) and not _info.is_empty() and not has_anim(p_anim):
+		p_anim="m3"
 	super.play(p_anim if _info.is_empty() or has_anim(p_anim) else FLOR_POSE.get(p_anim, "idle"), restart)
 
 func wake_invuln() -> float:
 	return 1.1
 
 ## Guarda o brinquedo na mochila e já deixa ele na mão. Repetido soma os usos.
+static func capacity(kind: String) -> int:
+	return int(TOYS[kind]["uses"]) + Colecao.rank(kind) * (5 if is_weapon(kind) else 1)
+
 func give_toy(kind: String) -> void:
-	var full := int(TOYS[kind]["uses"]) + Colecao.rank(kind) * (5 if is_weapon(kind) else 1)
+	var full := capacity(kind)
 	for i in bag.size():
 		if bag[i]["kind"] == kind:
 			# Arma repetida volta a ficar nova; brinquedo repetido soma os usos.
@@ -405,14 +418,14 @@ func cycle_toy(step: int) -> bool:
 	return true
 
 static func is_weapon(kind: String) -> bool:
-	return kind != "" and TOYS[kind].get("weapon", false)
+	return TOYS.has(kind) and TOYS[kind].get("weapon", false)
 
 func armed() -> bool:
 	return is_weapon(toy)
 
 ## Quanto da arma ainda resta, de 0 a 1.
 func durability() -> float:
-	return float(toy_uses) / float(TOYS[toy]["uses"]) if armed() else 0.0
+	return clampf(float(toy_uses) / capacity(toy),0.0,1.0) if armed() else 0.0
 
 ## Chamado pelo jogo quando um golpe da arma acerta. kind é a arma que acertou, que pode não estar mais na mão.
 func wear(kind: String, n: int = 1) -> void:
@@ -431,11 +444,6 @@ func wear(kind: String, n: int = 1) -> void:
 func _sync_toy() -> void:
 	if bag.is_empty() or sel < 0:
 		sel = -1 if not bag.is_empty() else 0
-		toy = ""
-		toy_uses = 0
-		return
-	if bag.is_empty():
-		sel = 0
 		toy = ""
 		toy_uses = 0
 		return
@@ -487,6 +495,7 @@ func flipped() -> bool:
 	return facing < 0
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	serie.clear()
 	cancel_charge()
 	dodge_t = 0.0
 	if is_flor() and not flor_livre:
@@ -523,6 +532,7 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 		invuln = 0.3
 
 func start_move(m: Dictionary) -> void:
+	if not m.has("serie"):serie.clear()
 	cancel_charge()
 	hit_confirm = false
 	fired = false
@@ -559,7 +569,7 @@ func tick(delta: float, pad: Dictionary) -> void:
 	for k in BUTTONS:
 		if pad.get(k, false):
 			buf = k
-			buf_t = BUFFER
+			buf_t = .30 if k=="attack" and serie.index>0 else BUFFER
 	if pad.get("toy_next", false) and cycle_toy(1):
 		toy_changed.emit()
 	if pad.get("toy_prev", false) and cycle_toy(-1):
@@ -591,6 +601,9 @@ func tick(delta: float, pad: Dictionary) -> void:
 	if buf == "dodge" and can_dodge():
 		buf = ""
 		start_dodge(dir)
+		clamp_depth()
+		return
+	if serie.tick(self,delta,dir):
 		clamp_depth()
 		return
 	if is_flor():
@@ -876,7 +889,12 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 			var path := [first,"p2","p3"] if toy=="lapis" else [first,"w1","w2"]
 			_branch(path,0,toy)
 			return
-		_use_toy(dir, strong)
+		if not strong and force_route<0:
+			_face(dir)
+			toy_in_use=toy
+			serie.begin(self,toy)
+		else:
+			_use_toy(dir,strong)
 		return
 	if _take("attack"):
 		_face(dir)
@@ -887,14 +905,22 @@ func _tick_ground(delta: float, dir: Vector2) -> void:
 		elif absf(dir.y) > 0.55:
 			_branch(Chutes.path(arsenal,dir.y<0),0)
 		elif fancy():
-			start_move(Armas.get_move(arsenal, "x1"))
+			if force_route<0:serie.begin(self,arsenal)
+			else:start_move(Armas.get_move(arsenal, "x1"))
+		elif force_route<0:
+			serie.begin(self)
 		else:
 			start_move(_named(_next_in_route(false)))
 		return
 	if _take("strong"):
 		_face(dir)
 		_new_routes()
-		start_move(Armas.get_move(arsenal, "f1") if fancy() else MOVES[_next_in_route(true)])
+		if not fancy() and force_route<0:
+			route_s=ROUTES_S[0]
+			at_s=1
+			serie.begin(self,"martelo")
+		else:
+			start_move(Armas.get_move(arsenal, "f1") if fancy() else MOVES[_next_in_route(true)])
 		return
 	if _take("jump"):
 		squat_t = 0.06

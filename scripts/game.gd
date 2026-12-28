@@ -127,7 +127,7 @@ var star_count: int = 0
 var lantern: Sprite2D
 ## Chão rolante e cavalos soltos da Dona Manivela.
 var belt: float = 0.0
-var chevrons: Array[Polygon2D] = []
+var conveyor: Node2D
 var runners: Array[Dictionary] = []
 var specials: int = 0
 var segunda := preload("res://scripts/segunda_fase.gd").new()
@@ -156,16 +156,28 @@ var duo := preload("res://scripts/revezamento.gd").new()
 var video:=preload("res://scripts/tela_video.gd").new()
 var cinema := preload("res://scripts/sonhos.gd").new()
 
+const Ensaio := preload("res://scripts/ensaio_v053.gd")
+
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
+	if OS.has_feature("mobile"):get_tree().quit_on_go_back=false
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Settings.load_all()
-	Save.use(Settings.slot)
+	if Ensaio.requested():
+		Ensaio.isolate()
+	else:
+		Settings.load_all()
+	# A passagem de mundo usa o perfil que já está na memória. Recarregar
+	# do disco aqui trocaria uma sessão avulsa pelo progresso da campanha.
+	if not Save.open_forest and not Ensaio.requested():
+		Save.use(Settings.slot)
 	star_count = Stage.campaign_stars()
+	Sheets.warm_opening()
+	Sheets.dressed=str(Save.data.get("outfit",""))
+	var preparo:=preload("res://scripts/preparo.gd").new()
+	add_child(preparo)
 	_setup_input()
 	Input.joy_connection_changed.connect(_on_joy)
-	# Certos celulares registram o teclado virtual como controle. Só
-	# um botão pressionado deve substituir as dicas de toque no celular.
+	# No celular, a interface de toque filtra periféricos virtuais.
 	using_pad = not OS.has_feature("mobile") and not Input.get_connected_joypads().is_empty()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	audio = GameAudio.new()
@@ -173,6 +185,8 @@ func _ready() -> void:
 	scale = Vector2(Sheets.PX, Sheets.PX)
 	Terrain.clear()
 	_build_scenery()
+	# Finalizar a leitura antes da HUD evita redesenhar uma tela ainda incompleta.
+	var folhas:=preparo.receber_isis()
 	hud = Hud.new()
 	hud.game = self
 	var layer := CanvasLayer.new()
@@ -186,9 +200,9 @@ func _ready() -> void:
 	player.setup(64.0, 24.0)
 	player.landed.connect(_on_landed)
 	player.attack_started.connect(_on_isis_attack)
-	player.jumped.connect(func() -> void: audio.sfx("pulo"))
+	player.jumped.connect(func() -> void: audio.sfx("pulo", 0.018))
 	player.double_jumped.connect(func() -> void:
-		audio.sfx("pulo", 0.0)
+		audio.sfx("pulo_duplo", 0.0)
 		# Uma nuvenzinha de poeira e duas estrelas embaixo do pé, no ar.
 		_strip("fx_dust", player.world_x, player.feet_y() - player.height - 2.0, player.z_index - 1, 14.0)
 		_stars(player.world_x, player.feet_y() - player.height, player.z_index, 2))
@@ -209,6 +223,8 @@ func _ready() -> void:
 	var mundo_vivo = preload("res://scripts/mundo_vivo.gd").new()
 	add_child(mundo_vivo)
 	mundo_vivo.iniciar(self)
+	add_child(preload("res://scripts/horizonte.gd").new(self))
+	add_child(preload("res://scripts/entrada.gd").new(self))
 	preload("res://scripts/parque_vivo.gd").install(self,world)
 	dupla.install(self)
 	amizade.install(self,layer)
@@ -231,6 +247,7 @@ func _ready() -> void:
 	layer.add_child(video)
 	cinema.input_device.connect(func(is_pad: bool) -> void: using_pad = is_pad)
 	wear_saved()
+	folhas.clear()
 	flor.moon_warn.connect(_on_moon_warn)
 	flor.moon_howl.connect(_on_moon_howl)
 	flor.moon_hit.connect(_on_moon_hit)
@@ -253,14 +270,22 @@ func _ready() -> void:
 	audio.play_music("tema_menu")
 	show_stage("menu")
 	_update_camera(1.0)
-	if Save.open_forest:
+	if Ensaio.requested():
+		_attach_bench.call_deferred()
+	elif Save.open_forest:
 		Save.open_forest=false
-		hud.telas.open_bosque()
+		bosque.start(self,0)
+
+func _attach_bench()->void:
+	Ensaio.attach(self)
 
 const Controls := preload("res://scripts/controles.gd")
 const PAD_MOVES := Controls.PAD_MOVES
 
-var using_pad: bool = false
+var using_pad: bool = false:
+	set(value):
+		var ui = get_meta("touch_ui") if has_meta("touch_ui") else null
+		using_pad = ui.pad_active if is_instance_valid(ui) and ui.mobile else value
 
 func _setup_input() -> void:
 	Controls.register_actions()
@@ -277,7 +302,9 @@ func _input(event: InputEvent) -> void:
 		using_pad = false
 
 func _on_joy(device: int, connected: bool) -> void:
-	if OS.has_feature("mobile") and not using_pad:
+	var ui = get_meta("touch_ui") if has_meta("touch_ui") else null
+	if is_instance_valid(ui) and ui.mobile:
+		ui.pad_changed(device,connected,Input.get_joy_name(device) if connected else "",connected and Input.is_joy_known(device))
 		return
 	if not connected and using_pad:
 		cancel_strong()
@@ -306,6 +333,7 @@ func _picture(file: String, parent: Node, px: Vector2 = Vector2.ZERO) -> Sprite2
 	s.centered = false
 	s.scale = Vector2(Sheets.ART, Sheets.ART)
 	s.position = px * Sheets.ART
+	preload("res://scripts/oficina.gd").mount(s,file)
 	parent.add_child(s)
 	return s
 
@@ -334,10 +362,15 @@ func _build_scenery() -> void:
 	night_top.z_index = -61
 	add_child(night_top)
 	night = _picture("noite", self)
+	var sky_material:=ShaderMaterial.new()
+	sky_material.shader=preload("res://scripts/ceu_parque.gdshader")
+	night.material=sky_material
 	night.z_index = -60
 	night.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	night.region_enabled = true
-	night_top.color = night.texture.get_image().get_pixel(4, 1)
+	# Tom da borda de noite.png (4, 1). Não copiar o céu da GPU para ler um pixel.
+	night_top.color = Color("070323")
+	high_stars.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	night.add_child(high_stars)
 	high_stars.draw.connect(_draw_high_stars)
 	indoor_mat = ShaderMaterial.new()
@@ -603,7 +636,7 @@ func _on_phase_up(e: Enemy) -> void:
 	elif z >= 0:
 		event_on[z] = true
 
-## Especial do chefe: marca o chão com aviso e, depois de um tempo, alguma coisa cai ali. Cada chefe tem um desenho.
+## Especial do chefe: a sombra antecipa o objeto em queda. Cada chefe tem um desenho.
 func _on_boss_special(e: Enemy) -> void:
 	if e.phase==1:
 		segunda.start(e)
@@ -662,12 +695,12 @@ func _add_hazard(what: String, x: float, z: float, delay: float, follow: float) 
 			d.frame = randi() % 4
 			d.scale = Vector2(0.5, 0.5) * Sheets.ART
 		"calda":
-			d.texture = Sheets.sprite("fx_drop").texture
+			d.texture = Sheets.texture("fx_drop")
 			d.hframes = 3
 			d.modulate = Color(0.6, 1.0, 0.8)
 			d.scale = Vector2(5.0, 5.0) * Sheets.ART
 		_:
-			d.texture = Sheets.sprite("fx_boom").texture
+			d.texture = Sheets.texture("fx_boom")
 			d.hframes = int(Sheets.meta("fx_boom")["cols"])
 			d.modulate = Color(1.0, 0.75, 0.9)
 			d.scale = Vector2(0.9, 0.9) * Sheets.ART
@@ -689,12 +722,12 @@ func _tick_hazards(delta: float) -> void:
 		var y := _ground_y(h["z"], h["g"])
 		var sh = h["shadow"]
 		var d: Sprite2D = h["drop"]
-		# O aviso cresce devagar no chão; o objeto só aparece caindo no último meio segundo.
+		# A sombra ganha definição no chão; o objeto só aparece caindo no último meio segundo.
 		sh.position = Sheets.snap(Vector2(h["x"], y))
 		sh.progress = k
 		sh.queue_redraw()
-		# Projetar no mesmo plano da queda e só destacar as marcas próximas.
-		sh.z_index = player.z_index+1
+		# A sombra fica sob os atores, inclusive quando a Isis está no alvo.
+		sh.z_index = mini(player.z_index,_order(h["z"]))-1
 		sh.visible = h.delay-h.t <= 1.35
 		var fall := clampf((float(h["delay"]) - float(h["t"])) / 0.5, 0.0, 1.0)
 		d.visible = fall < 1.0
@@ -835,10 +868,24 @@ func _input_state() -> Dictionary:
 	}
 
 func _physics_process(delta: float) -> void:
+	# Uma janela minimizada pode continuar recebendo física sem apresentar
+	# quadros. Trocar de aplicativo com a janela visível não aciona a pausa.
+	if _desktop_window and mode==Mode.PLAY and not get_tree().paused and get_window().mode==Window.MODE_MINIMIZED:
+		cancel_strong()
+		_pause_gameplay()
+	if _focus_paused and not get_tree().paused:
+		audio.process_mode=Node.PROCESS_MODE_ALWAYS
+		_focus_paused=false
 	if cinema.visible:
 		_reset_costume()
 		var prev_cell := cinema.cell
 		cinema.tick(delta)
+		if not cinema.visible and cinema.skip:
+			audio.speakers["dupla"].stream_paused=false
+			audio.speakers["dupla"].stop()
+			audio.next_reply_ms=0
+		elif cinema.visible:
+			audio.speakers["dupla"].stream_paused=cinema.film_paused
 		if cinema.visible and prev_cell < cinema.REPLY and cinema.cell >= cinema.REPLY:
 			var reply: Array = cinema.FALAS[cinema.shot][1]
 			audio.react(reply[0],str(reply[1]).to_upper())
@@ -873,6 +920,7 @@ func _physics_process(delta: float) -> void:
 			_idle_all(delta)
 		Mode.PLAY:
 			hud.gear.tick(hud,delta)
+			audio.landscape(self,delta)
 			play_time += delta
 			_tick_play(delta, pad)
 			if mode == Mode.PLAY:
@@ -882,10 +930,11 @@ func _physics_process(delta: float) -> void:
 		Mode.CLEAR:
 			_idle_all(delta)
 			if confirm and mode_t > 1.2 and mode_t < Hud.REVEAL:
-				mode_t = Hud.REVEAL                 # um toque pula a cena da janela, o outro joga de novo
+				mode_t = Hud.REVEAL                 # um toque pula a janela, o próximo entra no Bosque
 			elif confirm and mode_t > Hud.REVEAL + 1.2:
 				Save.open_forest=true
-				get_tree().reload_current_scene()
+				get_tree().reload_current_scene.call_deferred()
+				return
 		Mode.OVER:
 			if confirm and mode_t > 1.2:
 				_continue_here()
@@ -1031,6 +1080,63 @@ var save_t: float = 0.0
 ## Moedas de prêmio por terminar a fase.
 var prize: int = 0
 
+var visiting:bool:
+	get:return Save.visiting()
+
+func stage_open(i:int)->bool:
+	if i<0 or i>=15:return false
+	if i<10:return i<int(Save.data.places)
+	if i==10:
+		return int(Save.data.clears)>0 or int(Save.data.bosque.aberto)>1 or not Save.data.forest_run.is_empty()
+	return i-10<int(Save.data.bosque.aberto)
+
+func stage_done(i:int)->bool:
+	if i<0 or i>=15:return false
+	if i==9:return int(Save.data.clears)>0
+	if i==14:return int(Save.data.bosque.vitorias)>0
+	return stage_open(i+1)
+
+func campaign_complete()->bool:
+	return Save.data.run.is_empty() and Save.data.forest_run.is_empty() and stage_done(9) and stage_done(14)
+
+func resume_stage()->int:
+	if not Save.data.run.is_empty():return int(Save.data.run.at)
+	if campaign_complete():return 0
+	if stage_done(9) or not Save.data.forest_run.is_empty() or int(Save.data.bosque.at)>0:
+		return 10+int(Save.data.bosque.at)
+	return 0
+
+func continue_campaign()->void:
+	if mode!=Mode.TITLE or visiting:return
+	var i:=resume_stage()
+	hud.telas.screen=""
+	if i>=10:bosque.start(self,i-10)
+	elif Save.data.run.is_empty():start_game()
+	else:start_from(i,true)
+
+func visit_stage(i:int)->void:
+	if mode!=Mode.TITLE or visiting or i<0 or i>=15:return
+	Save.begin_visit()
+	hud.telas.screen=""
+	if i>=10:bosque.start(self,i-10)
+	elif i==0:start_game()
+	else:start_from(i,false)
+
+func _store_forest_gear()->void:
+	var bag:Array=[]
+	for b in player.bag:
+		bag.append({"kind":b.kind,"uses":b.uses})
+	Save.data.forest_run={"bag":bag,"selected":player.sel}
+
+func _restore_bag(gear:Dictionary)->void:
+	if gear.is_empty():return
+	player.bag.clear()
+	for b in gear.bag:
+		var uses:=Player.capacity(b.kind)
+		player.bag.append({"kind":b.kind,"uses":clampi(int(b.uses),1,uses*(1 if Player.is_weapon(b.kind) else 2))})
+	player.sel=clampi(int(gear.get("selected",player.bag.size()-1)),-1,player.bag.size()-1)
+	player.sync_bag()
+
 ## Começa no ponto i. Com resume, volta com a vida, os pontos e a mochila que a Isis tinha.
 func start_from(i: int, resume: bool) -> void:
 	if mode != Mode.TITLE:
@@ -1088,12 +1194,7 @@ func _restore(run: Dictionary) -> void:
 	best_hits = int(run["best_hits"])
 	rescued = int(run["rescued"])
 	play_time = float(run["time"])
-	for b in run["bag"]:
-		player.give_toy(b["kind"])
-		var cap := int(Player.TOYS[b["kind"]]["uses"]) + Colecao.rank(b["kind"]) * (5 if Player.is_weapon(b["kind"]) else 1)
-		player.bag[-1]["uses"] = clampi(int(b["uses"]),1,cap * (1 if Player.is_weapon(b["kind"]) else 2))
-	player.sel = int(run.get("selected",player.sel))
-	player.sync_bag()
+	_restore_bag(run)
 
 ## Chegou num ponto novo? Salva a partida dali. Entre um ponto e outro só as moedas vão sendo gravadas.
 func _tick_save(delta: float) -> void:
@@ -1102,6 +1203,7 @@ func _tick_save(delta: float) -> void:
 		return
 	var at := Caminho.reached(self)
 	if at > point and point >= 0:
+		flor.get_node("VidaFlor").comemorar(at - 1)
 		point = at
 		if at in [2,5,8]:
 			var prize_id: String = ["bailarina","fada","astronauta"][[2,5,8].find(at)]
@@ -1113,7 +1215,8 @@ func _tick_save(delta: float) -> void:
 			lives = maxi(3, lives)
 		_snapshot()
 		Save.store()
-		_show_banner(("PROGRESSO SALVO: " if not Save.dirty else "TENTE SALVAR: ") + str(Caminho.LIST[at][0]))
+		var prefix:="PROGRESSO SALVO: " if not Save.dirty else "TENTE SALVAR: "
+		_show_banner(("FASE LIVRE: " if visiting else prefix)+str(Caminho.LIST[at][0]))
 		audio.sfx("energia", 0.0)
 	save_t += delta
 	if save_t > 10.0:
@@ -1122,13 +1225,19 @@ func _tick_save(delta: float) -> void:
 			Save.store()
 
 func save_here() -> bool:
+	if visiting:return false
+	if bosque.active and not bosque.ending and not player.dead and not player.gone:
+		_store_forest_gear()
+		return Save.store()
 	if mode != Mode.PLAY or player.dead or player.gone or point < 0:
 		return false
 	_snapshot()
 	return Save.store()
 
 func save_now() -> void:
+	if visiting:return
 	if bosque.active:
+		if not bosque.ending:_store_forest_gear()
 		Save.store()
 		return
 	if mode == Mode.PLAY and not player.dead and not player.gone and point >= 0:
@@ -1158,9 +1267,62 @@ static func _finish_exit(tree: SceneTree) -> void:
 	await tree.create_timer(0.18, true, false, true).timeout
 	tree.quit()
 
+# O Android ainda pode enviar quadros entre a perda de foco e a suspensão.
+# A volta é pelo menu de pausa para que não se retome uma luta sem aviso.
+var _focus_paused := false
+var _desktop_window:=OS.has_feature("windows") and DisplayServer.get_name()!="headless"
+
+func _pause_on_mobile_background() -> void:
+	if not is_node_ready() or not is_inside_tree() or is_queued_for_deletion():return
+	var touch = get_meta("touch_ui") if has_meta("touch_ui") else null
+	if not is_instance_valid(touch) or not touch.mobile:return
+	touch._clear()
+	_pause_gameplay()
+
+func _pause_gameplay() -> void:
+	if mode!=Mode.PLAY or get_tree().paused or cinema.visible or bosque.ending or hud.telas.screen!="":return
+	for action in Controls.KEYS:
+		if Input.is_action_pressed(action):Input.action_release(action)
+	player.buf=""
+	hud.held.clear()
+	# Os reprodutores e a transição de música herdam a pausa da árvore.
+	# A pausa manual de opções continua com o comportamento normal.
+	audio.process_mode=Node.PROCESS_MODE_PAUSABLE
+	_focus_paused=true
+	get_tree().paused=true
+	hud.open_menu()
+
+var _last_mobile_back := -1000
+
+func _mobile_back() -> bool:
+	if not is_node_ready() or not is_inside_tree() or is_queued_for_deletion():return false
+	var touch = get_meta("touch_ui") if has_meta("touch_ui") else null
+	if not is_instance_valid(touch) or not touch.mobile:return false
+	# Alguns aparelhos entregam o mesmo gesto como Voltar e Escape.
+	var now:=Time.get_ticks_msec()
+	if now-_last_mobile_back<250:return true
+	_last_mobile_back=now
+	if cinema.visible or bosque.ending:return true
+	if mode==Mode.TITLE:
+		if get_tree().paused:
+			if hud.remap_i>=0:hud.remap_i=-1
+			else:hud._close_menu()
+		elif hud.telas.screen!="" or hud.telas.ask!="":
+			hud.telas.act(false,true)
+		else:
+			hud.telas.ask="sair"
+		hud.queue_redraw()
+	elif mode==Mode.PLAY and not get_tree().paused:
+		cancel_strong()
+		_pause_on_mobile_background()
+	return true
+
 func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		_mobile_back()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 		cancel_strong()
+		_pause_on_mobile_background()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and hud != null:
 		request_exit()
 
@@ -1182,7 +1344,7 @@ func earn(n: int) -> void:
 	Save.earn(n)
 	for what in ["outfits", "weapons"]:
 		var price := cheapest(what)
-		if before < price and before + n >= price:
+		if not visiting and before < price and before + n >= price:
 			_show_banner("JÁ DÁ PARA COMPRAR UMA %s!" % ("ROUPA" if what == "outfits" else "ARMA"))
 			audio.sfx("pega", 0.0)
 	for i in n:
@@ -1277,7 +1439,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 	var start_foot := Vector2(player.world_x, player.world_z)
 	if player.gone:
 		_tick_respawn(delta)
-	else:
+	elif not (bosque.active and bosque.chapter==0 and bosque.net.returning(player,delta)):
 		Terrain.carry(player)
 		start_foot = Vector2(player.world_x, player.world_z)
 		player.tick(delta, pad)
@@ -1360,6 +1522,9 @@ func hazards_off() -> void:
 func _view_all() -> void:
 	player.sync_view()
 	flor.sync_view()
+	# A acompanhante em salto atravessa por trás do rosto de quem lidera.
+	if absf(player.position.x-flor.position.x)<19.0 and flor.height>0.0:
+		flor.z_index=mini(flor.z_index,player.z_index-1)
 	for actor: Actor in [player,flor]:
 		actor.shadow.visible = Terrain.base>=0 or actor.plat!=null
 	for p in Terrain.plats:
@@ -1392,8 +1557,14 @@ func _continue_here() -> void:
 	lives = 3
 	score /= 2
 	continues += 1
-	if bosque.active:audio.play_music(bosque.SONGS[bosque.chapter])
-	else:_area_music()
+	if bosque.active:
+		# A sombra já apareceu. O encontro não recria o gatilho da música ao retomar.
+		if bosque.chapter==4 and bosque.shade.is_finite() and not bosque.solved:
+			audio.play_boss()
+		else:
+			audio.play_music(bosque.SONGS[bosque.chapter])
+	else:
+		_area_music()
 	_set_mode(Mode.PLAY)
 	_revive()
 
@@ -1557,12 +1728,15 @@ func _separate(delta: float) -> void:
 				b.clamp_depth()
 
 func _finish_stage() -> void:
+	flor.get_node("VidaFlor").comemorar(9)
 	score += lives * 1000
 	prize = 50 + lives * 5
 	Save.earn(prize)
 	Save.data["clears"] += 1
 	Save.data["best"] = maxi(int(Save.data["best"]), score)
 	Save.data["run"] = {}
+	Save.data.bosque.at=0
+	_store_forest_gear()
 	Save.store()
 	audio.victory()
 	audio.say("isis", "v_isis_vitoria", 1.0, 0.0, true)
@@ -1603,6 +1777,8 @@ func _replace_visuals(first: int) -> void:
 	for i in range(first,fx.size()):
 		fx[i].node.hide()
 
+const Resposta:=preload("res://scripts/resposta72.gd")
+
 func _player_hits(e: Enemy) -> void:
 	var m := player.move
 	player.already_hit.append(e)
@@ -1611,6 +1787,8 @@ func _player_hits(e: Enemy) -> void:
 	var x := (player.world_x + e.world_x) * 0.5 + player.facing * 8.0
 	var y := e.feet_y() - e.height - e.body_height * 0.6
 	var contact:=Vector2.INF
+	var pausa_anterior:=hitstop
+	var tremor_anterior:=shake
 	if e.titan:
 		var overlap:=player.attack_box().intersection(e.hurt_box())
 		if overlap.has_area():
@@ -1623,25 +1801,34 @@ func _player_hits(e: Enemy) -> void:
 		itens_fx.contact(e,"vacina",player.world_x,e.hp<prior or e.fake,false,false,contact)
 		var legacy := fx.size()
 		_impact(x, y, e.z_index, false, "vacina")
+		if e.hp>=prior:hitstop=pausa_anterior
 		_replace_visuals(legacy)
 		for i in 2:
 			_add_fx("frutas", x, y, e.z_index + 2, {"frame": i % 4, "life": 0.6, "vx": randf_range(-60.0, 60.0), "vy": randf_range(-140.0, -60.0), "g": 420.0})
 		return
 	var heavy: bool = m.get("heavy", false)
 	if str(m["anim"]) in ["p1", "p2", "p3", "p4"]:
-		if not m.has("charged"):
-			player.wear("lapis")
-		Colecao.bonus(self,"lapis")
+		# Cada traço pode atravessar a fila, mas dá um bônus e custa um uso.
+		if player.already_hit.size()==1:
+			if not m.has("charged"):
+				player.wear("lapis")
+			Colecao.bonus(self,"lapis")
 		m = m.duplicate()
-		m["dmg"] += Colecao.power("lapis",point)
+		if not m.has("serie") or m.serie in [3,6,10]:m["dmg"] += Colecao.power("lapis",point)
 	var hp_before := e.hp
 	e.take_hit(player.world_x, coracao.judge(e, _move_kind(m), espelho.judge(e, _move_kind(m), m["dmg"])), m["knock"], m["lift"], m.get("kill", ""))
 	var first_fx := fx.size()
-	_impact(x, y, e.z_index, heavy, m["sound"])
-	if player.is_special():
-		hitstop = 0.03
-	elif m.has("rehit"):
-		hitstop = minf(hitstop, 0.025)          # golpe de várias pancadas não pode engasgar
+	var corte:=GameAudio.corte_de_contato(m) if e.hp<hp_before else GameAudio.Corte.PADRAO
+	_impact(x, y, e.z_index, heavy, m["sound"],corte)
+	if e.hp<hp_before:
+		hitstop=maxf(pausa_anterior,Resposta.duracao(m,player.is_special()))
+		var tipo:="flor" if player.is_flor() else "isis"
+		if tipo=="isis" and (m.get("arma_serie","soco")!="soco" or player.armed() or m.has("charged")):
+			tipo="arma"
+		Resposta.contato(self,e,Vector2(x,y),player.facing,Resposta.peso(m),tipo,m.get("serie",0)!=10)
+	else:
+		hitstop=pausa_anterior
+		shake=tremor_anterior
 	if not e.dead and m.has("pull"):
 		# Puxa para a frente da Isis e deixa tonto; chefe não sai do lugar.
 		if not e.info.get("boss", false) and e.height <= 0.0:
@@ -1650,7 +1837,7 @@ func _player_hits(e: Enemy) -> void:
 			e.vx = -signf(e.world_x - player.world_x) * sqrt(1200.0 * gap)
 	_drops(x, y, e.z_index, 3 if heavy else 1)
 	if m.has("charged"):
-		# Mantém a sequência aleatória, o orçamento de efeitos e o tempo de impacto.
+		# Mantém a sequência aleatória e o orçamento de efeitos.
 		# Substitui só a imagem da pancada. Os efeitos da derrota ficam intactos.
 		for i in range(first_fx,fx.size()):
 			fx[i].node.hide()
@@ -1661,6 +1848,7 @@ func _player_hits(e: Enemy) -> void:
 		_replace_visuals(first_fx)
 		itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy,false,contact)
 		if e.hp<hp_before:
+			player.serie.confirm(self,e,Vector2(x,y))
 			dupla.confirmed(e)
 
 ## Família do golpe, para a Madame Reflexo saber o que copiar.
@@ -1688,16 +1876,31 @@ func _hurt_player(from_x: float, m: Dictionary) -> void:
 	else:
 		audio.say("isis", "v_isis_dor", 0.8, 0.0, true)
 
-func _impact(x: float, y: float, z: int, heavy: bool, sound: String) -> void:
+func _impact(x: float, y: float, z: int, heavy: bool, sound: String, corte:=GameAudio.Corte.PADRAO) -> void:
 	hitstop = 0.1 if heavy else 0.05
 	shake = maxf(shake, 1.6 if heavy else 0.0)
-	audio.sfx(sound)
+	audio.sfx(sound,.06,0.,corte)
 	_strip("fx_hit", x, y, z + 2, 22.0)
 	if heavy:
 		_strip("fx_slam", x, y + 18.0, z + 1, 18.0)
 	_stars(x, y, z, 3 if heavy else 1)
 
+const GUARDIOES := ["manivela", "canudo", "reflexo", "barao"]
+
+func restaurado(id:int)->bool:
+	return id>=0 and id<5 and (int(Save.data.get("restauros",0)) & (1<<id))!=0
+
+func restaurar(id:int)->void:
+	if id<0 or id>=5 or restaurado(id) or bosque.active:return
+	audio.sfx("nota3",0.,-2.)
+	Save.data.restauros=int(Save.data.get("restauros",0)) | (1<<id)
+	Save.store()
+	# A quinta vitória tem a fala própria em Stage.ENDING, após o espirro.
+	if id<4:_show_banner(Stage.ALEGRIA[id])
+
 func _on_died(e: Enemy) -> void:
+	if not e.fake and e.kind in GUARDIOES:
+		restaurar(GUARDIOES.find(e.kind))
 	score += e.score_value() + hits * 10
 	audio.say("outros", "b_%s_derrota" % e.kind, 0.4, 0.6)
 	var how: String = {"melt": "derrete", "balloon": "balao", "shrink": "encolhe", "dance": "danca"}.get(e.death, "")
@@ -1733,7 +1936,8 @@ func _on_isis_attack(a: Actor) -> void:
 		player.flor_finish="AURORA EM DUPLA"
 	var spec: bool = a.move.get("special", false)
 	if a.move["swing"] != "":
-		audio.sfx(a.move["swing"])
+		var agua:bool=a.move.swing=="esguicho" and not a.move.get("onda",false)
+		audio.sfx(a.move.swing,.06,0.,GameAudio.Corte.AGUA if agua else GameAudio.Corte.PADRAO)
 	if a.move.get("heavy", false) and not spec and not player.flor_livre:
 		audio.say("isis", "v_isis_golpe", 0.45)
 	elif a.anim == "inject" or a.move.get("vaccine",false):
@@ -1842,7 +2046,19 @@ func _on_toy(kind: String) -> void:
 			# Esguicho curto nos dois primeiros tiros; o terceiro é um jatão que atravessa a fila.
 			var big := player.anim == "w2"
 			var s := _add_shot("jato" if big else "agua", "fx_drop", player.world_x + f * 10.0, z, 24.0, {"vx": f * ((300.0 if big else 240.0)+power*25), "life": 0.9 if big else 0.6, "hit": {}})
-			if player.move.get("up", false):
+			if player.move.has("jet_v"):
+				var tip:=preload("res://scripts/poses62.gd").tip(player)
+				s.x=tip.x
+				s.h=player.feet_y()-tip.y
+				s.vx=f*(player.move.jet_speed+power*10.)
+				s.vh=player.move.jet_v
+				s.link=player.serie.token
+				var finish:bool=player.move.serie==10
+				s.dmg=3 if finish else 1
+				s.knock=230. if finish else 23.
+				s.lift=173. if finish else 0.
+				s.kill="melt"
+			elif player.move.get("up", false):
 				# Tiro para cima: sobe em diagonal, feito para os voadores.
 				s["vx"] = f * 170.0
 				s["vh"] = 150.0
@@ -1960,14 +2176,21 @@ func _near(s: Dictionary, e: Enemy, rx: float, rz: float) -> bool:
 func _rise(a: Actor, s: Dictionary) -> float:
 	return a.ground + a.height - float(s["g"])
 
-func _toy_hit(e: Enemy, from_x: float, dmg: int, knock: float, lift: float, kill: String, style := "") -> void:
+func _toy_hit(e: Enemy, from_x: float, dmg: int, knock: float, lift: float, kill: String, style := "", final_serie:=false) -> void:
 	_count_hit(e)
 	var prior := e.hp
 	e.take_hit(from_x, dmg, knock, lift, kill)
 	if not style.is_empty():
 		itens_fx.contact(e,style,from_x,e.hp<prior or e.fake)
 	var legacy := fx.size()
-	_impact(e.world_x, e.feet_y() - e.height - e.body_height * 0.5, e.z_index, false, "soco")
+	var anterior:=hitstop
+	var pos:=Vector2(e.world_x,e.feet_y()-e.height-e.body_height*.5)
+	_impact(pos.x,pos.y,e.z_index,false,"soco")
+	hitstop=anterior
+	if e.hp<prior:
+		var nivel:=clampi(dmg,1,3)
+		hitstop=maxf(anterior,(nivel+.5)/60.)
+		Resposta.contato(self,e,pos,1 if from_x<=e.world_x else -1,nivel,"arma",not final_serie)
 	if not style.is_empty():
 		_replace_visuals(legacy)
 
@@ -2040,6 +2263,13 @@ func _tick_wave_shot(shot: Dictionary, sprite: Sprite2D, delta: float) -> void:
 			swept[enemy] = true
 			_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 5, 220.0, 170.0, "melt" if shot.water else "apart", shot.style_fx)
 
+func _linked_hit(shot:Dictionary,enemy:Enemy,source:float)->void:
+	var hp:=enemy.hp
+	var damage:=coracao.judge(enemy,"arma",espelho.judge(enemy,"arma",shot.dmg))
+	_toy_hit(enemy,source,damage,shot.knock,shot.lift,shot.kill,shot.style_fx,shot.dmg==3 and shot.link==player.serie.token)
+	if enemy.hp<hp and shot.link==player.serie.token:
+		player.serie.confirm(self,enemy,Vector2(enemy.world_x,enemy.feet_y()-enemy.height-enemy.body_height*.5))
+
 func _tick_water(shot: Dictionary, sprite: Sprite2D, delta: float, expired: bool) -> bool:
 	shot.x += shot.vx * delta
 	shot.h += float(shot.get("vh", 0.0)) * delta
@@ -2060,8 +2290,13 @@ func _tick_water(shot: Dictionary, sprite: Sprite2D, delta: float, expired: bool
 		var outside_height: bool = absf(_rise(enemy, shot) + enemy.body_height * 0.5 - float(shot.h)) > enemy.body_height * 0.5 + 12.0
 		if enemy.can_be_hit() and not outside_height and not wet.has(enemy) and _near(shot, enemy, 14.0 if jet else 8.0, 14.0 if jet else 10.0):
 			wet[enemy] = true
-			player.wear("agua")
-			if jet:
+			if not shot.get("spent",false):
+				shot.spent=true
+				player.wear("agua")
+			if shot.has("link"):
+				_linked_hit(shot,enemy,shot.x-signf(shot.vx)*10.)
+				if not jet:return true
+			elif jet:
 				_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 3, 230.0, 110.0, "melt", shot.style_fx)
 			else:
 				_toy_hit(enemy, shot.x - signf(shot.vx) * 10.0, 1, 70.0, 0.0, "melt", shot.style_fx)
@@ -2563,11 +2798,11 @@ func _pixel_origin(origin: Vector2, output: Vector2) -> Vector2:
 
 ## Coordenadas visíveis em unidades do parque, relativas à câmera lógica.
 ## O passo da física e os limites de combate continuam independentes do zoom.
-func refresh_framing() -> void:
+func refresh_framing(stage_width: float = Stage.WIDTH) -> void:
 	view_ratio = Settings.WIDE_RATIO if Settings.wide_view and mode != Mode.TITLE else 1.0
 	var width := VIEW_W / view_ratio
 	var extra := width - VIEW_W
-	view_left = clampf(cam_x - extra * 0.5, 0.0, Stage.WIDTH - width) - cam_x
+	view_left = clampf(cam_x - extra * 0.5, 0.0, stage_width - width) - cam_x
 	view_right = view_left + width
 	view_top = 180.0 - 180.0 / view_ratio
 	scale = Vector2.ONE * (Sheets.PX * view_ratio)
@@ -2594,14 +2829,23 @@ func _build_course() -> void:
 	lantern.hframes = 3
 	lantern.position = Sheets.snap(Vector2(Stage.LANTERN[0] - 13.0, _ground_y(Stage.LANTERN[1]) - 38.0))
 	lantern.z_index = _order(Stage.LANTERN[1])
-	for i in 9:
-		var c := Polygon2D.new()
-		c.polygon = PackedVector2Array([Vector2(0, 0), Vector2(7, 0), Vector2(13, 5), Vector2(7, 10), Vector2(0, 10), Vector2(6, 5)])
-		c.color = Color(1.0, 0.82, 0.4, 0.4)
-		c.z_index = -6
-		c.visible = false
-		world.add_child(c)
-		chevrons.append(c)
+	conveyor=Node2D.new()
+	conveyor.z_index=-6
+	conveyor.hide()
+	conveyor.draw.connect(_draw_conveyor)
+	world.add_child(conveyor)
+
+## A correia dentada acompanha a chapa metálica ao fundo da pista.
+## Os elos se deslocam na mesma velocidade que os atores sobre o piso.
+func _draw_conveyor()->void:
+	var start:=floorf(view_left)-12.
+	var end:=ceilf(view_right)+12.
+	conveyor.draw_rect(Rect2(start,-2,end-start,5),Color("18132f"))
+	for i in range(floori(start/12),ceili(end/12)):
+		var x:=snappedf(i*12.+fposmod(belt_run,12.),Sheets.ART)
+		conveyor.draw_rect(Rect2(x,-1,10,3),Color("674158"))
+		conveyor.draw_rect(Rect2(x,-1,9,1),Color("ca7850"))
+		conveyor.draw_rect(Rect2(x+2,0,2,1),Color("ffd67c"))
 
 func add_platform(kind: String, x: float, z: float, foot: float) -> Dictionary:
 	var p := Terrain.add(kind, x, z, foot)
@@ -2850,14 +3094,10 @@ func _tick_belt(delta: float) -> void:
 	var b := boss()
 	var on := b != null and b.kind == "manivela" and b.phase >= 1
 	belt = move_toward(belt, (26.0 if fmod(clock, 8.0) < 4.0 else -26.0) if on else 0.0, 60.0 * delta)
-	for i in chevrons.size():
-		var c := chevrons[i]
-		c.visible = absf(belt) > 2.0
-		if c.visible:
-			var x := fposmod(i * 112.0 + belt_run, 336.0) - 8.0
-			var z := 10.0 + (i / 3) * 16.0
-			c.scale = Vector2(signf(belt), 1.0)
-			c.position = Sheets.snap(Vector2(cam_x + x, _ground_y(z) - 5.0))
+	conveyor.visible=absf(belt)>2.
+	if conveyor.visible:
+		conveyor.position=Sheets.snap(Vector2(cam_x,_ground_y(Actor.Z_MAX)-2))
+		conveyor.queue_redraw()
 	belt_run += belt * delta
 	if absf(belt) <= 2.0:
 		return
@@ -2935,9 +3175,9 @@ func extend_roof(panel: Sprite2D, rows: int) -> Sprite2D:
 ## Pontos fixos, sem consumir o gerador aleatório dos combates.
 func _draw_high_stars() -> void:
 	# A lua pertence ao céu, atrás das placas e construções do parque.
-	var moon_x:=fposmod(470.0-night.region_rect.position.x+72,960)-72
-	if moon_x<night.region_rect.size.x+72:
-		preload("res://scripts/atmosfera.gd").moon(high_stars,Vector2(moon_x,28),16.5,clock)
+	var moon_x:=fposmod(470.0-night.region_rect.position.x+96,960)-96
+	if moon_x<night.region_rect.size.x+96:
+		preload("res://scripts/atmosfera.gd").moon(high_stars,Vector2(moon_x,28))
 	for i in 83:
 		var pos:=Vector2((i*167+i*i*7)%547,-1-(i*29+i*i*3)%73)
 		var light:=Color("60548f") if i%3 else Color("413869")

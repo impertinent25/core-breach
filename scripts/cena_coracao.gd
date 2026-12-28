@@ -71,10 +71,52 @@ func busy() -> bool:
 func active() -> bool:
 	return step in ["luta", "final", "espirro"]
 
+# Durante a entrada na sala da máquina, descompacta uma folha por vez.
+# As texturas ficam vivas só até o primeiro quadro desenhado da montaria.
+var mount_paths:Array[String]=[]
+var mount_ready:Array[Texture2D]=[]
+var mount_loading:=""
+
+func _prepare_mount()->void:
+	if DisplayServer.get_name()=="headless":return
+	const Looks:=preload("res://scripts/figurino_flor.gd")
+	var item:String=Looks.ITEMS[Looks.index()]
+	var body:=Sheets.dress_path("loba",Sheets.dressed)
+	if Sheets.dressed.is_empty() or not ResourceLoader.exists(body):
+		body=Sheets.DIR+"loba.png"
+	mount_paths.assign([body,Sheets.DIR+"loba_pecas.png",
+		"res://assets/montaria/%s.png"%["natural" if item=="" else item]])
+	if Sheets.dressed.is_empty():
+		mount_paths.append("res://assets/close/loba.png")
+		mount_paths.append("res://assets/close/loba_pecas.png")
+	g.tree_exiting.connect(_release_mount,CONNECT_ONE_SHOT)
+	_stream_mount()
+
+func _stream_mount()->void:
+	if not mount_loading.is_empty():
+		if ResourceLoader.load_threaded_get_status(mount_loading)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		var tex:=ResourceLoader.load_threaded_get(mount_loading) as Texture2D
+		if tex:mount_ready.append(tex)
+		mount_loading=""
+		return
+	if not mount_paths.is_empty():
+		var path:String=mount_paths.pop_front()
+		if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+			mount_loading=path
+
+func _release_mount()->void:
+	if not mount_loading.is_empty():
+		ResourceLoader.load_threaded_get(mount_loading)
+		mount_loading=""
+	mount_paths.clear()
+	mount_ready.clear()
+
 ## Chega por trás da cortina de nuvens, que termina de abrir aqui dentro.
 func enter() -> void:
 	g.duo.restore(g)
 	g.cinema.warm(2)
+	_prepare_mount()
 	step = "chega"
 	t = 0.0
 	g.cam_x = X
@@ -108,6 +150,10 @@ func enter() -> void:
 	g._area_music()
 
 func tick(delta: float) -> void:
+	if not mount_loading.is_empty() or not mount_paths.is_empty():
+		_stream_mount()
+	elif step=="luta" and not mount_ready.is_empty():
+		mount_ready.clear()
 	t += delta
 	clang_t = maxf(clang_t - delta, 0.0)
 	match step:
@@ -457,6 +503,7 @@ func _finale(delta: float) -> void:
 	var any := t > 6.0 and maxf(float(held["attack"]), float(held["strong"])) > 6.0
 	if not both and not any or p.dead or p.gone:
 		return
+	g.restaurar(4)
 	step = "espirro"
 	t = 0.0
 	p.invuln = 9.0

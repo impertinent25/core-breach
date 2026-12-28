@@ -233,6 +233,14 @@ def isis():
         (dict(lp, tool_ang=50, reach=22, lean=22, hip=(9, -6), ll=(44, -8), rl=(-36, -54), turn=8, hair=.5, face="yell", sq=.1), 2, "lin"),
         (dict(lp, tool_ang=70, reach=16, lean=8, hip=(4, -2), ll=(22, -2), rl=(-18, -22), hair=.1), 2, "out"),
         (dict(GUARD, tool_ang=70), 1)]))
+    # Ângulo do lápis, avanço da pega e altura em relação ao peito.
+    # A pose 2 permanece durante toda a carga. A última volta à guarda.
+    for pose, grip in zip(A["p3"][2], [
+        (112, 22, -6), (133, 25, -2), (149, 27, 3),
+        (113, 30, 0), (77, 31, -7), (59, 28, -8),
+        (70, 24, -6), (87, 20, -5)
+    ]):
+        pose["pencil_pose"] = grip
     A["p4"] = (22, False, [dict(ISIS, tool="two", item="lapis", tool_ang=88, reach=25, lean=6, hip=(0, 1 + (i % 2)), ll=(30, -6), rl=(-30, -40), face="yell", turn=-30 + i * 60, hair=1.1, sway=6, phase=i) for i in range(8)]
                + tw(ISIS, [(dict(lp, tool_ang=96, reach=18, lean=4, turn=30, hair=.5), 2, "out"), (dict(GUARD), 1)])[1:])
     # --- pistola de água: esguicho e jatão ------------------------------

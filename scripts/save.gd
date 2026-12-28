@@ -9,11 +9,13 @@ const VERSION := 1
 static var on: bool = true
 static var slot: int = 0
 static var open_forest:=false
+static var _campaign:Dictionary={}
+static var _was_dirty:=false
 static var data: Dictionary = blank()
 static var dirty: bool = false
 
 static func blank() -> Dictionary:
-	return {"bosque":{"aberto":1,"at":0,"retratos":0,"vitorias":0},"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
+	return {"restauros":0,"forest_run":{},"bosque":{"aberto":1,"at":0,"retratos":0,"vitorias":0},"v": VERSION, "wallet": 0, "earned": 0, "weapons": ["martelo"], "weapon": "martelo", "outfits": [""], "outfit": "",
 		"found": {}, "secrets": [], "luzes": [], "jobs": [0,0,0,0,0,0], "jobs_mask": 0, "scarf": 0, "flor_look": 0, "places": 1, "run": {}, "clears": 0, "best": 0, "time": 0.0}
 
 ## Começo do nome dos arquivos; o teste usa outro.
@@ -37,6 +39,15 @@ static func _clean(d: Dictionary) -> Dictionary:
 		out[k] = maxi(int(_num(d.get(k))), 0)
 	out["time"] = maxf(_num(d.get("time")), 0.0)
 	out["places"] = clampi(int(_num(d.get("places"))), 1, Caminho.LIST.size())
+	# Em perfis antigos a parada alcançada é o único comprovante disponível.
+	if d.has("restauros"):
+		out.restauros=clampi(int(_num(d.restauros)),0,31)
+	elif out.clears>0:
+		out.restauros=31
+	else:
+		var milestones:=[3,5,6,10]
+		for i in milestones.size():
+			if out.places>=milestones[i]:out.restauros|=1<<i
 	if d.get("found") is Dictionary:
 		for kind in Player.TOYS:
 			if d["found"].has(kind):
@@ -113,6 +124,12 @@ static func _clean(d: Dictionary) -> Dictionary:
 		out.bosque.at=clampi(int(_num(b.get("at"))),0,out.bosque.aberto-1)
 		out.bosque.vitorias=clampi(int(_num(b.get("vitorias"))),0,999999)
 		out.bosque.retratos=clampi(int(_num(b.get("retratos"))),0,7)
+	if d.get("forest_run") is Dictionary and d.forest_run.get("bag") is Array:
+		var gear:Array=[]
+		for b in d.forest_run.bag:
+			if b is Dictionary and Player.TOYS.has(b.get("kind")) and _num(b.get("uses"))>0 and gear.size()<Player.BAG_MAX:
+				gear.append({"kind":b.kind,"uses":int(b.uses)})
+		out.forest_run={"bag":gear,"selected":clampi(int(_num(d.forest_run.get("selected",-1))),-1,gear.size()-1)}
 	return out
 
 static func _num(v: Variant) -> float:
@@ -125,7 +142,25 @@ static func peek(i: int) -> Dictionary:
 	var d := _parse(_path(i))
 	return d if not d.is_empty() else _parse(_path(i) + ".bak")
 
+# As compras, prêmios e checkpoints de uma visita existem apenas nesta cópia.
+static func visiting()->bool:
+	return not _campaign.is_empty()
+
+static func begin_visit()->void:
+	if visiting():return
+	_campaign=data
+	_was_dirty=dirty
+	data=data.duplicate(true)
+	dirty=false
+
+static func end_visit()->void:
+	if not visiting():return
+	data=_campaign
+	_campaign={}
+	dirty=_was_dirty
+
 static func use(i: int) -> void:
+	end_visit()
 	slot = clampi(i, 0, SLOTS - 1)
 	var d := peek(slot)
 	data = d if not d.is_empty() else blank()
@@ -133,6 +168,9 @@ static func use(i: int) -> void:
 
 ## Grava num arquivo novo e só então troca pelo antigo, que vira a cópia de segurança.
 static func store() -> bool:
+	if visiting():
+		dirty=false
+		return true
 	dirty = true
 	if not on:
 		dirty = false

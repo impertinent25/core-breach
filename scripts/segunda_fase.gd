@@ -1,7 +1,7 @@
 extends Node2D
 ## Fase intermediária dos quatro chefes. O aviso e a colisão usam a mesma mira.
 const NAMES := ["PINÇA DE ENGRENAGENS","FONTES DE MENTA","CORTE DE ESPELHO","ONDA DE ALGODÃO"]
-const TIPS := ["MUDE DE FAIXA","FUJA DAS MARCAS","SAIA DA DIAGONAL","PULE A ONDA"]
+const TIPS := ["MUDE DE FAIXA","FUJA DOS JATOS","SAIA DA DIAGONAL","PULE A ONDA"]
 const ORDER := ["manivela","canudo","reflexo","barao"]
 const COLORS := [Color("ff9755"),Color("60f3cf"),Color("92d9ff"),Color("ff9ddc")]
 const SFX := ["marreta","esguicho","vidro","pouso"]
@@ -129,40 +129,25 @@ func _draw() -> void:
 	var y:float=game._ground_y(aim.y,foot)
 	var middle:=(top+low)*0.5
 	var charge:=clampf(time/warning+1,0,1)
-	# A mesma projeção X/Z da colisão, com uma cruz pequena no piso.
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*Sheets.ART)
-	match style:
-		0:
-			Mira.corners(self,Vector2(left+160,y)*Sheets.PX,Vector2(152,8*Actor.DEPTH)*Sheets.PX,c)
-			if time<0:
-				for x in [left+36,left+160,left+284]:
-					Mira.cross_mark(self,Vector2(x,y)*Sheets.PX,charge)
-		1:
-			for i in 3:
-				var x:=_jet(i)
-				var u:=time-(0.0 if i==1 else 0.35)
-				if x<left-12 or x>left+332 or u>=0.32:
-					continue
-				var center:=Vector2(x,middle)*Sheets.PX
-				Mira.corners(self,center,Vector2(12,(low-top)*0.5)*Sheets.PX,c)
-				if u<0:
-					Mira.cross_mark(self,Vector2(x,low-8)*Sheets.PX,1.0+u/(warning if i==1 else warning+0.35))
-		2:
-			if time<0:
+	# Antecipação com as próprias peças da atração, antes do contato.
+	if style==1:
+		for i in 3:
+			var u:=time-(0.0 if i==1 else 0.35)
+			if u<0:
+				Mira.spray(self,Vector2(_jet(i),middle),clampf(1.+u/warning,0.,1.),c)
+	elif time<0:
+		match style:
+			0:
+				for side in [-1,1]:
+					_tile(COG,8,Vector2(_gear(side,0)+side*(4.-charge*8.),y-9),Vector2(25,25),Color.WHITE)
+			2:
 				for side in [-1,1]:
 					for z in [Actor.Z_MIN+4,Actor.Z_MAX-4]:
-						Mira.cross_mark(self,Vector2(aim.x+(z-aim.y)*SLOPE*side,game._ground_y(z,foot))*Sheets.PX,charge)
-				Mira.cross_mark(self,Vector2(aim.x,y)*Sheets.PX,charge)
-		3:
-			if time<0:
+						var at:=Vector2(aim.x+(z-aim.y)*SLOPE*side,game._ground_y(z,foot))
+						_tile(SPARK,8,at-Vector2(0,5+charge*6),Vector2(12,18),c,int(charge*5))
+			3:
 				for side in [-1,1]:
-					var at:=Vector2(origin+side*22,low-8)*Sheets.PX
-					Mira.cross_mark(self,at,charge)
-					at.x+=side*(16+floorf(charge*6))
-					var pts:=PackedVector2Array([at-Vector2(side*5,5),at,at-Vector2(side*5,-5)])
-					draw_polyline(pts,EDGE,5)
-					draw_polyline(pts,c,2)
-	draw_set_transform(Vector2.ZERO)
+					_tile(PUFF,Sheets.meta("fx_boom").cols,Vector2(origin+side*13,middle-20),Vector2(23,18)*(.6+charge),c,int(charge*3))
 	if time<0:
 		return
 	match style:
@@ -187,10 +172,8 @@ func _draw() -> void:
 			for side in [-1,1]:
 				var a:=Vector2(aim.x+(Actor.Z_MAX-aim.y)*SLOPE*side,top)
 				var b:=Vector2(aim.x+(Actor.Z_MIN-aim.y)*SLOPE*side,low)
-				draw_line(a,b,c,3)
-				draw_line(a,b,LIGHT,1)
-				for i in 4:
-					_tile(SPARK,8,a.lerp(b,i/3.0)-Vector2(0,7),Vector2(13,17),c,i)
+				for i in 7:
+					_tile(SPARK,8,a.lerp(b,i/6.0)-Vector2(0,7),Vector2(13,17),c,i)
 		3:
 			for side in [-1,1]:
 				var x:float=origin+side*time*SPEED

@@ -2,7 +2,7 @@ class_name CenaTorre
 extends RefCounted
 ## Cena 9, a torre: o elevador é uma balança de dois pratos, e cair com força em um joga quem está no outro para o
 ## alto. Cada andar que passa ao fundo traz outra turma. Lá em cima o próprio elevador vira a arena do Barão, com
-## nuvens que servem de chão, a nuvem dele para estourar e a torre que inclina. Depois, a virada: as quatro peças
+## passarelas retráteis, a nuvem dele para estourar e a torre que inclina. Depois, a virada: as quatro peças
 ## se juntam e o parque inteiro acorda.
 
 const X := Stage.TOWER
@@ -20,7 +20,7 @@ const CREWS := [
 	[["rodinha", "pirulito", "bocejo"], ["pipoca", "pipoca", "rodinha"], ["pirulito", "bocejo", "pipoca"]],
 	[["chiclete", "pipoca"], ["bocejo", "chiclete"], ["chiclete", "rodinha"]],
 	[["algodao", "morcegoma"], ["morcegoma", "morcegoma", "pirulito"], ["algodao", "gelado"]]]
-## Nuvens que servem de chão no topo: [x na tela, altura do pé].
+## Passarelas do telhado (identificador físico legado: nuvem): [x na tela, altura do pé].
 const PUFFS := [[14.0, 20.0], [120.0, 44.0], [226.0, 20.0]]
 const CLOUD_HP := 4
 
@@ -81,6 +81,7 @@ func _init(game: Node2D) -> void:
 		var p := Terrain.add("prato", X + 2.0 + i * 158.0, 2.0, -12.0)
 		p["on"] = false
 		p["node"] = g._picture("prato%d" % i, g.world)
+		preload("res://scripts/piso.gd").install(p,p.node,Vector2(6.,8.)*Sheets.ART)
 		p["node"].visible = false
 		p["node"].z_index = -7
 		trays.append(p)
@@ -98,7 +99,7 @@ func _init(game: Node2D) -> void:
 	for i in PUFFS.size():
 		var p := Terrain.add("nuvem", X + float(PUFFS[i][0]), 16.0, float(PUFFS[i][1]))
 		p["on"] = false
-		p["node"] = g._picture("nuvem", g.world)
+		p["node"] = g._picture("passarela_v057", g.world)
 		p["node"].hframes = 5
 		preload("res://scripts/piso.gd").install(p,p.node,Vector2(1.0,4.0))
 		p["node"].visible = false
@@ -227,7 +228,7 @@ func _crowd() -> void:
 		g._add_item("maca", X + 200.0, 30.0, 120.0)
 
 func side_of(a: Actor) -> int:
-	return 0 if a.world_x < X + 159.0 else 1
+	return 0 if a.world_x < X + 160.0 else 1
 
 func _weight(i: int) -> float:
 	var w := 0.0
@@ -330,7 +331,7 @@ func _roof(delta: float) -> void:
 		if over_t > 1.3 and clear and g.player.height <= 0.0 and not g.player.dead:
 			_start_turn()
 
-## Nuvem-chão: balança, sobe quando leva pancada e some com água, para voltar pouco depois.
+## Passarela: oscila, sobe ao ser atingida e recolhe com água, voltando pouco depois.
 func _puff(p: Dictionary, i: int, delta: float) -> void:
 	var n: Sprite2D = p["node"]
 	p["gone"] = maxf(p["gone"] - delta, 0.0)
@@ -341,9 +342,11 @@ func _puff(p: Dictionary, i: int, delta: float) -> void:
 	p["on"] = p["gone"] <= 0.0 and enter < 0.1
 	n.visible = p["gone"] <= 0.0 or p["gone"] > 5.7
 	n.frame = 4 if p["gone"] > 0.0 else (3 if g.player.plat == p and g.player.height <= 0.0 else [0, 1, 2, 1][int(g.clock * 3.0 + i) % 4])
-	n.position = Sheets.snap(Vector2(float(p["x"]) - 1.0, g._ground_y(p.z+p.d,p.top) - 4.0))
+	n.position = Sheets.snap(Vector2(float(p["x"]) - 2.0*Sheets.ART, g._ground_y(p.z+p.d,p.top) - 4.0))
 	n.z_index = g._order(float(p["z"]) + 24.0) - 1
-	n.get_node("Piso").visible=p.on
+	var piso:=n.get_node("Piso")
+	piso.visible=p.on
+	piso.acender(g.restaurado(3))
 	if not p.on:
 		return
 	if _wet(p.x+40.0,p.foot+8.0,36.0,16.0,p.z+p.d*0.5,p.d*0.5+3.0):

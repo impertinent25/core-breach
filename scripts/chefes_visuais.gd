@@ -1,6 +1,7 @@
 extends Node2D
-## Cinco mecanismos de palco desenhados atrás dos atores. Os avisos são
-## projeções dos mesmos retângulos que a arena testa no plano X/Z.
+## Os mecanismos de palco usam as mesmas coordenadas que as colisões.
+const Ar:=preload("res://scripts/atmosfera.gd")
+const COG:=preload("res://assets/stage/eng_c.png")
 const Mira := preload("res://scripts/mira_chefe.gd")
 const ART := preload("res://assets/chefes_v027/titas.png")
 const ROW := {"manivela":0,"canudo":1,"reflexo":2,"barao":3,"coracao":4}
@@ -52,7 +53,18 @@ func _process(_dt:float)->void:
 	# Pivô em pixels do atlas. O apoio acompanha a animação do corpo,
 	# e o fundo mecânico recua junto ao limite da tela.
 	var size:float=RIG_SCALE[row]
-	rig.scale=Vector2.ONE*Sheets.ART*size
+	# A carcaça contrai antes do golpe, abre no contato e recua na brecha.
+	var shape:=Vector2.ONE
+	if not Settings.still_camera and a.chief==b:
+		if guarding:
+			var wind:float=smoothstep(0.0,0.42,0.55-(a.duration-a.time))
+			shape=Vector2(1.0-0.09*wind,1.0+0.055*wind)
+		elif a.state=="active":
+			var recoil:float=1.0-smoothstep(0.0,0.20,a.time)
+			shape=Vector2(1.0+0.09*recoil,1.0-0.05*recoil)
+		elif counter:
+			shape=Vector2(1.06,0.92)
+	rig.scale=shape*Sheets.ART*size
 	var offset:float=RIG_PIVOT[row]
 	rig.offset=Vector2(0,offset/size)
 	# Encolhe na preparação e assenta no impacto sem flutuar fora do ator.
@@ -80,11 +92,7 @@ func _process(_dt:float)->void:
 	rig.self_modulate=shade
 	visible=g.mode==2 and a.chief==b and a.state in ["warning","active","counter"] and not g.cinema.visible
 	if visible:
-		# A loba montada pode cobrir o número da próxima runa com as patas.
-		z_index=g.player.z_index+(1 if b.kind=="coracao" and guarding else -1)
-		# Os tambores em primeiro plano não podem esconder os X da roda.
-		if a.kind=="manivela" and a.state=="warning":
-			z_index=180
+		z_index=g.player.z_index+(1 if guarding and a.kind=="coracao" else -1)
 		queue_redraw()
 
 func _spark(p:Vector2,r:float,col:Color)->void:
@@ -105,21 +113,23 @@ func _danger(_m:Dictionary,p:Vector2,r:Vector2,k:float)->void:
 	var hit:bool=a.state=="active"
 	var bounds:=Rect2(p-r,r*2)
 	if not hit:
-		if a.kind!="coracao":
-			Mira.corners(self,p,r,SUN if k>0.78 else FIRE)
-		if a.kind=="manivela":
-			for dx in [-0.85,0.0,0.90]:
-				Mira.cross_mark(self,p+Vector2(r.x*dx,0),k)
-		elif a.kind=="coracao":
-			# O circuito inteiro pulsa. Não cobrir os dois números.
-			Mira.cross_mark(self,p,k)
-			Mira.corners(self,p,r,FIRE)
-		else:
-			if a.kind=="reflexo":
-				Mira.cross_mark(self,p+Vector2(-r.x+12,r.y-8),k)
-				Mira.cross_mark(self,p+Vector2(r.x-12,r.y-8),k)
-			else:
-				Mira.cross_mark(self,p+Vector2(0,maxf(0,r.y-10)),k)
+		match a.kind:
+			"manivela":
+				var side:float=signf(a._from-a._left-160.)
+				var pos:=Vector2(a._from*Sheets.PX+side*(21.-18.*k),p.y-15.)
+				var w:=COG.get_width()/8
+				draw_texture_rect_region(COG,Rect2(pos-Vector2.ONE*18,Vector2.ONE*36),Rect2(int(k*31)%8*w,0,w,COG.get_height()),Color(1.5,1.25,.7))
+			"canudo":
+				Mira.spray(self,p,k,MINT)
+			"barao":
+				# A carga desce da tempestade e só toca o chão no disparo.
+				var start:=p-Vector2(0,96-44*k)
+				Ar.glow(self,start,Vector2(21,32),Color(SUN,.4*k))
+				_bolt(start,21+17*k,SUN)
+			"reflexo":
+				for i in 3:
+					var at:=p+Vector2((i-1)*9,-10.-fposmod(k*39+i*11,25))
+					draw_line(at,at+Vector2(2,-4),Color(LILAC,.8),2)
 		return
 	match a.kind:
 		"manivela":
@@ -152,54 +162,77 @@ func _danger(_m:Dictionary,p:Vector2,r:Vector2,k:float)->void:
 				_spark(p+Vector2.from_angle(j*TAU/6.0)*(6+k*22),3,SUN)
 		"coracao":
 			for j in range(0,int(bounds.size.x)-12,12):
-				var start:=Vector2(bounds.position.x+j,p.y)
-				draw_polyline(PackedVector2Array([start,start+Vector2(6,-7),start+Vector2(12,0)]),BONE,3)
+				var start:=Vector2(bounds.position.x+j,p.y+sin(j)*8)
+				_bolt(start,10+absf(sin(j))*15,SUN)
 
-func _goal(m:Dictionary,p:Vector2,r:Vector2)->void:
+func _mirror(p:Vector2,lit:bool)->void:
+	var q:=p-Vector2(0,19)
+	var rim:=SUN if lit else Color("785791")
+	var glass:=Color("fff3bf") if lit else Color("795fa9")
+	if lit:Ar.glow(self,q,Vector2(28,34),Color(SUN,.65))
+	for i in 3:
+		var skin:Color=[PLUM,rim,glass][i]
+		var w:=12-2*i
+		draw_circle(q-Vector2(0,5),w,skin)
+		draw_rect(Rect2(q.x-w,q.y-5,w*2,21-2*i),skin)
+	draw_rect(Rect2(q.x-8,q.y+7,16,5),Color("c05b82" if lit else "514678"))
+	draw_line(q-Vector2(6,-5),q+Vector2(5,-8),Color(Color.WHITE,.8),2)
+	draw_line(q+Vector2(1,5),q+Vector2(6,-1),Color(Color.WHITE,.5),1)
+	for side in [-1,1]:
+		draw_rect(Rect2(p.x+8*side-3,p.y-5,6,6),PLUM)
+		draw_rect(Rect2(p.x+8*side-2,p.y-5,4,4),rim)
+
+func _goal(m:Dictionary,p:Vector2)->void:
 	var a=g.arena
-	var fake:bool=m.role=="fake"
-	var color:=LILAC if fake else MINT
-	if a.kind=="coracao" and m.order==a._order:color=SUN
-	if m.done:color=BONE
-	var bounds:=Rect2(p-r,r*2)
-	draw_rect(bounds,Color(PLUM,.35))
-	draw_rect(bounds,color,false,2)
-	for sign in [-1,1]:
-		var wing:=Vector2(p.x+sign*(r.x-3),p.y)
-		draw_polyline(PackedVector2Array([wing+Vector2(-sign*4,-4),wing,wing+Vector2(-sign*4,4)]),color,2)
-	if m.done:
-		draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(-1,4),p+Vector2(6,-4)]),BONE,3)
+	if m.done and a.kind!="coracao":return
+	Ar.glow(self,p,Vector2(26,7),Color(PLUM,.85))
+	if a.kind=="reflexo":
+		_mirror(p,m.role=="target")
 		return
+	# Base de ferro com pés e rebites em latão.
+	draw_rect(Rect2(p.x-13,p.y-6,26,7),PLUM)
+	draw_rect(Rect2(p.x-11,p.y-5,22,4),Color("66456a"))
+	for side in [-1,1]:
+		draw_rect(Rect2(p.x+9*side-1,p.y-4,2,2),SUN)
 	match a.kind:
-		"coracao":
-			# O algarismo ocupa o centro da runa, mesmo sob o aro do direcional.
-			var second:bool=m.get("order",1)==2
-			var glyph:=["111","001","111","100","111"] if second else ["010","110","010","010","111"]
-			var start:=p-Vector2(6,10)
-			draw_rect(Rect2(start-Vector2(3,3),Vector2(18,26)),PLUM)
-			for j in 5:
-				for i in 3:
-					if glyph[j][i]=="1":
-						draw_rect(Rect2(start+Vector2(i*4,j*4),Vector2(4,4)),BONE if second else SUN)
-		"manivela":
-			for sign in [-1,1]:draw_rect(Rect2(p.x+sign*3-1,p.y-5,3,10),MINT)
 		"canudo":
-			draw_arc(p,7,0,TAU,16,MINT,2)
-			for j in 4:
-				draw_line(p,p+Vector2.from_angle(j*PI/2)*8,BONE,2)
-			draw_rect(Rect2(bounds.position.x,bounds.end.y+1,bounds.size.x*m.get("progress",0.0),4),MINT)
-		"reflexo":
-			var q:=p-Vector2(0,15)
-			var panel:=PackedVector2Array([q+Vector2(-10,11),q+Vector2(-10,-10),q+Vector2(0,-16),q+Vector2(10,-10),q+Vector2(10,11),q+Vector2(-10,11)])
-			draw_colored_polygon(panel,PLUM)
-			draw_polyline(panel,color if fake else SUN,3)
-			if fake:
-				draw_line(q-Vector2(4,-4),q+Vector2(4,-4),LILAC,2)
-			else:_spark(q,7,BONE)
+			var center:=p-Vector2(0,15-5*m.progress)
+			draw_rect(Rect2(p.x-3,p.y-16,6,10),PLUM)
+			draw_rect(Rect2(p.x-1,p.y-15,2,10),SUN)
+			draw_circle(center,10,PLUM)
+			draw_circle(center,8,MINT)
+			draw_circle(center,6,Color("2d5372"))
+			for i in 3:
+				draw_line(center,center+Vector2.from_angle(TAU*i/3.+m.progress*PI)*7,SUN,2)
+			draw_circle(center,3,BONE)
 		"barao":
-			draw_polyline(PackedVector2Array([p+Vector2(-6,-1),p-Vector2(0,9),p+Vector2(6,-1)]),MINT,3)
-			draw_line(p,p-Vector2(0,8),BONE,2)
-			_spark(p-Vector2(0,19),5,SUN)
+			draw_rect(Rect2(p.x-3,p.y-25,6,19),PLUM)
+			draw_rect(Rect2(p.x-1,p.y-25,2,19),BONE)
+			for j in 3:
+				draw_rect(Rect2(p.x-5,p.y-10-j*4,10,3),MINT)
+			var tip:=p-Vector2(0,26)
+			Ar.glow(self,tip,Vector2.ONE*16,Color(SUN,.62))
+			draw_circle(tip,5,PLUM)
+			draw_circle(tip,4,SUN)
+			draw_circle(tip-Vector2.ONE,2,BONE)
+		"manivela","coracao":
+			var lit:bool=a.kind=="manivela" or m.order==a._order
+			var pos:=p-Vector2(0,14 if lit else 7)
+			if lit:
+				var shine:=.92 if Settings.still_camera else .84+.14*sin(g.clock*5.)
+				Ar.glow(self,pos,Vector2(31,22),Color(SUN,shine))
+				draw_rect(Rect2(pos.x-9,pos.y,18,10),PLUM)
+				draw_rect(Rect2(pos.x-6,pos.y+3,12,6),Color("c25029"))
+				draw_rect(Rect2(pos.x-5,pos.y+3,3,5),SUN)
+			draw_rect(Rect2(pos.x-10,pos.y,20,6),PLUM)
+			draw_rect(Rect2(pos.x-8,pos.y,16,4),Color("df763b" if lit else "604976"))
+			draw_rect(Rect2(pos.x-8,pos.y-2,16,3),BONE if lit else Color("887499"))
+			if lit:
+				Ar.glow(self,pos,Vector2(17,12),Color("fff3a4",.6))
+				draw_rect(Rect2(pos.x-6,pos.y-3,12,3),Color.WHITE)
+			if a.kind=="manivela":
+				for j in 4:
+					draw_rect(Rect2(pos.x-7+4*j,pos.y,2,3),PLUM)
 
 func _draw()->void:
 	var a=g.arena
@@ -211,10 +244,13 @@ func _draw()->void:
 			_spark(foot+Vector2(side*(e.half_width*Sheets.PX+5),-20+sin(g.clock*6)*4),6,MINT)
 		return
 	var k:=clampf(a.time/maxf(a.duration,0.01),0.0,1.0)
+	if a.state=="warning":
+		var core:Vector2=(a.chief.position*Sheets.PX).round()-Vector2(0,38)
+		Ar.glow(self,core,Vector2(66,55),Color(FIRE,.18+.38*k))
 	for danger in [true,false]:
 		for m:Dictionary in a.marks:
 			if (m.role=="danger")!=danger:continue
 			var center:Vector2=(Vector2(m.x,g._ground_y(m.z,m.ground))*Sheets.PX).round()
 			var radius:Vector2=(Vector2(m.rx,m.rz*Actor.DEPTH)*Sheets.PX).round()
 			if danger:_danger(m,center,radius,k)
-			else:_goal(m,center,radius)
+			elif a.state=="warning":_goal(m,center)

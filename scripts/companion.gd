@@ -49,6 +49,7 @@ func partner(who:String)->void:
 	set_state(State.IDLE,"jump" if height>0 else "idle")
 
 func tick(delta: float, isis: Player, enemies: Array[Enemy]) -> void:
+	if _movimento71!=null:_movimento71.tick(delta)
 	if sheet=="isis":
 		anim_t+=delta
 		if isis.state==State.ATTACK and isis.move.get("duet",false) and isis.state_t<0.4:

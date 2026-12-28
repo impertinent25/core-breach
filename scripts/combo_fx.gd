@@ -1,6 +1,40 @@
 extends Node2D
 ## Trilhas do ataque. A camada de contato roda separadamente após dano confirmado.
 const AuraFlor:=preload("res://scripts/aura_flor.gd")
+const Finais62 := preload("res://scripts/finais62.gd")
+const Poses62 := preload("res://scripts/poses62.gd")
+var motif := ""
+var sequence := 0
+var card := -1
+var path := PackedVector2Array()
+var tail_tip := Vector2.ZERO
+
+func _trace_tip() -> void:
+	if motif.is_empty():return
+	var tip := Poses62.tip(hero)
+	if path.is_empty() or tip.distance_squared_to(path[-1])>.8:
+		path.append(tip)
+		if path.size()>5:path.remove_at(0)
+	tail_tip=(tip-position)*Sheets.PX
+
+func _weapon_arc() -> void:
+	if motif.is_empty() or not Finais62.TINT.has(motif) or hit_at<0:return
+	var u:=clampf((game.clock-start)/maxf(.001,until-start),0.,1.)
+	var ink:Color=Finais62.TINT[motif]
+	for i in range(1,path.size()):
+		var a:=(path[i-1]-position)*Sheets.PX
+		var b:=(path[i]-position)*Sheets.PX
+		if a.distance_squared_to(b)>48*48:continue
+		var w:=(2.+float(sequence)*.16)*(1.-u)*i/float(path.size())
+		Finais62.stroke(self,[a,b],ink,w)
+	if sequence>0:
+		# Rastro de lâmina e faíscas, nunca o emblema de vitória por acertar o ar.
+		Finais62.star(self,tail_tip,roundi((1.-u)*(2.+sequence*.19)),ink)
+	else:
+		var spread:=float(card-1)*.48
+		var direction:=Vector2.from_angle(spread)*Vector2(side,1)
+		Finais62.emblem(self,motif,tail_tip+direction*(8.+12.*u),u,.66)
+
 var hero: Player
 var game
 var pulse := 0
@@ -42,6 +76,13 @@ func _attack(p: Actor) -> void:
 	if m.has("charged") or m.has("flor_item") or p.anim in ["raise","toss","inject"]:
 		return
 	tag = p.anim
+	path.clear()
+	sequence=int(m.get("serie",0))
+	motif=str(m.get("arma_serie",""))
+	if m.get("special",false) or m.get("onda",false):
+		motif=hero.charge_kind()
+		card=clampi(hero.special_card,0,2)
+	if not Finais62.TINT.has(motif):motif=""
 	ready_at = int(m.get("fire",m.get("from",99)))
 	if ready_at==99:
 		if m.has("cast"):
@@ -144,11 +185,12 @@ func _process(_dt: float) -> void:
 			_emit(now,part)
 		elif repeated and active and not finisher and now-hit_at>=delay:
 			_emit(now,part)
-		if tag=="cd_f2" and pulse<3:
+		if tag=="cd_f2" and m.has("cast") and pulse<m.cast.size():
 			if f>=int(m.cast[pulse][0]):
 				if pulse>0:_emit(now,part)
 				pulse+=1
 		position=hero.position-Sheets.snap(Vector2(0,hero.seat))
+		_trace_tip()
 	elif now>=until:
 		tag=""
 	visible=now<until and hit_at>=0
@@ -157,6 +199,7 @@ func _process(_dt: float) -> void:
 	if visible:queue_redraw()
 
 func _draw() -> void:
+	if visible and tag!="dodge_flor":_weapon_arc()
 	if tag=="dodge_flor":
 		AuraFlor.dodge(self,hero.dodge_dir,1.0-hero.dodge_t/Player.DODGE_T)
 		return

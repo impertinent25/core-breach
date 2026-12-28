@@ -5,9 +5,9 @@ const PLAY := 2
 # botão continua independente, inclusive no espaço entre dois ícones.
 const SIZE := 0.72
 const BUTTONS := {
-	"attack": Vector3(431,234,27), "jump": Vector3(451,175,23),
+	"attack": Vector3(431,234,27), "jump": Vector3(371,239,23),
 	"dodge": Vector3(392,179,21), "special": Vector3(410,129,21),
-	"strong": Vector3(371,239,22), "pause": Vector3(453,73,18),
+	"strong": Vector3(451,175,22), "pause": Vector3(453,73,18),
 	"arsenal": Vector3(402,78,19),
 	"toy_prev": Vector3(319,145,17), "toy": Vector3(333,194,23), "toy_next": Vector3(362,133,17)
 }
@@ -60,7 +60,61 @@ func _init(g) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	g.set_meta("touch_ui",self)
 
+# Alguns teclados Android também anunciam uma interface de joystick.
+# Controles sem mapeamento podem se confirmar pelo primeiro botão.
+var mobile := OS.has_feature("mobile")
+var pads := {}
+var pad_active := false
+
+func _ready() -> void:
+	if mobile:
+		_refresh_pads()
+
+func _is_pad(label: String, known: bool) -> bool:
+	var name_lower := label.to_lower()
+	for token in ["keyboard","teclado","mouse","virtual","gpio-keys","fingerprint","touchscreen","sensor","tv remote"]:
+		if token in name_lower:
+			return false
+	for token in ["gamepad","game pad","joystick","controller","dualshock","dualsense","xbox","joy-con","8bitdo"]:
+		if token in name_lower:
+			return true
+	return known
+
+func _refresh_pads() -> void:
+	var found := {}
+	for id in Input.get_connected_joypads():
+		var label := Input.get_joy_name(id)
+		if _is_pad(label,Input.is_joy_known(id)) or pads.get(id)==label:
+			found[id] = label
+	_replace_pads(found)
+
+func pad_changed(id: int, connected: bool, label: String, known: bool, button := false) -> void:
+	var found := pads.duplicate()
+	if not connected:
+		if found.erase(id) and not found.is_empty():
+			game.cancel_strong()
+	elif button or _is_pad(label,known):
+		found[id] = label
+	_replace_pads(found)
+
+func _replace_pads(found: Dictionary) -> void:
+	pads = found
+	if pad_active == (not pads.is_empty()):
+		return
+	pad_active = not pads.is_empty()
+	_clear()
+	if not pad_active:
+		game.cancel_strong()
+	game.using_pad = pad_active
+	enabled = not pad_active
+	_last_layout.clear()
+	_last_step = -1
+	visible = enabled and game.mode == PLAY and not get_tree().paused and not game.bosque.ending
+	game.hud.queue_redraw()
+
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN] and mobile and is_inside_tree():
+		_refresh_pads.call_deferred()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_EXIT_TREE]:
 		_clear()
 
@@ -144,6 +198,8 @@ func _available(a: String) -> bool:
 	return true
 
 func _hit(p: Vector2) -> String:
+	if pad_active:
+		return ""
 	var best := INF
 	var found := ""
 	for a: String in BUTTONS:
@@ -156,6 +212,11 @@ func _hit(p: Vector2) -> String:
 	return found
 
 func _input(event: InputEvent) -> void:
+	if mobile and event is InputEventJoypadButton and event.pressed and not pads.has(event.device):
+		if event.device in Input.get_connected_joypads():
+			pad_changed(event.device,true,Input.get_joy_name(event.device),false,true)
+	if pad_active:
+		return
 	if game.bosque.ending:return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
 		enabled = not enabled

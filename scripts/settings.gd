@@ -60,6 +60,7 @@ static func load_all() -> void:
 	slot = clampi(int(f.get_value("jogo", "espaco", 0)), 0, Save.SLOTS - 1)
 
 static func save() -> void:
+	if OS.has_feature("ensaio_v053") or OS.get_cmdline_user_args().has("--ensaio-v053"):return
 	var f := ConfigFile.new()
 	f.set_value("som", "versao", SOUND_VERSION)
 	f.set_value("som", "musica", music)

@@ -21,6 +21,12 @@ const PINS := preload("res://assets/ui_v021/pinos.png")
 static func pin(ci:CanvasItem, id:int, at:Vector2) -> void:
 	ci.draw_texture_rect_region(PINS,Rect2((at-Vector2(12,12)).round(),Vector2(24,24)),Rect2(id*24,0,24,24))
 
+## A mesma largura de texto do jogo, com relevo de letreiro só nos títulos.
+static func heading(ci:CanvasItem,y:float,text:String,center:=240.)->void:
+	var pos:=Vector2(center-floori(PixelFont.width(text,2)*.5),y)
+	PixelFont.draw(ci,pos+Vector2(0,2),text,Color("723543"),2)
+	PixelFont.draw(ci,pos,text,Color("ffe093"),2,false)
+
 static func frame(ci:CanvasItem,r:Rect2,t:float,fill:Color=NIGHT,bows:bool=true) -> void:
 	r=Rect2(r.position.round(),r.size.round())
 	_round(ci,r.grow(7),Color("160e2a"),10)
@@ -29,6 +35,17 @@ static func frame(ci:CanvasItem,r:Rect2,t:float,fill:Color=NIGHT,bows:bool=true)
 	_round(ci,r.grow(3),Color("5b324d"),7)
 	_round(ci,r.grow(2),Color("170e2d"),6)
 	_round(ci,r,fill,5)
+	var a:=preload("res://scripts/atmosfera.gd")
+	var shade:=minf(r.size.y*.35,48)
+	for i in 10:
+		ci.draw_rect(Rect2(r.position+Vector2(4,floorf(i*shade/10.)),Vector2(r.size.x-8,ceilf(shade/10.))),Color("9563be",.16-i*.016))
+	for i in 2:
+		var x:=r.position.x+32.+i*(r.size.x-64.)
+		a.glow(ci,Vector2(x,r.position.y+17),Vector2(32,17),Color("e781a82f"))
+		for j in 3:
+			var at:=Vector2(x+(j-1)*7,r.end.y+4)
+			ci.draw_rect(Rect2(at-Vector2(2,1),Vector2(5,2)),Color("a4515c"))
+			ci.draw_rect(Rect2(at-Vector2(1,1),Vector2(3,2)),Color("fff0c2"))
 	ci.draw_rect(Rect2(r.position+Vector2(6,0),Vector2(r.size.x-12,1)),Color("72558e"))
 	for side in [-1,1]:
 		var x := r.position.x if side<0 else r.end.x
@@ -84,6 +101,13 @@ static func panel(ci:CanvasItem,r:Rect2,fill:Color,edge:Color,a:float=1.0) -> vo
 	if not bright:
 		_round(ci,r.grow(1),Color("170f32",a),cut)
 	_round(ci,r,Color(fill,fill.a*a),cut)
+	if r.size.x>=36 and r.size.y>=25:
+		var tone:=Color("ffeeb3",.13*a) if bright else Color("d6c9ff",.07*a)
+		ci.draw_rect(Rect2(r.position+Vector2(4,1),Vector2(r.size.x-8,3)),tone)
+		ci.draw_rect(Rect2(r.position+Vector2(4,r.size.y-4),Vector2(r.size.x-8,3)),Color("0e0a21",.19*a))
+		if bright:
+			for xx in [r.position.x+5,r.end.x-7]:
+				ci.draw_rect(Rect2(xx,r.position.y+2,3,2),Color("fff0a7",.86*a))
 	if r.size.x>10:
 		var inner:=Vector2(r.size.x-cut*2,1)
 		ci.draw_rect(Rect2(r.position+Vector2(cut,0),inner),Color(1,1,1,0.2*a))

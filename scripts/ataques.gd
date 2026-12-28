@@ -15,6 +15,11 @@ const INK := Color("42243d")
 const CREAM := Color("fff8db")
 const TINT := {"mordeficha":Color("ff785b"), "pisca":Color("73eeff"),
 	"caramelo":Color("ffae42"), "rodaranha":Color("ff688c"), "suspiro":Color("bba2ff")}
+# Os primeiros confrontos não devem decodificar os atlas no quadro do ataque.
+const OPENING := {
+	"pisca": preload("res://assets/ataques/pisca.png"),
+	"mordeficha": preload("res://assets/ataques/mordeficha.png")
+}
 var atlas: Texture2D
 var regular: Texture2D
 var kind: String
@@ -36,7 +41,9 @@ func setup(e: Enemy) -> void:
 	kind = e.kind
 	regular = e.body.texture
 	var path := "res://assets/ataques/%s.png" % kind
-	if ResourceLoader.exists(path):
+	if OPENING.has(kind):
+		atlas = OPENING[kind]
+	elif ResourceLoader.exists(path):
 		atlas = load(path)
 	visible = false
 	texture_filter = TEXTURE_FILTER_NEAREST
@@ -176,43 +183,23 @@ func _draw() -> void:
 	var e: Enemy = get_parent()
 	var c: Color = TINT[kind]
 	var port: Vector2 = PORT[kind] * Vector2(side,1) - Vector2(0,e.height*Sheets.PX)
-	var aim := Vector2(side*distance*Sheets.PX,0)
-	if kind == "caramelo" and age < 0.54 and not spent:
-		for i in 12:
-			var a := TAU*i/12.0
-			box(aim+Vector2(cos(a)*14,sin(a)*6),5,2,CREAM if i%3==0 else c)
-		box(aim,9,2,INK)
-		box(aim,2,6,INK)
-		box(aim,7,1,c)
 	if age < 0:
 		var k := clampf((part if phase==0 else 1.0),0,1)
 		match kind:
 			"mordeficha":
+				# Faiscas na borda da ficha, sem setas no caminho.
 				for i in 3:
-					var p := Vector2(side*(29+i*13+floor(k*5)),0)
-					for j in 4:
-						box(p+Vector2(-side*j,0),3,j*2+2,c if i<=k*3 else INK)
+					star(Vector2(side*(19+3*i),-17-8*i+roundf(3*k)),c,4)
 			"pisca":
-				for i in 7:
-					box(port+Vector2(side*(26+i*20),0),7,1,Color(c,0.8))
 				for i in 4:
 					var a := i*PI/2+k*PI
 					star(port+Vector2(cos(a),sin(a))*(18-k*10),c,5)
 			"caramelo":
-				for i in range(1,7):
-					var u := i/7.0
-					box(port.lerp(aim,u)-Vector2(0,192*u*(1-u)),3,3,c if u<k else INK)
+				bead(port,4+roundi(3*k),c)
 			"rodaranha":
 				for s in [-1,1]:
-					for i in 4:
-						box(Vector2(s*(24+i*10),1),7,2,c)
 					star(Vector2(s*(37-12*k),-14+8*k),CREAM)
 			"suspiro":
-				for lane in [-1,0,1]:
-					for i in range(1,6):
-						var offset: float = lane*i*5.0
-						if e.world_z+offset/Sheets.PX >= Actor.Z_MIN and e.world_z+offset/Sheets.PX <= Actor.Z_MAX:
-							box(port+Vector2(side*(18+i*17),-offset),4,2,c)
 				for i in 4:
 					var angle := i*PI*0.5+k*2
 					bead(port+Vector2(cos(angle),sin(angle))*(28-k*18),4,c)

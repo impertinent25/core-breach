@@ -13,7 +13,9 @@ const TRACKS := {
 	"musica_final":"trem", "chefe_base":"chefe_base", "chefe_camada2":"chefe_ritmo",
 	"chefe_camada3":"chefe_brilho", "vitoria":"vitoria"
 }
-const CLIPS := ["pulo","pouso","vento","vento_forte","soco","batida","marreta","final","escudo",
+const FOREST := {"bosque_ponte":"area_achados","bosque_lago":"area3_espelhos",
+	"bosque_casa":"area4_torre","bosque_expresso":"musica_final","bosque_festa":"musica_fase"}
+const CLIPS := ["pulo","pulo_duplo","pouso","vento","vento_forte","soco","batida","marreta","final","escudo",
 	"menu","pega","moeda","estrela","magia","magia_forte","energia","bolha","cura","fruta","mordida"]
 const VOICES := 6
 const BOSS_LAYERS := ["chefe_base", "chefe_camada2", "chefe_camada3"]
@@ -25,6 +27,44 @@ const SAME_GAP := 0.07
 const MUSIC_DB := -5.5
 const SILENT := -50.0
 const FADE := 0.88
+
+# Ambiência mais distante que os sinais de batalha, sem ocupar os seis canais de impacto.
+var air:=AudioStreamPlayer2D.new()
+var wind_time:=2.6
+var dynamic_db:=0.0
+var charge_level:=0
+var duo_cue:=false
+
+func landscape(g,dt:float)->void:
+	var power:float=g.player.charge
+	var level:=2 if power>=1.0 else (1 if power>=0.24 else 0)
+	if level>charge_level:
+		sfx("magia_forte" if level==2 else "energia",0.0,-5.)
+	charge_level=level
+	if g.dupla.active and not duo_cue:sfx("fusao",0.,-3.)
+	duo_cue=g.dupla.active
+	var target:=-2.4
+	if current=="chefe":target=0.
+	elif g.locked or g.hits>0:target=-0.5
+	elif not g.bosque.active and g.wave>=0 and g.wave<Stage.WAVES.size():
+		var wave:Dictionary=Stage.WAVES[g.wave]
+		if g.cam_x+325.>float(wave.get("cam",INF)):target=-1.3
+	var v:=move_toward(dynamic_db,target,dt*2.6)
+	if dynamic_db!=v:
+		dynamic_db=v
+		_music_level()
+	wind_time-=dt
+	if wind_time>0. or speech_mix>0. or level>0 or g.locked or current=="chefe":return
+	var index:=floori(g.cam_x/220.)
+	var cues:=["vento","bolha","nota1","cano_1","nota2"] if g.bosque.active else ["cano_1","bolha","nota1","vento"]
+	var area:int=g.bosque.chapter if g.bosque.active else Stage.zone_of(g.cam_x+60.)
+	wind_time=4.1+0.4*posmod(index,4)
+	air.stream=stream(cues[clampi(area,0,cues.size()-1)])
+	if air.stream==null:return
+	var view:=get_viewport().get_visible_rect().size
+	var pan:=clampf((float(index)*220.+195.-g.cam_x)/240.,.13,.87)
+	air.global_position=get_viewport().get_canvas_transform().affine_inverse()*(view*Vector2(pan,.5))
+	air.play()
 
 var music: AudioStreamPlayer
 ## O tema que está saindo.
@@ -101,7 +141,7 @@ func _speak(clip: AudioStream) -> void:
 
 func _music_level() -> void:
 	var base := Settings.db(Settings.music)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), base + MUSIC_UNDER_VOICE * speech_mix if Settings.music > 0 else base)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musica"), base + dynamic_db + MUSIC_UNDER_VOICE * speech_mix if Settings.music > 0 else base)
 
 func _process(delta: float) -> void:
 	var p: AudioStreamPlayer = speakers["isis"]
@@ -124,7 +164,7 @@ func _process(delta: float) -> void:
 					previewing = false
 	# A música não volta a subir na pausa curta entre duas frases.
 	var linked := speech_mix > 0.0 and (preview_next or pending_speech != null)
-	var speaking := not hold and (p.playing or linked) and Settings.voice > 0
+	var speaking := not hold and (p.playing or q.playing or linked) and Settings.voice > 0
 	var level := move_toward(speech_mix, 1.0 if speaking else 0.0, delta / (0.085 if speaking else 0.38))
 	if level != speech_mix:
 		speech_mix = level
@@ -133,6 +173,10 @@ func _process(delta: float) -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_buses()
+	air.bus="Efeitos"
+	air.volume_db=-20.
+	air.process_mode=Node.PROCESS_MODE_PAUSABLE
+	add_child(air)
 	for group in ["v_isis_pega","v_isis_golpe","v_isis_vacina","v_isis_especial","v_isis_vitoria"]:
 		if ResourceLoader.exists(EXTRA_DIR + group + ".wav"):
 			extras.append(group)
@@ -209,7 +253,7 @@ func _exit_tree() -> void:
 	if fade != null:
 		fade.kill()
 	for player in get_children():
-		if player is AudioStreamPlayer:
+		if player is AudioStreamPlayer or player is AudioStreamPlayer2D:
 			player.stop()
 			player.stream = null
 	cache.clear()
@@ -231,10 +275,13 @@ func stream(sound: String) -> AudioStream:
 					"mp3":
 						s = AudioStreamMP3.load_from_file(path)
 	if s == null:
-		if TRACKS.has(sound):
+		if FOREST.has(sound):
+			s = load(DIR + FOREST[sound] + ".ogg")
+		elif TRACKS.has(sound):
 			s = load(STUDIO + TRACKS[sound] + ".ogg")
 		elif sound in CLIPS and not _own_file(sound + "1"):
-			s = load(STUDIO + sound + ".wav")
+			var bank := STUDIO + "v056/" if sound in ["pulo", "pulo_duplo"] else STUDIO
+			s = load(bank + sound + ".wav")
 		for type in ["wav", "ogg"]:
 			if s == null and ResourceLoader.exists(DIR + sound + "." + type):
 				s = load(DIR + sound + "." + type)
@@ -273,19 +320,59 @@ func _own_file(sound: String) -> bool:
 
 const SFX_DB := -11.0
 
+# Edição portátil com efeitos já disponíveis no banco original. O ganho extra é local, sem
+# afetar o volume dos sons enviados pelo jogador ou dos demais efeitos.
+enum Corte { PADRAO, SOCO, CHUTE, BOTE, GIRO, AGUA }
+const AJUSTE_ARCADE_DB := -3.0
+const SOCOS := [
+	preload("res://assets/audio/soco1.wav"),
+	preload("res://assets/audio/soco2.wav")
+]
+const CORTES := {
+	Corte.CHUTE: preload("res://assets/audio/chute1.wav"),
+	Corte.BOTE: preload("res://assets/audio/mordida1.wav"),
+	Corte.GIRO: preload("res://assets/audio/vento1.wav"),
+	Corte.AGUA: preload("res://assets/audio/bolha1.wav")
+}
+var proximo_soco:=0
+
+static func corte_de_contato(m:Dictionary)->Corte:
+	if m.has("flor_id"):
+		match m.anim:
+			"pounce":return Corte.BOTE
+			"roll":return Corte.GIRO
+	if m.get("arma_serie","soco")!="soco" or m.has("charged"):return Corte.PADRAO
+	# No encadeamento, a voadora fica com o som clássico para separar
+	# o lançamento (6) do arremate (10). O chute m3 pode variar de posição.
+	if m.get("serie",0) in [5,8] and m.anim in ["m3","voadora"]:return Corte.PADRAO
+	match m.anim:
+		"m1","m5","m6":return Corte.SOCO
+		"m3","crescente","voadora","queda61","airkick":return Corte.CHUTE
+	return Corte.PADRAO
+
 ## db muda só este toque: a moeda repete muito e por isso soa mais baixo que o resto.
-func sfx(sound: String, pitch_spread: float = 0.06, db: float = 0.0) -> void:
+func sfx(sound: String, pitch_spread: float = 0.06, db: float = 0.0, corte:=Corte.PADRAO) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(last_played.get(sound, -9.0)) < SAME_GAP:
 		return
 	var s := pick(sound)
 	if s == null:
 		return
+	# Sortear o banco habitual primeiro preserva o estado da simulação e
+	# as substituições de sons externos, cujo caminho não é res://.
+	if corte!=Corte.PADRAO and s.resource_path.begins_with("res://"):
+		if corte==Corte.SOCO:
+			s=SOCOS[proximo_soco]
+			proximo_soco=1-proximo_soco
+		else:
+			s=CORTES[corte]
+		db+=AJUSTE_ARCADE_DB
+		pitch_spread=minf(pitch_spread,.012)
 	last_played[sound] = now
 	var p := voices[next_voice]
 	next_voice = (next_voice + 1) % VOICES
 	p.stream = s
-	p.volume_db = (-6.0 if sound in CLIPS else SFX_DB) + db
+	p.volume_db = (-6.0 if sound in CLIPS else SFX_DB) + db - speech_mix*3.
 	p.pitch_scale = randf_range(1.0 - pitch_spread, 1.0 + pitch_spread)
 	p.play()
 
@@ -345,6 +432,8 @@ func _after_victory() -> void:
 func play_music(track: String) -> void:
 	if track == current:
 		return
+	dynamic_db=0.0
+	_music_level()
 	current = track
 	_swap(_looped(track) if track != "" else null)
 
@@ -381,6 +470,7 @@ func _swap(s: AudioStream) -> void:
 func play_boss() -> void:
 	if current == "chefe":
 		return
+	sfx("acorde",0.,-3.)
 	current = "chefe"
 	var sync := AudioStreamSynchronized.new()
 	sync.stream_count = BOSS_LAYERS.size()

@@ -355,7 +355,9 @@ func _tick_madame(delta: float) -> void:
 
 func draw() -> void:
 	used = 0
-	if here():
+	# Durante a cortina totalmente opaca os visitantes ainda estão sendo
+	# preparados. Não bloqueie a primeira imagem pedindo essas texturas.
+	if here() and g.hud.curtain<1.:
 		var rects: Array[Rect2] = []
 		for w: Array in GLASS:
 			if float(w[0]) < g.cam_x + Stage.VIEW_W and float(w[0]) + float(w[1]) > g.cam_x:
@@ -376,7 +378,7 @@ func _sync_outfit(m: ShaderMaterial, actor: Actor) -> void:
 		var value = actor.mat.get_shader_parameter(key)
 		if value != null:
 			m.set_shader_parameter(key, value)
-	m.set_shader_parameter("restored", int(Save.data.get("places",1)) >= 6 or int(Save.data.get("clears",0)) > 0)
+	m.set_shader_parameter("restored", g.restaurado(2))
 
 func _set_glass(m: ShaderMaterial, rects: Array[Rect2]) -> void:
 	var t: Transform2D = g.world.get_global_transform()
@@ -403,7 +405,7 @@ func _put(tex: Texture2D, cols: int, rows: int, frame: int, flip: bool, off: Vec
 	s.flip_h = flip
 	# Lentes convexas e côncavas só nos vidros cenográficos. Nunca nas pistas.
 	var lens := Vector2.ONE
-	if (m == extras[0] or m == extras[1]) and not trapped and seq == "" and (int(Save.data.get("places",1)) >= 6 or int(Save.data.get("clears",0)) > 0):
+	if (m == extras[0] or m == extras[1]) and not trapped and seq == "" and (g.restaurado(2)):
 		var swing := sin(float(g.clock)*2.5 + at.x*0.022)
 		lens = Vector2(1.04+0.18*swing,0.97-0.12*swing)
 		off *= lens
@@ -425,14 +427,16 @@ func _reflect_sheet(sheet: String, anim: String, t: float, flip: bool, x: float,
 	i = i % int(a["n"]) if a["loop"] else mini(i, int(a["n"]) - 1)
 	var k := Sheets.ART * grow
 	var ox := float(info["ox"])
-	var tex := Sheets.texture(sheet)
+	var tex:Texture2D
 	var frame := Sheets.frame_at(a, i)
 	if sheet == g.player.sheet and (m == extras[0] or m == stand_mat):
 		tex = g.player.body.texture
 		frame = g.player.body.frame
-	if sheet == g.flor.sheet and m == extras[1]:
+	elif sheet == g.flor.sheet and m == extras[1]:
 		tex = g.flor.body.texture
 		frame = g.flor.body.frame
+	else:
+		tex=Sheets.texture(sheet)
 	_put(tex, int(info["cols"]), int(info["rows"]), frame, flip, Vector2(ox - float(info["w"]) if flip else -ox, -float(info["oy"])) * k, k, Vector2(x, y), m, order)
 
 func _isis_pose() -> String:
@@ -442,7 +446,7 @@ func _mirror_all() -> void:
 	var p: Player = g.player
 	if p.visible and seq != "entra":
 		var y := _back(p.world_z, p.ground + p.height)
-		var restored := int(Save.data.get("places",1)) >= 6 or int(Save.data.get("clears",0)) > 0
+		var restored:bool = g.restaurado(2)
 		var playful := 0.85
 		if restored and not trapped and g.scene_done.has("espelho"):
 			playful += 0.085 * sin(g.clock * 3.0)

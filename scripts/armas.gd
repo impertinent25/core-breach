@@ -8,7 +8,7 @@ const ORDER := ["martelo", "patas", "sombrinha", "foice", "corda", "varinha", "g
 ## combos: [botões, nome], com M para o golpe médio e F para o forte. burst: o que o especial solta no fim.
 const INFO := {
 	"martelo": {"name": "SOCO E MARTELO", "price": 0, "text": "O DE SEMPRE: CADA COMBO SAI DIFERENTE.", "burst": "",
-		"combos": [["MMMM", "SOCOS E CHUTES SORTEADOS"], ["F", "MARTELADA"], ["MF", "MARTELO PARA CIMA"], ["FFF", "GIRO DO MARTELO"]]},
+		"combos": [["MMMM", "SOCOS E CHUTES EM SÉRIE"], ["F", "MARTELADA"], ["MF", "MARTELO PARA CIMA"], ["FFF", "GIRO DO MARTELO"]]},
 	"patas": {"name": "PATAS DE MONSTRO", "price": 60, "text": "AS MAIS RÁPIDAS! ARRANHAM SEM PARAR.", "burst": "garras",
 		"combos": [["MMM", "ARRANHA, ARRANHA, BOTE"], ["F", "PATADA QUE JOGA PARA O ALTO"], ["MF", "SALTO DO MONSTRO"], ["MMF", "FURACÃO DE GARRAS"], ["FF", "ATAQUE DE CÓCEGAS"]]},
 	"corda": {"name": "CORDA FANTASMA", "price": 90, "text": "ESTALA DE LONGE E PUXA OS ZUMBIS.", "burst": "fantasmas",

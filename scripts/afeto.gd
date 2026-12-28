@@ -44,6 +44,8 @@ func _process(_delta: float) -> void:
 		lit = game.rescued
 		since = t
 	position = Sheets.snap(Vector2(game.cam_x, -game.cam_y))
+	var dona:Actor=girl if girl.flor_livre or girl.riding else wolf
+	if sign_layer.get_parent()!=dona:sign_layer.reparent(dona,false)
 	var resting: bool = wolf.anim == "idle" and girl.anim == "idle" and game.enemies.is_empty()
 	quiet = quiet + dt if resting else 0.0
 	hint = Vector2.ZERO
@@ -58,7 +60,7 @@ func _process(_delta: float) -> void:
 				continue
 			var x := float(star.x)+float(anchor.get("x",0))
 			var h := float(star.h)+float(anchor.get("top",0))
-			var offset: Vector2 = Vector2(x,game._ground_y(star.z,h)-9)-wolf.position
+			var offset: Vector2 = Vector2(x,game._ground_y(star.z,h)-9)-dona.position
 			if offset.length() < near:
 				near = offset.length()
 				hint = offset
@@ -69,7 +71,10 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 func draw_sign() -> void:
-	if not wolf.body.visible or wolf.sheet != "flor" or wolf.seat>0 or game.mode not in [1,2]:
+	var dona:Actor=sign_layer.get_parent()
+	if not dona.body.visible or dona.seat>0 or game.mode not in [1,2] or game.cinema.visible:
+		return
+	if dona.sheet!="flor" and life.festa<=0:
 		return
 	var t: float = game.clock
 	var p := Vector2(0,-28+roundf(sin(t*3.0)))
@@ -96,7 +101,14 @@ func draw_sign() -> void:
 				sign_layer.draw_rect(Rect2(q+Vector2(4-j,j),Vector2.ONE),c)
 			sign_layer.draw_rect(Rect2(q,Vector2(5,1)),c)
 			sign_layer.draw_rect(Rect2(q+Vector2(0,4),Vector2(5,1)),c)
-	elif life.gesto == life.Gesto.ABRACO or life.delight>0.25 or (quiet > 1.4 and quiet < 4.0) or t-since < 1.6:
+	elif life.gesto==life.Gesto.AGUA:
+		for j in 3:
+			var fase:=clampf(life.age*2.-.52-j*.19,0.,1.)
+			if fase<=0. or fase>=1.:continue
+			var pos:=Vector2((-1 if life.extra.flip_h else 1)*(9.+fase*6+j*2),-7.-sin(fase*PI)*9).round()
+			sign_layer.draw_rect(Rect2(pos,Vector2(2,2)),Color("78ddec"))
+			sign_layer.draw_rect(Rect2(pos,Vector2.ONE),Color("eeffff"))
+	elif life.festa>0 or life.gesto == life.Gesto.ABRACO or life.delight>0.25 or (quiet > 1.4 and quiet < 4.0) or t-since < 1.6:
 		p.y -= roundf(fmod(t,1.4)*4.0)
 		for row in 5:
 			var w := float([3,4,3,2,1][row])
@@ -205,11 +217,12 @@ func _story() -> void:
 func _landing() -> void:
 	if game.mode!=2 or not girl.visible or girl.height<8 or girl.riding or girl.dead:
 		return
-	# Os dados do terreno partem da quina frontal, não do centro do desenho.
-	var level := Terrain.surface(girl.world_x,girl.world_z,girl.ground+girl.height)
+	# A mesma peça e a mesma tolerância da simulação. Sem indicação no vazio.
+	if girl.plat==null and Terrain.base<0:return
+	var level:float=girl.apoio_visual()
 	if game.trem.active() and game.trem.gap(girl.world_x) and level==Terrain.base:
 		return
-	var p := Sheets.snap(Vector2(girl.world_x,girl.depth_y()-level)-position)
+	var p:Vector2=girl.position+girl.shadow.position-position
 	for sx: int in [-1,1]:
 		var q := p+Vector2(10*sx,0)
 		var rect := Rect2(q+Vector2(-4 if sx==1 else 0,0),Vector2(5,1.4))

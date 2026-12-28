@@ -19,6 +19,9 @@ static func color(kind: String) -> Color:
 static func collect(kind: String) -> bool:
 	if not Player.TOYS.has(kind):
 		return false
+	# A primeira unidade desbloqueia. Vinte repetidas completam os quatro avanços.
+	if rank(kind)==4:
+		return false
 	var before := rank(kind)
 	var found: Dictionary = Save.data.get("found",{})
 	found[kind] = int(found.get(kind,0))+1

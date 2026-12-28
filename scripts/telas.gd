@@ -33,6 +33,7 @@ var slots: Array[Dictionary] = []
 var vitrine: Texture2D
 var icons: Texture2D
 var cards: Array[Texture2D] = []
+var album:=preload("res://scripts/album.gd").new()
 var demo_t: float = 0.0
 var demo_c: int = 0
 var demo_k: int = 0
@@ -44,6 +45,9 @@ func _init(hud: Hud) -> void:
 	icons = Sheets.texture("armas")
 	for i in Caminho.LIST.size():
 		cards.append(load("res://assets/album_v001/%d.png" % i))
+	if g.get_tree().has_meta("abrir_album"):
+		g.get_tree().remove_meta("abrir_album")
+		album.open(self,true)
 
 ## Áreas clicáveis do quadro desenhado agora: [retângulo, o que é, qual].
 var drawn_screen := ""
@@ -56,7 +60,13 @@ var party_t: float = 0.0
 var party: Array[Dictionary] = []
 var bump_t: float = 0.0              # o cartão escolhido dá um pulinho
 
+const ArMenu:=preload("res://scripts/atmosfera.gd")
+var entrada_t:=0.
+var versao:=preload("res://scripts/atualizacao.gd").new()
+
 func tick(delta: float) -> void:
+	if g.mode==0:versao.tick(self,delta)
+	entrada_t=maxf(0.,entrada_t-delta)
 	bump_t = maxf(bump_t - delta, 0.0)
 	party_t = maxf(party_t - delta, 0.0)
 	for c in party:
@@ -116,6 +126,9 @@ func input(event: InputEvent) -> bool:
 func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, extra: bool = false) -> bool:
 	if not (ok or back or extra) and move == Vector2i.ZERO and turn == 0:
 		return false
+	if screen=="versao":
+		versao.acao(self,ok,back,move)
+		return true
 	if ok and party_t > 1.4:
 		return true                      # a festa da compra não deixa apertar de novo sem querer
 	if move != Vector2i.ZERO:
@@ -134,8 +147,7 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 			if turn != 0:
 				screen = "colecao"
 			elif extra:
-				screen = "album"
-				map_i = 0
+				album.open(self)
 			else:
 				_main(ok, move)
 		"colecao":
@@ -156,14 +168,9 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 			if back:
 				screen = ""
 			else:
-				map_i = posmod(map_i + move.x + move.y + int(ok) + turn, int(Save.data["places"]))
-		"mapa":
-			if extra:open_bosque()
-			else:_map(ok, back, move)
-		"bosque":
-			if back:screen="mapa"
-			elif ok:g.bosque.start(g,g.bosque.chosen)
-			else:g.bosque.chosen=posmod(g.bosque.chosen+move.x+move.y,5)
+				album.turn(self,move.x + move.y + int(ok) + turn)
+		"mapa","bosque":
+			_map(ok,back,move,turn,extra)
 		"armas":
 			_arms(ok, back, move)
 		"roupas":
@@ -174,7 +181,9 @@ func act(ok: bool, back: bool, move: Vector2i = Vector2i.ZERO, turn: int = 0, ex
 		"salvos":
 			_slots(ok, back, move, extra)
 		"ajuda":
-			if ok or back:
+			if extra or turn!=0 or move.x>0:
+				versao.manual(self)
+			elif ok or back:
 				screen = ""
 				_beep()
 	return true
@@ -198,8 +207,17 @@ func _mouse(event: InputEventMouse) -> bool:
 			continue
 		var n: int = spot[2]
 		match what:
+			"consultar_versao":
+				if click:versao.manual(self)
+				return true
+			"resposta_versao":
+				if click:versao.toque(self,n)
+				return true
 			"colecao":
 				return click and act(false,false,Vector2i.ZERO,1)
+			"pagina":
+				if click:album.turn(self,n)
+				return click
 			"album":
 				return click and act(false,false,Vector2i.ZERO,0,true)
 			"ok":
@@ -218,18 +236,17 @@ func _mouse(event: InputEventMouse) -> bool:
 					main_i = n
 					bump_t = 0.16
 					_beep()
-			"bosque":
-				if click:open_bosque()
+			"world":
+				if click and (n==1)!=(screen=="bosque"):_pick(map_i if n==0 else 10+g.bosque.chosen)
 				return click
-			"bosque_chapter":
-				if click:
-					g.bosque.chosen=n
-					g.bosque.start(g,n)
+			"swap":
+				if click:_pick(map_i if screen=="bosque" else 10+g.bosque.chosen)
+				return click
+			"story","visit":
+				if click:_play_route(what=="story")
 				return click
 			"map":
-				if map_i != n:
-					map_i = n
-					_beep()
+				if click:_pick(n)
 				return click
 			"slot":
 				if slot_i != n:
@@ -271,8 +288,7 @@ func _main(ok: bool, move: Vector2i) -> void:
 	_beep(true)
 	match MAIN[main_i]:
 		"JOGAR":
-			screen = "mapa"
-			map_i = int(Save.data["run"].get("at", 0))
+			_open_route()
 		"ARMAS":
 			screen = "armas"
 			arm_i = Armas.ORDER.find(Save.data["weapon"])
@@ -304,33 +320,50 @@ func _leave() -> void:
 	Settings.save()
 	_beep()
 
-func _map(ok: bool, back: bool, move: Vector2i) -> void:
-	if back:
-		screen = ""
-		_beep()
-	elif move != Vector2i.ZERO:
-		var to := map_i + move.x * (1 if map_i < 5 else -1)
-		if move.y != 0:
-			to = 9 - map_i if (move.y < 0) == (map_i < 5) else map_i
-		elif (to < 5) != (map_i < 5):
-			to = map_i
-		if to >= 0 and to < Caminho.LIST.size():
-			map_i = to
-			_beep()
-	elif ok:
-		if map_i >= int(Save.data["places"]):
-			_beep()
-		else:
-			_beep(true)
-			screen = ""
-			if Save.fresh():
-				g.start_game()
-			else:
-				g.start_from(map_i, resumes(map_i))
+const Travel:=preload("res://scripts/viagem.gd")
+var campaign_focus:=true
 
-## Escolher o último ponto salvo continua a partida; qualquer outro lugar começa uma nova dali.
-func resumes(i: int) -> bool:
-	return Save.data["run"].has("at") and int(Save.data["run"]["at"]) == i
+func _open_route()->void:
+	var resume:int=g.resume_stage()
+	screen="mapa" if resume<10 else "bosque"
+	map_i=resume if resume<10 else 0
+	g.bosque.chosen=resume-10 if resume>=10 else int(Save.data.bosque.at)
+	campaign_focus=true
+
+func _pick(i:int)->void:
+	screen="bosque" if i>=10 else "mapa"
+	if i>=10:g.bosque.chosen=i-10
+	else:map_i=i
+	campaign_focus=false
+	bump_t=.16
+	_beep()
+
+func _play_route(campaign:bool)->void:
+	_beep(true)
+	if campaign:g.continue_campaign()
+	else:g.visit_stage(10+g.bosque.chosen if screen=="bosque" else map_i)
+
+func _map(ok:bool,back:bool,move:Vector2i,turn:int,extra:bool)->void:
+	var forest:=screen=="bosque"
+	var i:int=g.bosque.chosen if forest else map_i
+	if back:
+		screen="mapa" if forest else ""
+		campaign_focus=false
+		_beep()
+	elif extra or turn>0:
+		_pick(map_i if forest else 10+g.bosque.chosen)
+	elif turn<0:
+		_play_route(not campaign_focus)
+	elif move!=Vector2i.ZERO:
+		if forest:
+			_pick(posmod(10+i+move.x+move.y,15))
+		elif move.y!=0:
+			_pick(9-i)
+		else:
+			var next:=i+move.x*(1 if i<5 else -1)
+			_pick(posmod(next,15))
+	elif ok:
+		_play_route(campaign_focus)
 
 func _arms(ok: bool, back: bool, move: Vector2i) -> void:
 	var kind: String = Armas.ORDER[arm_i]
@@ -527,6 +560,7 @@ var demo_gap: float = 0.0
 # --- desenho -------------------------------------------------------------------
 
 func draw() -> void:
+	if drawn_screen!=screen and not Settings.still_camera:entrada_t=.19
 	drawn_screen = screen
 	drawn_ask = ask
 	hot.clear()
@@ -549,9 +583,14 @@ func draw() -> void:
 			_draw_slots()
 		"ajuda":
 			_draw_help()
+		"versao":
+			versao.desenhar(self)
 	if ask != "":
 		_draw_ask()
 	_draw_party()
+	if entrada_t>0.:
+		for side in [0,480]:
+			ArMenu.glow(h,Vector2(side,135),Vector2(88,188),Color("ffcc99",entrada_t*1.1))
 
 ## Botão que confirma e botão que volta, no aparelho de quem joga.
 func _ok_name() -> String:
@@ -610,7 +649,8 @@ func can_buy(what: String) -> bool:
 
 const PLAY := preload("res://assets/ui_v021/jogar.png")
 func _draw_main() -> void:
-	h._dim(0.25)
+	h._dim(0.13)
+	ArMenu.glow(h,Vector2(241,44),Vector2(175,76),Color("190f32dd"))
 	var bob:=0.0 if Settings.still_camera else roundf(sin(h.clock*1.9)*1.5)
 	h.draw_texture(h.logo, Vector2(90,2+bob))
 	# Uma só bancada de atalhos deixa espaço para o parque e a dupla.
@@ -631,10 +671,13 @@ func _draw_main() -> void:
 		if i<BIG:
 			r=[Rect2(80,129,82,72),Rect2(175,113,130,94),Rect2(318,129,82,72)][i]
 			r.position.y-=hop
+			ArMenu.glow(h,r.get_center()+Vector2(0,8),r.size*.86,Color("190d2cf0"))
+			if on:ArMenu.glow(h,r.get_center(),r.size*.8,Color("ffb555",.49+.15*_pulse()))
 			if i==1:
 				h.draw_texture(PLAY,r.position,Color.WHITE if on else Color("c0accc"))
 				_mid(r,60,"JOGAR",Hud.CREAM,2)
 			else:
+				Moldura._round(h,Rect2(r.position+Vector2(-1,6),r.size+Vector2(2,0)),Color("160d27"),6)
 				Moldura.panel(h,r,Color("524084") if i==0 else Color("673467"),Hud.GOLD if on else Color("ad86d0"))
 				var center:=r.position+Vector2(41,30)
 				if i==0:
@@ -671,8 +714,13 @@ func _draw_goal_card(r: Rect2) -> void:
 
 func _side_panel(title: String) -> void:
 	h.draw_rect(Rect2(0, 0, Hud.W, Hud.H), Color(Hud.INK, 0.25))
+	var decor:=preload("res://scripts/oficina.gd")
+	for side in [13,201]:
+		h.draw_line(Vector2(side,0),Vector2(side,64),Color("ffca8a"),1)
+		decor.piece(h,8 if title=="ROUPAS" else 7,Vector2(side,66+sin(h.clock*2.)*2),28)
+		decor.piece(h,5 if title=="ROUPAS" else 13,Vector2(side+7,242),37)
 	Moldura.frame(h, Rect2(X0 + 8, 12, 250, 248), h.clock, Moldura.NIGHT,false)
-	PixelFont.draw(h, Vector2(X0 + 22, 14), title, Hud.GOLD, 2)
+	Moldura.heading(h,14,title,X0+22+floori(PixelFont.width(title,2)*.5))
 	_wallet(452, 14, int(Save.data["wallet"]), Hud.GOLD, 1 if int(Save.data.wallet)>99999 else 2)
 	_back_button(Vector2(8, 8))
 
@@ -682,6 +730,10 @@ func _card(r: Rect2, on: bool, mine: bool, using: bool, price: int) -> void:
 	if on:
 		Moldura._round(h,r.grow(4), Color(1.0, 0.85, 0.45, 0.12 + 0.1 * _pulse()),7)
 	Moldura.panel(h, r, LILAC if on else (Color("3c4a62") if mine else Color("35284f")), Moldura.GOLD if on else (Hud.TEAL if using else Color("574779")))
+
+	if on:
+		ArMenu.glow(h,r.get_center(),r.size*.55,Color("ffb36b66"))
+		Moldura.twinkle(h,r.position+Vector2(2,3),Hud.CREAM,3)
 
 func _card_state(r: Rect2, mine: bool, using: bool, price: int, focus:bool) -> void:
 	var rich := int(Save.data["wallet"]) >= price
@@ -738,8 +790,13 @@ func _draw_arms() -> void:
 	var now: Dictionary = Armas.INFO[Armas.ORDER[arm_i]]
 	PixelFont.draw(h, Vector2(X0 + 18, 154), now["name"], Hud.GOLD)
 	var combos: Array = now["combos"]
+	var strong:String="Forte" if h.touch_hints() else g.label("strong")
+	var attack:String="Ataque" if h.touch_hints() else g.label("attack")
+	var chain:="%s x10" % attack
+	if arm_i==0:chain+="   |   %s > %s x9" % [strong,attack]
+	PixelFont.draw(h, Vector2(X0+18,247 if arm_i==0 else 251), chain, Hud.TEAL)
 	for i in combos.size():
-		var y := 170.0 + i * 17
+		var y := 170.0 + i * 16
 		var x := X0 + 18
 		if i == demo_c:
 			h.draw_rect(Rect2(X0 + 14, y - 1, 238, 17), LILAC)
@@ -825,30 +882,67 @@ func _draw_neon() -> void:
 		y += 13
 	_action(Rect2(14, 232, 184, 28), "ok", "certo", "Trocar", _ok_name(), Color("236250"))
 
-const POINTS := [Vector2(50,162),Vector2(136,162),Vector2(222,162),Vector2(308,162),Vector2(394,162),Vector2(394,82),Vector2(308,82),Vector2(222,82),Vector2(136,82),Vector2(50,82)]
-func _draw_map() -> void:
-	h.draw_rect(Rect2(0,0,480,270), Moldura.NIGHT)
-	var opened := int(Save.data["places"])
-	preload("res://scripts/parque.gd").draw(h, POINTS, map_i, opened)
-	PixelFont.centered(h, 13, "PARQUE LUA DOCE", Hud.GOLD)
-	_action(Rect2(341,5,131,26),"bosque","","Bosque",g.label("toy"),Color("236250"))
-	_back_button(Vector2(8, 7))
-	for i in POINTS.size():
-		hot.append([Rect2(POINTS[i]-Vector2(40,38),Vector2(80,76)), "map", i])
-	Moldura.panel(h,Rect2(8,220,464,44),Color("362857"),Hud.GOLD)
-	PixelFont.draw(h,Vector2(20,226),"PARADA %02d / 10" % (map_i+1),Hud.GOLD)
-	PixelFont.draw(h,Vector2(20,243),str(Caminho.LIST[map_i][0]),Hud.CREAM)
-	if map_i < opened:
-		_action(Rect2(292,228,168,28),"ok","seta","Continuar" if resumes(map_i) else "Jogar",_ok_name(),Color("236250"))
+func _draw_map()->void:
+	var forest:=screen=="bosque"
+	var points:Array=Travel.FOREST if forest else Travel.PARK
+	var i:int=g.bosque.chosen if forest else map_i
+	var at:=i+10 if forest else i
+	var resume:int=g.resume_stage()
+	Travel.draw(h,g,points,i,10 if forest else 0)
+	h.draw_rect(Rect2(0,0,480,32),Color("201836"))
+	h.draw_rect(Rect2(0,31,480,1),Color("9766a5"))
+	_back_button(Vector2(7,6))
+	for side in 2:
+		var focused:bool=side==int(forest)
+		var box:=Rect2(101+side*138,3,135,26)
+		var label:="Parque Lua Doce" if side==0 else "Bosque dos Sonhos"
+		Moldura.panel(h,box,Color("654063") if focused else Color("352752"),Hud.GOLD if focused else SOFT)
+		_mid(box,11,label,Hud.GOLD if focused else Hud.CREAM)
+		hot.append([box.grow(1),"world",side])
+	if h.touch_hints():
+		var score:=0
+		for n in points.size():score+=int(g.stage_done(n+10 if forest else n))
+		_mid(Rect2(377,0,103,32),11,"%d / %d"%( [score,points.size()] ),Hud.GOLD)
 	else:
-		PixelFont.draw(h,Vector2(306,236),"Conclua a anterior",Hud.CREAM)
+		_action(Rect2(381,4,93,24),"swap","","Trocar",g.label("toy"),Color("34284a"),false)
+	for n in points.size():
+		var point:Vector2=points[n]
+		hot.append([Rect2(point-Vector2(39,44),Vector2(78,64)),"map",n+10 if forest else n])
+	h.draw_rect(Rect2(0,195,480,75),Color("201836"))
+	h.draw_rect(Rect2(0,195,480,2),Color("a17491"))
+	Moldura.panel(h,Rect2(6,204,96,56),Color("352345"),Hud.GOLD)
+	if forest:
+		h.draw_texture_rect(Travel.Trees.CLOUDS,Rect2(10,208,88,48),false)
+		Travel.landmark(h,Vector2(54,256),at,h.clock)
+	else:
+		h.draw_texture_rect(cards[i],Rect2(10,208,88,48),false)
+	var title:String=g.bosque.NAMES[i] if forest else str(Caminho.LIST[i][0]).capitalize().replace(" Do "," do ").replace(" Da "," da ").replace(" Dos "," dos ").replace(" E "," e ")
+	var badge:="Concluída" if g.stage_done(at) else "Descoberta" if g.stage_open(at) else "Inédita"
+	var restored:=[1,3,4,8,9].find(at)
+	if not forest and restored>=0 and g.restaurado(restored):
+		badge="Restaurada"
+		h.draw_circle(Vector2(90,216),7,Hud.INK)
+		Moldura.sign(h,"estrela",Vector2(90,216),Hud.GOLD)
+	PixelFont.draw(h,Vector2(111,204),"%02d  %s"%[at+1,title],Hud.GOLD)
+	PixelFont.draw(h,Vector2(111,219),Travel.TASKS[at],Hud.CREAM)
+	var reward:="Fotos  %d/3"%g.bosque.photo_count() if forest else "Estrelas  %d/30"%Save.data.luzes.size()
+	PixelFont.draw(h,Vector2(111,234),badge+"   "+reward,Hud.TEAL)
+	PixelFont.draw(h,Vector2(111,251),"Só a campanha salva",SOFT)
+	var story:="Recomeçar" if g.campaign_complete() else "Começar" if Save.fresh() and resume==0 else "Continuar"
+	var key:=_ok_name()
+	_action(Rect2(319,201,154,29),"story","",story+" %02d"%(resume+1),key if campaign_focus else g.label("toy_prev"),Color("196457") if campaign_focus else Color("333054"),campaign_focus)
+	_action(Rect2(319,235,154,29),"visit","","Fase livre %02d"%(at+1),g.label("toy_prev") if campaign_focus else key,Color("333054") if campaign_focus else Color("683859"),not campaign_focus)
 
-const NOTES := ["A FLOR ACORDOU NO MEU COLO!", "A MANIVELA VOLTOU A GIRAR!", "DOIS CORAÇÕES NO MESMO CAVALO.", "A CALDA CHEGOU ATÉ O NARIZ.", "QUAL DE NÓS É O REFLEXO?", "ACHAMOS UMA CANÇÃO ESQUECIDA.", "O TREM TINHA FOME!", "UM PULO DE CADA VEZ.", "O BARÃO MORA NAS NUVENS.", "JUNTAS, ATÉ O CORAÇÃO."]
 func _draw_collection() -> void:
 	h.draw_rect(Rect2(0,0,480,270),Moldura.NIGHT)
 	_back_button(Vector2(9,8))
-	PixelFont.centered(h,8,"COLEÇÃO",Hud.GOLD,2)
-	PixelFont.centered(h,32,"A cada 5 repetidos, um novo poder!",Hud.CREAM)
+	Moldura.heading(h,6,"COLEÇÃO")
+	PixelFont.centered(h,26,"Comum + 5 repetidos por nível. Os poderes se somam!",Hud.CREAM)
+	for i in 4:
+		var x:=12+i*116
+		var title:String=["Incomum","Raro","Épico","Lendário"][i]
+		var perk:String=["Proteção","+1 fruta","+1 vida","2 bolhas"][i]
+		PixelFont.draw(h,Vector2(x,39),title+" "+perk,Colecao.COLORS[i+1])
 	for x in [174,306]: Moldura.pin(h,2,Vector2(x,19))
 	for i in Player.TOYS.size():
 		var kind: String = Player.TOYS.keys()[i]
@@ -877,20 +971,28 @@ func _draw_collection() -> void:
 	PixelFont.draw(h,Vector2(267,249),hint,Hud.TEAL)
 
 func _draw_album() -> void:
-	h.draw_rect(Rect2(0,0,480,270),Moldura.NIGHT)
-	h.draw_texture_rect_region(cards[map_i],Rect2(0,0,480,270),Rect2(0,0,480,270))
-	_back_button(Vector2(8,7))
-	Moldura.panel(h,Rect2(312,5,160,23),Moldura.NIGHT,Hud.GOLD)
-	PixelFont.draw(h,Vector2(327,11),"Álbum   %02d / 10" % (map_i+1),Hud.CREAM)
-	Moldura.panel(h,Rect2(6,228,468,39),Moldura.NIGHT,Hud.GOLD)
-	PixelFont.draw(h,Vector2(15,233),Caminho.LIST[map_i][0],Hud.GOLD)
-	PixelFont.draw(h,Vector2(15,248),NOTES[map_i],Hud.CREAM)
-	_action(Rect2(322,234,144,27),"ok","seta","Próxima",_ok_name(),LILAC)
+	album.draw(self)
+
+## Calcula a próxima parada sem carregar outra campanha nem trocar o perfil atual.
+func _slot_destination(d: Dictionary) -> String:
+	var forest: Dictionary = d.get("bosque",{})
+	var progress: Dictionary = d.get("run",{})
+	var index:=clampi(int(progress.get("at",0)),0,9)
+	if progress.is_empty():
+		var forest_index:=clampi(int(forest.get("at",0)),0,4)
+		var park_done:=int(d.get("clears",0))>0
+		var forest_running:bool=not d.get("forest_run",{}).is_empty()
+		if park_done and not forest_running and int(forest.get("vitorias",0))>0:
+			return "Aventura completa"
+		if forest_running or park_done or forest_index>0:
+			return "%02d  %s"%[11+forest_index,g.bosque.NAMES[forest_index]]
+	return "%02d  %s"%[index+1,str(Caminho.LIST[index][0]).capitalize().replace(" E "," e ").replace(" Do "," do ").replace(" Da "," da ").replace(" Dos "," dos ")]
 
 func _draw_slots() -> void:
-	h._dim(0.6)
+	h._dim(0.67)
+	_book_sides()
 	Moldura.frame(h, Rect2(60, 14, 360, 242), h.clock)
-	PixelFont.centered(h, 17, "JOGOS SALVOS", Hud.GOLD, 2)
+	Moldura.heading(h,17,"JOGOS SALVOS")
 	_back_button(Vector2(68, 20))
 	for i in Save.SLOTS:
 		var d: Dictionary = slots[i]
@@ -899,6 +1001,8 @@ func _draw_slots() -> void:
 		if on:
 			Moldura._round(h,r.grow(5),Color(1.0,0.85,0.45,0.12+0.1*_pulse()),9)
 		Moldura.panel(h, r, LILAC if on else Color("372c51"), Moldura.GOLD if on else Color("665483"))
+		ArMenu.glow(h,r.position+Vector2(17,25),Vector2(16,22),Color("ffbd6e42"))
+		h.draw_rect(Rect2(r.position+Vector2(32,8),Vector2(1,34)),Color("ffcc7677"))
 		PixelFont.draw(h, r.position + Vector2(9, 14), str(i + 1), Hud.GOLD, 2)
 		if d.is_empty():
 			Moldura.pin(h,2,r.position+Vector2(56,25))
@@ -907,14 +1011,21 @@ func _draw_slots() -> void:
 			continue
 		var n := Loja.row(d["outfit"])
 		h.draw_texture_rect_region(vitrine, Rect2(r.position + Vector2(30, 0), Vector2(46, 50)), Rect2((n % 8) * 46, (n / 8) * 53, 46, 50))
-		PixelFont.draw(h, r.position + Vector2(84, 4), str(Caminho.LIST[int(d["run"].get("at", 0))][0]), Hud.CREAM)
-		# Um coraçãozinho por lugar aberto: dá para ver o progresso sem ler.
-		for k in Caminho.LIST.size():
-			h.draw_rect(Rect2(r.position + Vector2(84 + k * 13, 20), Vector2(10, 6)), Hud.INK)
-			h.draw_rect(Rect2(r.position + Vector2(85 + k * 13, 21), Vector2(8, 4)), Hud.GOLD if k < int(d["places"]) else Color("4a3a66"))
+		PixelFont.draw(h,r.position+Vector2(84,4),_slot_destination(d),Hud.CREAM)
+		# Mesmas cores e ordem do mapa. O intervalo marca a passagem ao Bosque.
+		var forest: Dictionary = d.get("bosque",{})
+		var opened:=int(forest.get("aberto",1))
+		if opened==1 and d.get("forest_run",{}).is_empty() and int(d.get("clears",0))==0:opened=0
+		for k in 15:
+			var x:=84+k*12+(6 if k>=10 else 0)
+			var reached:=k<int(d.get("places",1)) if k<10 else k-10<opened
+			var ink:=Hud.GOLD if k<10 else Hud.TEAL
+			h.draw_rect(Rect2(r.position+Vector2(x,20),Vector2(10,6)),Hud.INK)
+			h.draw_rect(Rect2(r.position+Vector2(x+1,21),Vector2(8,4)),ink if reached else Color("4a3a66"))
 		PixelFont.draw(h, r.position + Vector2(84, 33), "Armas %d    Roupas %d" % [d["weapons"].size(), d["outfits"].size() - 1], Color("ffd0e2"))
 		_wallet(r.end.x - 8, r.position.y + 4, int(d["wallet"]))
 		if i == Save.slot:
+			PixelFont.draw(h,r.position+Vector2(268,33),"Atual",Hud.TEAL)
 			Moldura.sign(h, "certo", r.position + Vector2(r.size.x - 14, 37))
 		hot.append([r, "slot", i])
 	if slots[slot_i].is_empty():
@@ -927,12 +1038,23 @@ func _draw_slots() -> void:
 		PixelFont.draw(h, r.position + Vector2(kw + 8, 4), "Apagar", SOFT)
 		hot.append([r, "erase", 0])
 
+func _book_sides()->void:
+	var decor:=preload("res://scripts/oficina.gd")
+	for side in [29,451]:
+		var y:=68. if Settings.still_camera else 68.+roundf(3*sin(h.clock*1.3+side))
+		h.draw_line(Vector2(side,0),Vector2(side,y),Color("d7a063"),1)
+		ArMenu.glow(h,Vector2(side,y),Vector2(29,34),Color("ffc26166"))
+		decor.piece(h,15 if screen=="salvos" else 8,Vector2(side,y),47)
+		decor.piece(h,5,Vector2(side,248),72)
+
 func _draw_help() -> void:
-	h._dim(0.6)
+	h._dim(0.67)
+	_book_sides()
 	Moldura.frame(h, Rect2(60, 14, 360, 242), h.clock)
-	PixelFont.centered(h, 17, "COMO JOGAR", Hud.GOLD, 2)
+	Moldura.heading(h,17,"COMO JOGAR")
 	_back_button(Vector2(68, 20))
 	h._draw_controls(50)
+	_action(Rect2(312,18,100,26),"consultar_versao","","Atualizar",g.label("toy"),Color("275372"),false)
 
 ## Pergunta grande: o que é, e dois botões bem diferentes.
 func _draw_ask() -> void:
@@ -980,30 +1102,7 @@ func _draw_party() -> void:
 	_mid(r, 5, "É SUA!", Hud.CREAM, 2)
 
 func open_bosque()->void:
-	screen="bosque"
-	g.bosque.chosen=int(Save.data.bosque.at)
+	_pick(10+int(Save.data.bosque.at))
 
 func _draw_bosque()->void:
-	var forest=g.bosque
-	var opened:=int(Save.data.bosque.aberto)
-	forest.art.map_background(h,forest.chosen,opened,Save.data.bosque.vitorias>0)
-	_back_button(Vector2(8,7))
-	PixelFont.centered(h,13,"BOSQUE DOS SONHOS",Hud.GOLD,2)
-	PixelFont.centered(h,46,"Isis e Maria Flor  /  Aventura 2",Hud.CREAM)
-	for i in 5:
-		var x:=62+89*i
-		var r:=Rect2(x-22,104+sin(i*1.5)*15,44,43)
-		var edge:Color=Hud.GOLD if i==forest.chosen else Color("9ddfc2") if i<opened else Color("746787")
-		Moldura.panel(h,r,Color("324769") if i<opened else Color("26213f"),edge)
-		PixelFont.draw(h,r.position+Vector2(16,12),str(i+1) if i<opened else "?",edge,2)
-		hot.append([r,"bosque_chapter",i])
-	PixelFont.centered(h,165,forest.NAMES[forest.chosen],Hud.GOLD,2)
-	var photo:=int(forest.chosen)
-	var title:="Lembranças  %d / 3"%forest.photo_count()
-	if photo<3 and (int(Save.data.bosque.retratos)&(1<<photo)):
-		title+="   "+str(forest.PHOTOS[photo])
-	PixelFont.centered(h,198,title,Hud.CREAM)
-	if forest.chosen<opened:
-		_action(Rect2(157,224,166,31),"ok","seta","Jogar",_ok_name(),Color("236250"))
-	else:
-		PixelFont.centered(h,231,"Termine o capítulo anterior",Hud.CREAM)
+	_draw_map()

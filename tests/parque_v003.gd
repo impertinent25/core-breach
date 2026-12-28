@@ -36,7 +36,7 @@ func run() -> void:
 	g.hud.visible = false
 	park = g.get_node("ParqueVivo")
 	check(park.walls.size()==2,"paredes")
-	for case in [["carrossel",1103.0,2],["espelhos",13748.0,5],["algodao",17060.0,9],["festival",260.0,10]]:
+	for case in [["carrossel",1103.0,0],["espelhos",13748.0,2],["algodao",17060.0,3],["festival",260.0,4]]:
 		g.cam_x = case[1]
 		g.zone = Stage.zone_of(g.cam_x)
 		g.clock = 3.1
@@ -54,7 +54,8 @@ func run() -> void:
 		g._tick_scenery(0.0)
 		for step in 3:
 			var after := step == 1
-			Save.data["places"] = mini(10,case[2]+int(after))
+			Save.data["restauros"] = 0
+			if after:g.restaurar(case[2])
 			Save.data["clears"] = int(after and case[0]=="festival")
 			g._update_camera(0.0)
 			await process_frame
@@ -70,7 +71,7 @@ func run() -> void:
 			if case[0]=="espelhos":
 				check(park.restored==after,"espelhos")
 			if case[0]=="algodao":
-				check((g.torre.puffs[0]["node"].texture==park.PUFF)==after,"nuvens")
+				check((g.torre.ride.texture==park.PUFF)==after,"montaria do Barão")
 			if case[0]=="festival":
 				check(park.carnival==after,"festa")
 	print("PARQUE ERROS ",errors)

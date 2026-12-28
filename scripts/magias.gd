@@ -119,6 +119,16 @@ func _shot(sheet: String, data: Dictionary) -> void:
 	data["vx"] = float(data.get("vx", 0.0)) * d * k
 	data["vh"] = float(data.get("vh", 0.0)) * k
 	data["hit"] = {}
+	if p.move.get("ranged",false) and p.serie.index>0:
+		# O leque compartilha o registro de alvos da mesma salva.
+		if not p.move.has("salvo"):p.move.salvo={}
+		data.hit=p.move.salvo
+		data.link=p.serie.token
+		data.dmg=1
+		data.knock=p.move.knock
+		data.lift=0.
+		data.x0=18.
+		at.x=p.world_x+d*18.*k
 	var s: Dictionary = g._add_shot("magia", sheet, at.x, at.y, float(data["h"]) * k + p.height, data)
 	s["h"] = float(data["h"]) * k + p.height
 	var n: Sprite2D = s["node"]
@@ -210,7 +220,10 @@ func _strike(s: Dictionary) -> bool:
 			continue
 		hit[e] = s["t"]
 		var from: float = g.player.world_x if s["mode"] == "gira" else s["x"] - signf(s["dir"]) * 20.0
-		g._toy_hit(e, from, s["dmg"], s["knock"], s["lift"], s["kill"],s.style_fx)
+		if s.has("link"):
+			g._linked_hit(s,e,from)
+		else:
+			g._toy_hit(e, from, s["dmg"], s["knock"], s["lift"], s["kill"],s.style_fx)
 		if s.has("stun") and not e.dead and not e.info.get("boss", false):
 			e.stun(s["stun"])
 			e.vx = signf(s["dir"]) * float(s["knock"])

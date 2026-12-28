@@ -130,5 +130,5 @@ func run()->void:
 	g.queue_free()
 	await process_frame
 	await process_frame
-	await create_timer(.5).timeout
+	await create_timer(.5,true,false,true).timeout
 	quit()

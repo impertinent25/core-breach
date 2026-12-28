@@ -60,6 +60,10 @@ func _init(game: Node2D) -> void:
 	g.world.add_child(foam)
 	pool = Polygon2D.new()
 	pool.color = Color(0.5, 0.88, 0.5)
+	var brilho := ShaderMaterial.new()
+	brilho.shader = preload("res://scripts/menta_v044.gdshader")
+	pool.material = brilho
+	goo.material = brilho
 	pool.z_index = 100
 	g.world.add_child(pool)
 	drops = Node2D.new()
@@ -295,7 +299,7 @@ func _place_basket() -> void:
 	basket_front.position = Sheets.snap(Vector2(float(basket["x"]) - 13.0, y - 60.0 * Sheets.ART))
 	basket_front.z_index = 172
 	basket_ropes.position = basket_back.position
-	basket_ropes.z_index = 171
+	basket_ropes.z_index = basket_back.z_index + 1
 
 func _dock(delta: float) -> void:
 	var old: float = basket["top"]
@@ -419,6 +423,11 @@ func _draw_goo(delta: float) -> void:
 	var edge := Actor.FRONT_Y - Actor.Z_MIN * Actor.DEPTH - level
 	_sheet(pool, back, edge + 6.0, 3.0, 0.8)
 	_sheet(foam, back, back + 3.0, 3.0, 0.8)
+	var limpa:bool=g.restaurado(1)
+	foam.color = Color("dffffbe8") if limpa else Color(0.78,1.0,0.62,0.95)
+	(pool.material as ShaderMaterial).set_shader_parameter("limpa",limpa)
+	(pool.material as ShaderMaterial).set_shader_parameter("margem",back)
+	(pool.material as ShaderMaterial).set_shader_parameter("tempo", 0.0 if Settings.still_camera else g.clock)
 	_sheet(goo, edge, edge + 260.0, 3.4, 0.55)
 	bub_t -= delta
 	if bub_t <= 0.0 and g.fx.size() < 18:
@@ -448,6 +457,16 @@ func _sparkle() -> void:
 	for j in 2:
 		var edge_x := X + (142.0 if j == 0 else 385.0)
 		var end_y := back + _wave(edge_x,3.0,0.8)
+		if g.restaurado(1):
+			# Flange flutuante com trava de bronze, sem vazamento.
+			var base:=Sheets.snap(Vector2(edge_x,end_y))
+			for ring in [[8,7,"382442"],[7,6,"aa573d"],[6,5,"ffca76"],[5,4,"513052"]]:
+				drops.draw_rect(Rect2(base-Vector2(ring[0],ring[1]*2),Vector2(2*ring[0],2*ring[1])),Color(ring[2]))
+			for dx in [-6,5]:
+				drops.draw_rect(Rect2(base+Vector2(dx,-9),Vector2(2,2)),Color("fff2b0"))
+			drops.draw_rect(Rect2(base+Vector2(-1,-12),Vector2(2,8)),Color("cb7951"))
+			drops.draw_rect(Rect2(base+Vector2(-4,-10),Vector2(8,2)),Color("fff393"))
+			continue
 		var length := 25.0 + 9.0*sin(t*2.5+j)
 		for k in 5:
 			var advance := fposmod(t*1.25+j*0.51+k*0.073,1.0)
@@ -462,7 +481,7 @@ func _sparkle() -> void:
 	for j in 28:
 		var x := X+90.0+fposmod(j*67.0+t*11.0,370.0)
 		var y := back+6.0+(j%5)*6+_wave(x,2.4,0.8)
-		drops.draw_rect(Rect2(Sheets.snap(Vector2(x,y)), Vector2(3+j%6,1.33)),Color("d5ffb3a8"))
+		drops.draw_rect(Rect2(Sheets.snap(Vector2(x,y)), Vector2(3+j%6,1.33)),Color("ddfff5a0") if g.restaurado(1) else Color("d5ffb3a8"))
 	for j in 18:
 		var f := fposmod(t*0.84+j*0.347,1.0)
 		var x := X+90.0+fposmod(j*53.0,370.0)

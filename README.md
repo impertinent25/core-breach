@@ -1,3 +1,5 @@
+> **Edição portátil v074.** Leia [CLAUDE.md](CLAUDE.md) para o estado atual, instruções e diferenças do áudio. As notas históricas abaixo descrevem versões anteriores.
+
 # Maria Flor Adventures
 
 Beat 'em up original em Godot 4.8, com arte em pixel no estilo 32 bits. A máquina de sorvete do parque fugiu e deu um sabor maluco a quatro capangas, que bagunçaram um pedaço do parque cada um. A loba de pelúcia Maria Flor fareja o caminho e a Isis resolve: as duas curam todo mundo, área por área, até descobrir que a pista leva à fábrica do Sorvetão.

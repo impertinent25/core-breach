@@ -1,60 +1,62 @@
 extends RefCounted
-## Cada letra ocupa um bloco de 2 px. Silhuetas desenhadas na resolução do menu.
-const PALETTE := {"d":"302044","p":"aa6098","r":"f4667c","g":"ffd377","w":"fff1cf","v":"6c54a2","a":"79e5d1","b":"4787bb"}
-const ICONS := [
-	["...rg.....rg...", "...r......r....","...g..gg..g....","..rrrggggrrr...",".rrrrwwwwrrrr..",".gggggggggggg..",".wrwbddddbwrw..",".wrwb....bwrw..",".wrwb....bwrw..","ggggg....ggggg."],
-	[".......rg......",".......g.......",".....rrwrr.....","...rrwwrwwrr...",".rrwwwrrrwwwrr.","ggggggggggggggg",".g....g.g....g.",".g..w.g.g..w.g.",".gwww.g.gwww.g.",".gw.w.g.gw.w.g.","rrrrrrrrrrrrrrr","ggggggggggggggg"],
-	[".........rrr...","........rwrrr..",".......rr...rr.","..ww..rr.....r.",".wrrwrr......gr","..ggrr..aa...gr","...rgg..rrr..gr","..rrgg..rgrr.gr",".rr.gg..gggrrgr","rr..gg..ggg.rrr"],
-	[".......wggg....",".......w.......",".....aaaaa.....","....aawaaaa....","...aawaaaaaa...","....ggggggg....","....rwwrwwr....","....rwwrwwr....","...aaaaaaaaa...","...arwwrwwra...","....rwwrwwr....","...ggggggggg..."],
-	["......ggg......",".....gawag.....","..gg.gwwbg.gg..",".gawgawwbggawg.",".gwbgaabaggwbg.",".gabgbbaaggabg.",".gbagbaawggbag.",".gawgawwbggawg.",".ggggggggggggg.","ppppppppppppppp"],
-	["...gg.....gg...","..grrg...grrg..","..grrrgggrrrg..","...gggrrrggg...",".rrrrrgggrrrrr.",".wwwwwgggwwwww.",".rrrrrgggrrrrr.","..pprrgggrrpp..","..pprrgggrrpp..","..ppppgggpppp.."],
-	["...........ww..",".........wwa...","..vvvvv...w....","..bwwab..ggg...","..bwabb...p....","..bvvvbpppppp..","..vvvvaaaavaa..",".ggggggggggggr.","..pgp..pgp..prr","...p....p....p."],
-	[".......g.......","......ggg......",".......g.......","...rrrrrrrrr...","....awawawa....","....ggggggg....",".....gvvvg.....",".....gawag.....",".....gvaag.....",".....ggggg.....","....ggvvvgg....","...ggvvvvvgg..."],
-	["....vvvvvvv....","....vpvvvvv....","....vpvvvvv....","....ggggggg....","..vvvvvvvvvvv..","....rrwwwrr....","..rrwwrrrwwrr..",".rwwwrrrrrwwwr.","ggggggggggggggg",".pwwpwwpwwpwwp."],
-	["..gg.......gg..","...b.......b...","..vvvvvvvvvvv..",".vaaawaaaaaaav.",".vaarrraarrraw.",".varwrrrrrrrav.",".vaarrrrrrraav.",".vaaarrrrraaar.",".vbaaarrraaabv.",".vbbaaaraabbv..","..ggggggggggg..","..pp.......pp.."]
-]
+## Maquete ortográfica do parque e das duas ilhas.
+const Oficina:=preload("res://scripts/oficina.gd")
+const Air:=preload("res://scripts/atmosfera.gd")
+const ATTRACTIONS:=[0,1,2,6,8,13,10,9,7,15]
 
-static func icon(h: Hud, at: Vector2, index: int, locked: bool) -> void:
-	var rows: Array = ICONS[index]
-	for outline in [true,false]:
-		for j in rows.size():
-			var row: String = rows[j]
-			for i in row.length():
-				var key := row.substr(i,1)
-				if key == ".":
-					continue
-				var p := at + Vector2(i*2-15,(j-rows.size())*2)
-				if outline:
-					h.draw_rect(Rect2(p-Vector2.ONE,Vector2(4,4)),Color("24183e"))
-				else:
-					var paint := Color.from_string(PALETTE[key],Color.WHITE)
-					h.draw_rect(Rect2(p,Vector2(2,2)),paint.lerp(Color("625488"),0.51 if locked else 0.0))
+static func icon(h:Hud,at:Vector2,index:int,locked:bool)->void:
+	var tint:=Color("e3c8e9") if locked else Color.WHITE
+	var pos:=at-Vector2(0,13)
+	Air.glow(h,at,Vector2(25,6),Color("1b0d3ade"))
+	if not locked:Air.glow(h,pos,Vector2(26,22),Color("ffcb6a60"))
+	Oficina.piece(h,ATTRACTIONS[index],pos,43 if index in [5,6,7,9] else 36,tint)
 
 static func draw(h: Hud, points: Array, selected: int, unlocked: int) -> void:
 	var t := h.clock
 	var gold := Color("ffdb82")
 	var ink := Color("231a45")
 	h.draw_rect(Rect2(10,37,460,180),Color("303460"))
+	for i in 8:
+		Air.glow(h,Vector2(31+i*61,121),Vector2(82,25),Color("296ab1a3"))
 	# Canal com reflexos curtos e ilhas arborizadas.
 	for i in 142:
 		var x := 13 + (i*67)%446
 		var y := 40 + (i*43)%172
 		h.draw_rect(Rect2(x,y,3+roundi(2+sin(t+i)*2),1),Color("79cfeb55"))
-	for row: int in [82,162]:
-		for i in 44:
-			var y: int = row-13+roundi(4*sin(i*1.7))
-			h.draw_rect(Rect2(17+i*10,y,10,48),Color("22224e"))
-			h.draw_rect(Rect2(17+i*10,y,10,44),Color("28737c"))
-			h.draw_rect(Rect2(17+i*10,y,10,38),Color("49a18f"))
-		for i in 18:
-			var p := Vector2(24+i*25,row+(-12 if i%2 else 20))
-			h.draw_rect(Rect2(p+Vector2(-1,0),Vector2(3,5)),ink)
-			for j in 4:
-				h.draw_rect(Rect2(p+Vector2(-6+j,-3*j),Vector2(13-j*2,4)),Color("215472").lerp(Color("80dca5"),j/4.0))
-			h.draw_rect(Rect2(p+Vector2(7,1),Vector2(2,2)),Color("ffb598"))
+	for row:int in [82,162]:
+		# As ilhas compartilham o trajeto, mas têm contornos e vegetação próprios.
+		for layer in 4:
+			var inset:=float(layer)*2.
+			var shore:=PackedVector2Array()
+			for sign_y in [-1,1]:
+				for n in 74:
+					var i:=n if sign_y<0 else 73-n
+					var cut:=minf(1.,minf(i,73-i)/3.)
+					var bend:=sin(i*.43+row)*4.+cos(i*.85+row)*2.+sin(i*.17)*3.
+					var depth:float=(19.+sign_y*3.+bend-inset)*(.23+cut*.77)
+					shore.append(Vector2(18+6*i,row+sign_y*depth+13-layer*3).round())
+			var paint:Color=[Color("13182f"),Color("553a66"),Color("34646b"),Color("429878") if row==82 else Color("367790")][layer]
+			h.draw_colored_polygon(shore,paint)
+			h.draw_polyline(shore,Color("69cba6") if layer==3 else Color("295175"),1.)
+		for j in 17:
+			var node:=Vector2(27+j*26,row+16+roundf(4*sin(j*1.8)))
+			var seed_id:=posmod(j+row,5)
+			var herb:=Color("8edda2") if row==82 else Color("8cc3f6")
+			Oficina.piece(h,5,node,22+6*cos(j*2.),herb)
+			if seed_id in [1,4]:
+				Oficina.piece(h,3,node-Vector2(0,10),23)
+				Air.glow(h,node-Vector2(0,15),Vector2(10,8),Color("ffb55280"))
+		for m in 5:
+			var at:=Vector2(96+m*85,row-5)
+			Oficina.piece(h,5,at,22,Color("79baa3"))
+	for x in [28,448]:
+		var at:=Vector2(x,122)
+		Air.glow(h,at,Vector2(16,18),Color("ffb04e65"))
+		Oficina.piece(h,3,at,26)
 	for i in range(1,points.size()):
 		var start: Vector2 = points[i-1]
 		var finish: Vector2 = points[i]
+		h.draw_line(start+Vector2.DOWN*3,finish+Vector2.DOWN*3,Color("251738ac"),10)
 		h.draw_line(start,finish,ink,9)
 		h.draw_line(start,finish,Color("b97678") if i<unlocked else Color("655183"),6)
 		for j in range(1,14):

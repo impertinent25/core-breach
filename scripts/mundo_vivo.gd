@@ -7,6 +7,7 @@ const DARK = preload("res://assets/parque_v003/sombra.png")
 const PONIES = preload("res://assets/parque_v003/cavalos.png")
 const WALLS = [preload("res://assets/parque_v003/parede0.png"),preload("res://assets/parque_v003/parede1.png")]
 const OLD = [preload("res://assets/stage/parede0_v002.png"),preload("res://assets/stage/parede1_v002.png")]
+var tubo:Sprite2D
 var walls: Array[Sprite2D] = []
 var water: Array[Sprite2D] = []
 var restored := false
@@ -23,6 +24,8 @@ func iniciar(jogo):
 	scale = Vector2.ONE * Sheets.ART
 	z_index = -6
 	for obj in g.world.get_children():
+		if obj is Sprite2D and obj.texture and obj.texture.resource_path.ends_with("/poco.png"):
+			tubo=obj
 		if obj is Sprite2D and obj.texture in OLD:
 			walls.append(obj)
 	for i in 2:
@@ -46,8 +49,6 @@ func _restore() -> void:
 		var i := 0 if wall.texture in [WALLS[0],OLD[0]] else 1
 		wall.texture = WALLS[i] if bulbs else OLD[i]
 		wall.get_node("Cornija").texture=wall.texture
-	for puff in g.torre.puffs:
-		puff["node"].texture = PUFF if sugar else DARK
 	g.torre.ride.texture = PUFF if sugar else DARK
 	for cloud in g.torre.bank:
 		cloud.texture = PUFF if sugar else DARK
@@ -73,10 +74,9 @@ func _bounce_light(actor: Actor, reflection: Sprite2D, wet: bool) -> void:
 	reflection.flip_h = body.flip_h
 	var anchor := actor.depth_y()
 	var top := actor.position+body.position
-	reflection.position = Sheets.snap(Vector2(top.x,anchor+(anchor-top.y)*0.53))
-	reflection.scale = body.scale*Vector2(1.0,-0.53)
+	reflection.position = Sheets.snap(Vector2(top.x,anchor+(anchor-top.y)*0.36))
+	reflection.scale = body.scale*Vector2(1.0,-0.36)
 	var mat: ShaderMaterial = reflection.material
-	mat.set_shader_parameter("water_t",g.clock)
 	mat.set_shader_parameter("water_line",g.world.to_global(Vector2(actor.world_x,anchor)).y)
 	for key in ["parts","neon","edge","glow","pulse","light_tint"]:
 		var value = actor.mat.get_shader_parameter(key)
@@ -96,12 +96,11 @@ func _process(_delta: float) -> void:
 		for r in water:
 			r.visible = false
 		return
-	var count := int(Save.data.get("places", 1))
-	carnival = int(Save.data.get("clears", 0)) > 0
-	bulbs = carnival or count >= 3
-	sugar = carnival or count >= 10
+	carnival = g.restaurado(4)
+	bulbs = g.restaurado(0)
+	sugar = g.restaurado(3)
 	active = g.cam_x >= 930.0 and g.cam_x < 2400.0
-	restored = carnival or count >= 6
+	restored = g.restaurado(2)
 	_restore()
 	var wet: bool = active or g.espelho.here()
 	_bounce_light(g.player,water[0],wet)
@@ -121,28 +120,30 @@ func _process(_delta: float) -> void:
 func px(x: float,y: float,w: int,h: int,c: Color) -> void:
 	draw_rect(Rect2(roundf(x), roundf(y), w, h),c)
 
-func spark(x: float,y: float,c: Color) -> void:
+func spark(x: float,y: float,c: Color,opacity:=1.0) -> void:
+	c.a*=opacity
 	px(x-2,y,5,1,c)
 	px(x,y-2,1,5,c)
-	px(x,y,1,1,Color("fff7cf"))
+	px(x,y,1,1,Color(Color("fff7cf"),opacity))
 
 func _draw() -> void:
 	if g == null:
 		return
 	var t: float = g.clock
 	var x0: float = g.cam_x * Sheets.PX
-	var hall: bool = g.cam_x >= 12650.0 and g.cam_x < 14300.0
+	var hall: bool = g.espelho.here() and not g.bosque.active
 	var tower: bool = g.cam_x >= 17000.0 and g.cam_x < 17600.0
-	var party: bool = carnival
+	var party: bool = carnival and g.manha.on
+	if tubo and tubo.visible and g.restaurado(1) and g.cam_x>10620 and g.cam_x<11550:
+		_valvulas((tubo.position+g.world.position)*Sheets.PX,t)
+	if carnival and not g.bosque.active and (g.cam_x<430 or party):
+		var gate_x:float=(g.world.position.x+(18700.0 if party else 0.0))*Sheets.PX
+		_portao(gate_x,g.world.position.y*Sheets.PX,t)
 	if not g.bosque.active and g.night.visible and not hall and not tower and absf(g.cam_y)<30:
 		var origin: float = g.view_left*Sheets.PX
-		var moon_x: float = origin+fposmod(470.0-g.night.region_rect.position.x+72,960)-72
-		var moon_y: float = g.night.position.y*Sheets.PX+28.0
-		if moon_x>=origin-50 and moon_x<origin+590:
-			Ar.shafts(self,Vector2(moon_x-24,moon_y+8),t,1.5,Color("e7c7ff"))
 		Ar.wind(self,origin,t,1.5,-1,g.cam_x)
 	# Um fio de lâmpadas acompanha a paralaxe, acima da área de ação.
-	if (active and bulbs) or party:
+	if (active and bulbs) or (party and g.cam_x < 18320):
 		var previous := Vector2.ZERO
 		for j in range(-4,29):
 			var x := float(j*20)-fposmod(x0*0.75,20.0)
@@ -153,6 +154,8 @@ func _draw() -> void:
 			var num := j + floori(x0*0.75/20.0)
 			var c: Color = BULBS[posmod(num,4)]
 			var lit := sin(t*2.1+num*0.8)>-0.68
+			if lit and not Settings.mobile_lite:
+				Ar.glow(self,Vector2(x,y+4),Vector2(11,14),Color(c,.32))
 			px(x-1,y,3,3,Color("44223e"))
 			px(x-2,y+3,5,4,c if lit else c.darkened(0.58))
 			if party and posmod(num,4)==0:
@@ -171,6 +174,8 @@ func _draw() -> void:
 				for k in 3:
 					px(x-4-k*2,y+1-k,9+k*4,8+k*2,Color(c,0.06))
 				if active:
+					if not Settings.mobile_lite:
+						Ar.glow(self,Vector2(x,189+(num%3)*12),Vector2(7,17),Color(c,.14))
 					# Reflexos interrompidos pela textura metálica do piso molhado.
 					for k in 4:
 						px(x-3+sin(t*2.0+k)*2,185+(num%3)*12+k*3,7-k,1,Color(c,0.26-0.04*k))
@@ -178,19 +183,10 @@ func _draw() -> void:
 		for j in 9:
 			var x := fposmod(j*135.0+t*6.0-x0*0.38,620.0)-92.0
 			var y := 123.0+float(j%4)*8.0+sin(t+j)*2.0
+			if not Settings.mobile_lite:
+				Ar.glow(self,Vector2(x+33,y),Vector2(77,16),Color("a6caff21"))
 			px(x,y,68,5,Color("b7cdf012"))
 			px(x+13,y-3,39,3,Color("b7cdf00e"))
-	if tower:
-		for j in 4:
-			var x := fposmod(j*164.0-x0*0.25+t*5.0,656.0)-136.0
-			var y := 41.0+sin(t+j)*5.0+(j%3)*8.0
-			var frame := posmod(floori(t*2.0)+j,3)
-			draw_texture_rect_region(PUFF if sugar else DARK,Rect2(roundf(x),roundf(y),124,60),Rect2(frame*124,0,124,60),Color(1.0,1.0,1.0,0.76 if sugar else 0.64))
-			if not sugar:
-				continue
-			spark(x+41,y+22,BULBS[j%4])
-			if sin(t*2.1+j)>0.2:
-				spark(x+76,y+20,Color("fff1bb"))
 	if hall and restored:
 		# As lâmpadas acompanham a parede, inclusive durante o balanço da câmera.
 		for pair in CenaEspelho.GLASS:
@@ -199,6 +195,17 @@ func _draw() -> void:
 			var y: float = g.world.position.y*Sheets.PX
 			if x > g.view_right*Sheets.PX+5 or x+w < g.view_left*Sheets.PX-5:
 				continue
+			if not Settings.mobile_lite:
+				Ar.glow(self,Vector2(x+w*.5,y+24),Vector2(w*.72,12),Color("fff1b642"))
+			# Cantoneiras de latão em degraus e cristal lapidado.
+			for side in [-1,1]:
+				var lip:float=x+2 if side==1 else x+w-3
+				for k in 6:
+					var span:=16-k*2
+					var corner:=lip if side==1 else lip-span+1
+					px(corner,y+40+k*2,span,2,Color("734464"))
+					px(corner,y+40+k*2,span-1,1,Color("ffcf72"))
+				px(lip+side*3-1,y+42,3,4,Color("a0f4fa"))
 			# Faixas de luz cruzam o vidro, sem cobrir o reflexo dos disfarces.
 			var phase := fposmod(t*22+x*0.12,w+65)-40
 			for k in 30:
@@ -221,3 +228,45 @@ func _draw() -> void:
 				spark(x,y,BULBS[j%4])
 			else:
 				px(x,y,2 if sugar or party else 1,2,Color(BULBS[j%4],0.78))
+
+# O portão da volta usa a mesma fachada, com as duas folhas abertas.
+func _portao(x:float,y:float,t:float)->void:
+	for side in [-1,1]:
+		var post:float=x+194.+side*99.
+		for i in 4:
+			var rod:float=post-side*22.*i
+			px(rod-2,y+95,5,72,Color("381d45"))
+			px(rod-1,y+96,3,71,Color("c57852"))
+			px(rod,y+97,1,69,Color("ffe696"))
+			px(rod-2,y+90,5,8,Color("ec9256"))
+			px(rod-1,y+88,3,7,Color("ffdb79"))
+			if i==1 or i==3:spark(rod,y+91,Color("fff4bf"),.8+.18*sin(t+i))
+		for h in [95,148]:
+			var a:float=post if side==-1 else post-68
+			px(a,y+h,70,5,Color("773650"))
+			px(a,y+h,70,2,Color("ffce73"))
+		for j in 3:
+			var cx:float=post-side*(11.+22*j)
+			for k in 11:
+				var dy:float=absf(5.-k)*2.
+				px(cx-5+k,y+111+dy,1,22-2*int(dy),Color("a33968") if k%2 else Color("e65a73"))
+			spark(cx,y+121,BULBS[j],.93)
+
+func _valvulas(origem:Vector2,t:float)->void:
+	for center in [183.,641.]:
+		var x:float=origem.x+center
+		for i in 7:
+			var y:=origem.y+185.+i*107.
+			if y < -50 or y>320:continue
+			px(x-5,y-36,10,72,Color("0e535f"))
+			px(x-4,y-36,7,72,Color("288e94"))
+			px(x-3,y-36,1,72,Color("94e6c7"))
+			var gleam:=roundf(fposmod(t*29.+i*11.,61.))
+			px(x-2,y+29-gleam,3,3,Color("99f9ea"))
+			px(x-1,y+33-gleam,2,1,Color("e6fef2"))
+			for step_y in [-37,32]:
+				var a:float=y+step_y
+				px(x-9,a-1,18,8,Color("482235"))
+				px(x-8,a,16,5,Color("bf7041"))
+				px(x-8,a,16,2,Color("ffe79e"))
+				for j in [-6,5]:px(x+j,a+2,2,2,Color("69364b"))

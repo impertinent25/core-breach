@@ -1,0 +1,51 @@
+# Maria Flor Adventures · Retomada da v074
+
+Esta é a edição portátil do jogo. Leia este arquivo primeiro. O README histórico descreve o início do Parque. O projeto atual inclui dez paradas no Parque e cinco capítulos no Bosque, campanha contínua, visitas livres e troca entre Isis e Maria Flor. A cena inicial é `scenes/main.tscn`. O nome interno `Isis e Maria Flor` preserva o diretório de salvamento. Não o renomeie para acertar a marca.
+
+## Ambiente
+
+O projeto declara Godot 4.8 com GL Compatibility. A referência local usada nos testes é Godot 4.7.2 estável para Windows. Para começar, faça uma cópia de trabalho e abra `project.godot`. O primeiro import gera `.godot`, UIDs e mudanças em metadados. Revise o diff e evite incluir esses arquivos em massa. A janela de referência tem 960 × 540 px e a base lógica é 480 × 270.
+
+Para ensaiar sem tocar nos dados do jogador, use outro perfil do sistema ou um diretório de dados temporário no processo de teste. No PowerShell, em uma sessão exclusiva, troque `godot` pelo caminho do executável se necessário.
+
+```powershell
+$env:APPDATA = Join-Path $env:TEMP ("mfa-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $env:APPDATA | Out-Null
+godot --headless --import --single-threaded-scene --path .
+godot --headless --path . --script res://tests/arcade_v074.gd
+godot --headless --path . --script res://tests/sequencia_v061.gd
+godot --headless --path . --script res://tests/armas_v062.gd
+godot --headless --path . --script res://tests/campanha_v044.gd
+godot --path . --windowed --resolution 960x540
+```
+
+O preset Windows inclui os JSON de runtime e exclui testes e geradores. O arquivo de projeto é suficiente para desenvolver. Certificados de assinatura, dados de jogador, gravações particulares, vídeos promocionais e automações externas de distribuição ficam fora desta cópia.
+
+## Onde trabalhar
+
+- `scripts/game.gd` coordena a partida. `scripts/bosque.gd` contém os capítulos e Lume. `scripts/telas.gd`, `viagem.gd` e `hud.gd` tratam a navegação, o mapa e os avisos.
+- `scripts/sequencia.gd`, `player.gd`, `golpes_flor.gd` e `impacto72.gd` tratam golpes e impacto. Valide o golpe em vazio, a interrupção, os dois lados e os grupos antes de mexer em dano ou contagem de acertos.
+- `scripts/movimento71.gd` e `gestos73.gd` tratam a continuidade da animação e as expressões. Preserve a leitura dos pés nas plataformas e da mão em cada arma.
+- Na campanha, a visita avulsa a qualquer uma das 15 fases deve preservar o progresso. No celular, restaurar a interface de toque quando o último controle sair. No PC, a janela minimizada deve pausar o jogo.
+
+## Diferença de som da edição portátil
+
+A lógica v074 dos seis eventos de contato foi mantida, com a alternância, as exceções da série de dez, o ajuste de ganho por evento e a preferência por efeitos externos. Os seis recortes da edição particular não têm licença de redistribuição confirmada. Foram substituídos na fonte por recursos já presentes na base pública do projeto. O áudio resultante difere da edição particular.
+
+| Evento | Arquivo em `assets/audio/` |
+|---|---|
+| Socos alternados | soco1.wav e soco2.wav |
+| Chute | chute1.wav |
+| Bote da Flor | mordida1.wav |
+| Giro da Flor | vento1.wav |
+| Jato comum | bolha1.wav |
+
+O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco portátil, além dos disparos de ataque. A lógica de busca de arquivos opcionais locais não autoriza a inclusão de vozes privadas ou de pacotes recebidos sem licença. Mantenha as pastas de efeitos adicionais fora do Git.
+
+## Próxima revisão
+
+Confira primeiro as mudanças pedidas pelo autor. Não tome resultados automatizados por validação de uso infantil, fluidez de uma campanha inteira ou aprovação em aparelho físico. O verificador opcional de atualizações consulta o canal do projeto e a distribuição exige uma versão própria, além de autorização. Não publique builds nem credenciais por meio desta cópia.
+
+## Observação sobre a importação no Windows
+
+Em duas tentativas de importação inicial, o binário local do Godot 4.7.2 retornou erro nativo. A segunda gerou os 759 recursos e os respectivos metadados antes do erro de saída. Em caso de falha, confira os avisos e repita a importação acima antes dos testes. No ambiente verificado, o editor 4.7.2 descarta três propriedades de compressão e mipmap em 231 metadados de textura. A fonte conserva os parâmetros originais do Git. Não é preciso copiar o cache de outro computador.
