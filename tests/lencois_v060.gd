@@ -20,6 +20,9 @@ func check(ok:bool,label:String)->void:
 
 func prepare(slot:int,wolf:bool)->Dictionary:
 	b.enter(0)
+	# As moedas do caminho dariam vida extra no meio das medições de pouso.
+	for d in g.coins:d.node.queue_free()
+	g.coins.clear()
 	b.pair=slot/3
 	b.wave_i=b.pair*2
 	b.checkpoint=b.gaps[b.pair].x-54.

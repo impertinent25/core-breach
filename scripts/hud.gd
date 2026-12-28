@@ -96,6 +96,23 @@ const REMAP := [["attack", "GOLPE MÉDIO"], ["strong", "GOLPE FORTE"], ["jump", 
 
 var save_result := ""
 var menu_i: int = 0
+## Durante a partida a pausa começa curta, só com o que uma criança usa. "Mais opções" abre o resto.
+var menu_more := false
+const MORE := -1
+const SIMPLE := [0, 1, 2, 9, MORE]
+
+func _simple() -> bool:
+	return game.mode != 0 and not menu_more
+
+## Linhas que aparecem agora, na ordem da tela.
+func _shown() -> Array[int]:
+	var list: Array[int] = []
+	list.assign(SIMPLE if _simple() else range(_rows()))
+	return list
+
+func _step_row(step: int) -> void:
+	var list := _shown()
+	menu_i = list[posmod(maxi(list.find(menu_i), 0) + step, list.size())]
 ## Linhas da pausa no quadro atual, para o mouse: [retângulo, índice em MENU].
 var menu_hot: Array = []
 var remap_i: int = -1
@@ -106,6 +123,7 @@ func open_menu() -> void:
 	save_result = ""
 	menu_hot.clear()
 	menu_i = 0
+	menu_more = false
 	remap_i = -1
 	queue_redraw()
 
@@ -216,10 +234,10 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause") or event.is_action_pressed("special") or event.is_action_pressed("strong"):
 		_close_menu()
 	elif pressed(event, "move_up"):
-		menu_i = posmod(menu_i - 1, _rows())
+		_step_row(-1)
 		game.audio.sfx("menu", 0.0)
 	elif pressed(event, "move_down"):
-		menu_i = posmod(menu_i + 1, _rows())
+		_step_row(1)
 		game.audio.sfx("menu", 0.0)
 	elif pressed(event, "move_left"):
 		_turn(-1)
@@ -236,6 +254,11 @@ func _video_row()->int:
 	return _rows()-2 if game.mode==0 else _rows()-1
 
 func _menu_ok() -> void:
+	if menu_i == MORE:
+		menu_more = true
+		menu_i = 0
+		game.audio.sfx("menu", 0.0)
+		return
 	if menu_i==_video_row():
 		game.video.open()
 		return
@@ -353,14 +376,18 @@ func _draw_menu() -> void:
 	Moldura.heading(self,18,heading)
 	var y:=41.0
 	var touch_only:=touch_hints() and Input.get_connected_joypads().is_empty()
-	for i in _rows():
+	var simple:=_simple()
+	if simple:y+=14
+	for i: int in _shown():
 		if touch_only and i in [4,5]:
 			continue
 		var on:=i==menu_i
-		var big:=i==0 or (i==8 and not title)
-		if i in [1,4,8]:
+		var big:=simple or i==0 or (i==8 and not title)
+		if simple:
+			y+=7
+		elif i in [1,4,8]:
 			y+=2
-		var row:=Rect2(121,y,238,17 if big else (14 if title and _rows()>10 else 15))
+		var row:=Rect2(121,y,238,(23 if simple else 17) if big else (14 if title and _rows()>10 else 15))
 		if touch_only:
 			row.size.y+=3
 		menu_hot.append([row,i])
@@ -373,9 +400,11 @@ func _draw_menu() -> void:
 				draw_rect(Rect2(129+n,mid+n-3,1,7-n*2),GOLD)
 		elif i%2==1:
 			draw_rect(Rect2(126,y,228,row.size.y),Color("FFFFFF0B"))
-		var text:=_sentence(MENU[i]) if i<MENU.size() else ""
+		var text:=_sentence(MENU[i]) if i>=0 and i<MENU.size() else ""
 		var state:=""
-		if i==_video_row():
+		if i==MORE:
+			text="Mais opções"
+		elif i==_video_row():
 			text="Tela e resolução"
 			state="Ajustar" if touch_hints() else "F11"
 		elif title and i==0:

@@ -61,6 +61,7 @@ func run() -> void:
 	g._begin_play()
 	paused = true
 	g.hud.open_menu()
+	g.hud.menu_more = true      # salvar fica atrás de "Mais opções"
 	await wait_view()
 	for spot in g.hud.menu_hot:
 		if g.hud.MENU[spot[1]] == "SALVAR JOGO":
