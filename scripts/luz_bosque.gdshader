@@ -25,6 +25,11 @@ void fragment() {
 		vec3 light = normalize(vec3(clamp((lua-pos.x)/155.,-1.,1.),.72,.6));
 		float diffuse = max(0.,dot(normal,light));
 		float shine = pow(max(0.,dot(normal,normalize(light+vec3(0.,0.,1.)))),12.)*(1.-nra.b);
+		if (tree) {
+			// Luz em degraus, como o resto do jogo: três tons de luar e brilho sem degradê.
+			diffuse = floor(diffuse*3.+.5)/3.;
+			shine = step(.42,shine)*.55;
+		}
 		base.rgb *= (.76+.37*diffuse)*(.48+.52*nra.a);
 		base.rgb += vec3(.56,.74,1.)*(.24*shine+.022*diffuse);
 		if (floor_tile) {
@@ -40,9 +45,9 @@ void fragment() {
 		}
 		if (tree) {
 			base.rgb *= vec3(.98,.91,1.03);
-			base.rgb += vec3(.10,.06,.15)*smoothstep(.67,.98,normal.y)*(1.-smoothstep(.32,.53,uv.y));
+			base.rgb += vec3(.10,.06,.15)*step(.8,normal.y)*(1.-step(.44,uv.y));
 			vec2 dist = (fract(uv*vec2(3.,1.))-vec2(.745,.55))*vec2(4.9,6.2);
-			base.rgb += vec3(.36,.124,.037)*max(0.,1.-length(dist))*(.8+.12*sin(relogio*3.+pos.x*.08));
+			base.rgb += vec3(.36,.124,.037)*floor(max(0.,1.-length(dist))*4.)/4.*(.8+.12*sin(relogio*3.+pos.x*.08));
 		}
 	}
 	if (size==vec2(1280.,690.)) {
