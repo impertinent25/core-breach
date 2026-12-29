@@ -36,7 +36,11 @@ var speed: float = 80.0
 var depth_speed: float = 54.0
 var invuln: float = 0.0
 var state_t: float = 0.0
-var flash: float = 0.0
+var flash: float = 0.0:
+	set(v):
+		if v > flash:
+			_apanhou()
+		flash = v
 var jolt: float = 0.0
 var stun_t: float = 0.0
 var juggle: int = 0
@@ -283,6 +287,13 @@ func sync_view() -> void:
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART
+	_pintar_clarao()
+
+## Um golpe acabou de acender "flash". Os inimigos respondem com a piscada e o amassado.
+func _apanhou() -> void:
+	pass
+
+func _pintar_clarao() -> void:
 	mat.set_shader_parameter("flash", 0.22 if flash > 0.0 else 0.0)
 
 # --- espaço ------------------------------------------------------------

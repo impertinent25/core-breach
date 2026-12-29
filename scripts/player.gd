@@ -313,6 +313,8 @@ func attack_active() -> bool:
 func sync_view() -> void:
 	super.sync_view()
 	preload("res://scripts/poses62.gd").apply(self)
+	if state == State.ATTACK and seat == 0.0 and not is_special():
+		body.position += _inclinado() * Sheets.ART
 	if _scarf:
 		_scarf.visible=is_flor()
 		if _scarf.visible: _scarf.queue_redraw()
@@ -330,6 +332,19 @@ func sync_view() -> void:
 	back.show_behind_parent = int(at[3]) == 0
 	var ox := float(_info["ox"]) + float(at[0])
 	back.position = Vector2(float(_info["w"]) - ox if body.flip_h else ox, float(_info["oy"]) + float(at[1])).round()
+
+## O corpo recua no preparo e cai para a frente no contato, em pixels inteiros da folha.
+func _inclinado() -> Vector2:
+	var de := int(move.get("from", 99))
+	var ate := int(move.get("to", 0))
+	if de > ate:
+		return Vector2.ZERO
+	var f := frame_index()
+	if f < de:
+		return Vector2(-facing, 0)
+	if f <= ate:
+		return Vector2(facing * (2 if move.get("heavy", false) else 1), 1)
+	return Vector2(facing, 0) if f == ate + 1 else Vector2.ZERO
 
 func is_flor() -> bool:
 	return sheet in ["flor", "loba"]
@@ -1039,6 +1054,15 @@ func _branch(path: Array, index: int, gear: String="") -> void:
 	var src := Armas.get_move(arsenal,id) if gear=="" and fancy() and not Chutes.DATA.has(id) else _named(id)
 	start_move(src.merged({"path":path,"index":index,"gear":gear}))
 
+## Quanto do passo do golpe cabe neste quadro: começa perto do dobro e freia até quase zero.
+## A soma na janela é a mesma da velocidade constante, então a distância total não muda.
+func arranque(delta: float, de: int = 0) -> float:
+	var passo := delta * anim_rate
+	var quadro := passo * float(_info["anims"][anim]["fps"])
+	var ini := maxi(ceili(de / quadro - 0.001), 1)
+	var n := ceili((int(move["to"]) + 1) / quadro - 0.001) - ini
+	return 2.0 * clampi(n - roundi(anim_t / passo) + ini, 0, n) / (n + 1.0)
+
 func _tick_attack(delta: float, dir: Vector2) -> void:
 	var f := frame_index()
 	if move.get("pound", false):
@@ -1085,7 +1109,7 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 		_tick_special(delta, dir, f)
 	elif f >= int(move.get("lunge", 0)) and f <= int(move["to"]):
 		# No carrinho o avanço perde força aos poucos.
-		var st := float(move["step"]) * (1.0 - 0.14 * f if anim == "dash" else 1.0)
+		var st := float(move["step"]) * (1.0 - 0.14 * f if anim == "dash" else arranque(delta, int(move.get("lunge", 0))))
 		world_x += facing * st * delta
 	if move.has("fire") and not fired and f >= int(move["fire"]):
 		fired = true

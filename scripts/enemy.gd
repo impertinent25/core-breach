@@ -77,6 +77,13 @@ var winding: bool = false
 var _wound: bool = false
 var _pop: float = 0.0
 var _squash: float = 0.0
+## Resposta ao golpe: branco por 3 quadros, vermelho claro por 4 e só pisca de novo depois da espera.
+## A espera limita a menos de 3 clarões por segundo, mesmo na série rápida.
+const BRANCO := Color("fffdf5")
+const VERMELHO := Color("ff6b6b")
+const ESPERA := 0.34
+var _clarao: float = INF
+var _baque: float = 0.0
 var slot: float = 0.0
 var wander: float = 0.0
 var walk_v: Vector2 = Vector2.ZERO
@@ -210,6 +217,21 @@ func sync_view() -> void:
 		bubble_node.frame = int(state_t * 5.0) % 2
 
 # --- dano --------------------------------------------------------------
+
+func _apanhou() -> void:
+	_baque = 5.5 / 60.0
+	if _clarao >= ESPERA:
+		_clarao = 0.0
+
+## Avança também na pausa do impacto, para a piscada durar o mesmo em golpe leve e pesado.
+func piscar(delta: float) -> void:
+	_clarao += delta
+	_pintar_clarao()
+
+func _pintar_clarao() -> void:
+	var branco := _clarao < 2.5 / 60.0
+	mat.set_shader_parameter("flash_color", BRANCO if branco else VERMELHO)
+	mat.set_shader_parameter("flash", 0.5 if branco else (0.3 if _clarao < 6.5 / 60.0 else 0.0))
 
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
 	if exposed and damage>0:
@@ -393,15 +415,21 @@ func _shape(delta: float) -> void:
 	elif _squash > 0.0:
 		_squash -= delta
 		want = Vector2(1.08, 0.9)
+	var baque := _baque > 0.0
+	if baque:
+		# O golpe espreme o corpo por 2 quadros e o achata por 4, antes de voltar.
+		_baque -= delta
+		want = Vector2(0.86, 1.16) if _baque > 3.0 / 60.0 else Vector2(1.16, 0.85)
 	if state == State.OUTRO:
 		want = Vector2.ONE
-	if titan:
+	if titan or (baque and info.get("boss", false)):
 		# O atlas já inclina o corpo. Limitar a deformação adicional mantém
 		# o encaixe com a estrutura rígida no fundo.
 		want=Vector2.ONE.lerp(want,0.35)
 	stretch = stretch.lerp(want, minf(1.0, delta * 20.0))
 
 func tick(delta: float, target: Player) -> void:
+	piscar(delta)
 	if info.get("still", false):
 		anim_t += delta
 		state_t += delta

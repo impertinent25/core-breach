@@ -68,7 +68,7 @@ static func attack(p:Player,dir:Vector2,delta:float)->void:
 	var id:String=m.get("flor_id","")
 	var f:=p.frame_index()
 	if p.height<=0 and f<=int(m.to):
-		p.world_x+=p.facing*float(m.step)*delta
+		p.world_x+=p.facing*float(m.step)*p.arranque(delta)*delta
 	if m.has("fire") and not p.fired and f>=int(m.fire):
 		p.fired=true
 		p.toy_fired.emit(p.toy_in_use)

@@ -47,7 +47,7 @@ func _next(p: Player) -> void:
 	move.dmg=1 if index<10 else 3
 	move.knock=35.0 if index<10 else 164.0
 	move.lift=0.0 if index<6 else (220.0 if index==6 else 87.0)
-	move.step=17.0 if index<6 else 0.0
+	move.step=34.0 if index<6 else (17.0 if index<10 else 0.0)
 	move.z_tol=12.0
 	if index>=7:
 		move.top=38.
@@ -57,6 +57,15 @@ func _next(p: Player) -> void:
 	p.buf=""
 	p.start_move(move)
 	remaining=WINDOW
+
+## O passo da série para antes de quem está na frente, sem atravessar.
+func conter(g,antes:float)->void:
+	var p:Player=g.player
+	if index==0 or weapon!="soco" or p.state!=Actor.State.ATTACK:return
+	for e:Enemy in g.enemies:
+		var folga:=(e.world_x-antes)*p.facing
+		if e.dead or folga<=0. or absf(e.world_z-p.world_z)>12.:continue
+		p.world_x=antes+p.facing*minf((p.world_x-antes)*p.facing,maxf(0.,folga-e.half_width-6.))
 
 func confirm(g, e:Enemy, contact:Vector2) -> void:
 	var p:Player=g.player
@@ -101,6 +110,8 @@ func tick(p:Player,dt:float,dir:Vector2)->bool:
 			p.vy=0.
 			p.vel=Vector2.ZERO
 			p.landed.emit(p)
+	if weapon=="soco" and f<=int(p.move.to):
+		p.world_x+=p.facing*float(p.move.step)*p.arranque(dt)*dt
 	if p.anim_done():
 		if p.height>0.:p.set_state(Actor.State.JUMP,"jump")
 		else:p.set_state(Actor.State.IDLE,"idle")

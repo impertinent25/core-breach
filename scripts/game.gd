@@ -1395,6 +1395,8 @@ func _idle_all(delta: float) -> void:
 func _tick_play(delta: float, pad: Dictionary) -> void:
 	if hitstop > 0.0:
 		hitstop -= delta
+		for e in enemies:
+			e.piscar(delta)
 		# Não perde o botão apertado durante a pausa do impacto.
 		_strong_down = pad.get("strong",false)
 		_strong_up = pad.get("strong_released",false)
@@ -1443,6 +1445,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		Terrain.carry(player)
 		start_foot = Vector2(player.world_x, player.world_z)
 		player.tick(delta, pad)
+		player.serie.conter(self, start_foot.x)
 		player.world_x = clampf(player.world_x, cam_x + 16.0, cam_x + VIEW_W - 16.0)
 		Terrain.settle(player, start_foot.x, start_foot.y)
 		if player.gone:
@@ -1826,6 +1829,8 @@ func _player_hits(e: Enemy) -> void:
 		if tipo=="isis" and (m.get("arma_serie","soco")!="soco" or player.armed() or m.has("charged")):
 			tipo="arma"
 		Resposta.contato(self,e,Vector2(x,y),player.facing,Resposta.peso(m),tipo,m.get("serie",0)!=10)
+		# Só o golpe pesado ou final balança a câmera. O chefe já tem o seu sinal.
+		if Resposta.peso(m)>=3 and not e.info.get("boss",false):shake=maxf(shake,3.0)
 	else:
 		hitstop=pausa_anterior
 		shake=tremor_anterior
@@ -2770,8 +2775,11 @@ func _update_camera(delta: float) -> void:
 	if absf(cam_y - up) < 0.3:
 		cam_y = up
 	shake = maxf(shake - delta * 14.0, 0.0)
-	# O tremor é curto e só mexe para baixo, para nunca mostrar a borda do cenário.
-	var jolt := Vector2(0.0, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
+	# O tremor é curto. Na vertical só mexe para baixo e nas pontas do percurso não vai
+	# para o lado de fora, para nunca mostrar a borda do cenário.
+	var lado := 1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0
+	var jolt := Vector2(roundf(shake) * lado, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
+	jolt.x = clampf(jolt.x, minf(cam_x - Stage.WIDTH + VIEW_W, 0.0), maxf(cam_x, 0.0))
 	if Settings.still_camera:
 		jolt = Vector2.ZERO
 	refresh_framing()
