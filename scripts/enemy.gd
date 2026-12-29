@@ -77,12 +77,15 @@ var winding: bool = false
 var _wound: bool = false
 var _pop: float = 0.0
 var _squash: float = 0.0
-## Resposta ao golpe: branco por 3 quadros, vermelho claro por 4 e só pisca de novo depois da espera.
-## A espera limita a menos de 3 clarões por segundo, mesmo na série rápida.
+## Resposta ao golpe: branco por 3 quadros e vermelho claro por 4, no máximo 3 vezes por segundo.
+## O golpe leve espera ESPERA e usa só 2 das 3 vagas; a terceira fica para o golpe forte.
 const BRANCO := Color("fffdf5")
 const VERMELHO := Color("ff6b6b")
-const ESPERA := 0.34
+const ESPERA := 0.5
+## Golpe pesado avulso ou final da série. Quem bate liga antes de take_hit.
+var forte := false
 var _clarao: float = INF
+var _piscadas: Array[float] = []
 var _baque: float = 0.0
 var slot: float = 0.0
 var wander: float = 0.0
@@ -220,12 +223,18 @@ func sync_view() -> void:
 
 func _apanhou() -> void:
 	_baque = 5.5 / 60.0
-	if _clarao >= ESPERA:
+	if _piscadas.size() < 3 if forte else (_clarao >= ESPERA and _piscadas.size() < 2):
 		_clarao = 0.0
+		_piscadas.append(0.0)
 
 ## Avança também na pausa do impacto, para a piscada durar o mesmo em golpe leve e pesado.
 func piscar(delta: float) -> void:
 	_clarao += delta
+	for i in _piscadas.size():
+		_piscadas[i] += delta
+	# Folga de um quadro: a janela de um segundo nunca pega quatro.
+	while not _piscadas.is_empty() and _piscadas[0] > 1.01:
+		_piscadas.pop_front()
 	_pintar_clarao()
 
 func _pintar_clarao() -> void:

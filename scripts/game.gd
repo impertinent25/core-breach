@@ -1819,7 +1819,10 @@ func _player_hits(e: Enemy) -> void:
 		m = m.duplicate()
 		if not m.has("serie") or m.serie in [3,6,10]:m["dmg"] += Colecao.power("lapis",point)
 	var hp_before := e.hp
+	# Dentro da série, só o décimo golpe tem a piscada garantida.
+	e.forte = Resposta.peso(m)>=3 and m.get("serie",10)==10
 	e.take_hit(player.world_x, coracao.judge(e, _move_kind(m), espelho.judge(e, _move_kind(m), m["dmg"])), m["knock"], m["lift"], m.get("kill", ""))
+	e.forte = false
 	var first_fx := fx.size()
 	var corte:=GameAudio.corte_de_contato(m) if e.hp<hp_before else GameAudio.Corte.PADRAO
 	_impact(x, y, e.z_index, heavy, m["sound"],corte)
