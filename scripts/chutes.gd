@@ -49,6 +49,9 @@ static func golpes_valid(data: Variant) -> bool:
 	if not data is Dictionary or not data.get("anims") is Dictionary or not data.get("costas") is Array:return false
 	for key in GRADE:
 		if data.get(key)!=GRADE[key]:return false
+	if data.costas.size()>GRADE.cols*GRADE.rows:return false
+	for point in data.costas:
+		if point!=null and (not point is Array or point.size()!=4):return false
 	for key in data.anims:
 		var a:Variant=data.anims[key]
 		var antes:Variant=(info() if DATA.has(key) else Sheets.meta("isis")).get("anims",{}).get(key)
@@ -81,11 +84,16 @@ static func borrao(p: Player) -> int:
 static func skin() -> String:
 	return "classica" if Sheets.dressed.is_empty() else Sheets.dressed
 
+## Folha dos golpes novos da roupa atual; vazio quando ela não tem.
+static func golpes_png() -> String:
+	var path := GOLPES+skin()+".png"
+	return path if Settings.poses_novas and ResourceLoader.exists(path) else ""
+
 ## Qual folha desenha esta animação agora.
 static func folha(actor: Actor, anim: String) -> Dictionary:
 	var m := actor.move
 	if Settings.poses_novas and actor.state==Actor.State.ATTACK and m.get("arma_serie","")=="soco" and m.get("anim","")==anim and actor.grow==1.0:
-		if golpes_info().get("anims",{}).has(anim) and ResourceLoader.exists(GOLPES+skin()+".png"):return golpes
+		if golpes_info().get("anims",{}).has(anim) and not golpes_png().is_empty():return golpes
 	return info() if DATA.has(anim) and not info().is_empty() else Sheets.meta("isis")
 
 # A textura principal e sua máscara precisam continuar vivas enquanto o

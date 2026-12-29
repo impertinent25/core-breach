@@ -13,13 +13,16 @@ var game
 # Só enfileiramos as imagens que serão usadas neste perfil. Em recargas a
 # ponte de cena já mantém as texturas quentes e nada é enfileirado.
 var abertura:=PackedStringArray()
+## Os golpes só entram em cena no primeiro soco: até lá, quem segura a folha é este nó.
+var golpes:Texture2D
 
 func _preparar_isis()->void:
 	var corpo:=Sheets.DIR+"isis.png"
 	if not Sheets.dressed.is_empty():
 		var roupa:=Sheets.dress_path("isis",Sheets.dressed)
 		if ResourceLoader.exists(roupa):corpo=roupa
-	for caminho:String in [corpo,Sheets.DIR+"isis_pecas.png"]:
+	for caminho:String in [corpo,Sheets.DIR+"isis_pecas.png",Player.Chutes.golpes_png()]:
+		if caminho.is_empty():continue
 		if ResourceLoader.has_cached(caminho):continue
 		if ResourceLoader.load_threaded_request(caminho,"Texture2D")==OK:
 			abertura.append(caminho)
@@ -29,6 +32,7 @@ func receber_isis()->Array[Texture2D]:
 	for caminho:String in abertura:
 		var tex:=ResourceLoader.load_threaded_get(caminho) as Texture2D
 		if tex!=null:folhas.append(tex)
+		if caminho==Player.Chutes.golpes_png():golpes=tex
 	abertura.clear()
 	return folhas
 
@@ -88,6 +92,7 @@ func _ponte_de_cena()->void:
 		paths.append(Sheets.DIR+file+".png")
 	if not Sheets.dressed.is_empty():
 		paths.append(Sheets.dress_path("isis",Sheets.dressed))
+	if not Player.Chutes.golpes_png().is_empty():paths.append(Player.Chutes.golpes_png())
 	var texturas:Array[Texture2D]=[]
 	for path:String in paths:
 		var tex:=ResourceLoader.get_cached_ref(path) as Texture2D
