@@ -115,8 +115,10 @@ func step(b,p:Player,dt:float,fighting:=false)->void:
 	var landed:=_air and p.height<=0.0
 	if p.height>6.0:_air=true
 	elif p.height<=0.0:_air=false
-	var hit:=p.attack_active() and not _swing
-	_swing=p.attack_active()
+	# Qualquer golpe vale, também o jato e o arremesso, que não têm quadro de contato.
+	var acting:=p.state==Actor.State.ATTACK
+	var hit:=acting and not _swing
+	_swing=acting
 	match s.kind:
 		"vagalume":
 			for i in s.need:
