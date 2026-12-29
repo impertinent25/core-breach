@@ -59,11 +59,14 @@ O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco po
 
 ## Fluidez dos golpes v077 (28/12)
 
-- Inimigo que apanha (`scripts/enemy.gd`): `_apanhou` é chamado quando `flash` sobe. Pisca branco por 3 quadros e vermelho claro por 4, com espera de 0,34 s (`ESPERA`) para nunca passar de 3 clarões por segundo. `flash` segue positivo em todo contato; o que aparece na tela é `_clarao`. `_baque` espreme e achata o corpo; chefe e titã ficam em 35%.
+- Inimigo que apanha (`scripts/enemy.gd`): `_apanhou` é chamado quando `flash` sobe. Pisca branco por 3 quadros e vermelho claro por 4, no máximo 3 vezes por segundo. O golpe leve espera 0,5 s (`ESPERA`) e usa só 2 das 3 vagas; a terceira fica para `forte` (golpe pesado avulso ou o décimo da série), que assim pisca sempre no fim da série. `flash` segue positivo em todo contato; o que aparece na tela é `_clarao`. `_baque` espreme e achata o corpo; chefe e titã ficam em 35%.
 - `scripts/impacto72.gd`: anel que só afina (`_anel`) e lascas em leque (`_leque`), no mesmo nó da faísca.
 - `Player.arranque` reparte o passo do golpe: começa rápido e freia, com a mesma distância total. A série de socos anda mais (`sequencia.gd`) e `conter` a segura antes do alvo. `Player._inclinado` desloca o desenho em pixels inteiros, só em ATTACK.
 - Tremor de até 3 px com lado, só em golpe pesado ou final e nunca em chefe. No Bosque a câmera é outra e não treme.
-- Rastros em `assets/combo_v077/`, gerados por `python tools/estudio/combo_v077.py PASTA_NOVA`. A v010 fica como referência; os chutes 6 a 10 da série ainda usam `assets/chutes/tracos.png`.
+- Rastros em `assets/combo_v077/`, gerados por `python tools/estudio/combo_v077.py PASTA_NOVA`. A v010 fica como referência. Os chutes usam `assets/chutes_v077/tracos.png`, gerado por `python tools/estudio/chute_v077.py PASTA_NOVA`; `assets/chutes/tracos.png` é o antigo.
+- Poses extremas da série de socos em `assets/golpes_v077/` (só a roupa clássica por enquanto). `Chutes.folha` escolhe a folha de cada animação: se a roupa não tem PNG ali, vale o desenho de antes. Para uma roupa nova basta pôr o PNG com o nome de `Sheets.dressed`. O JSON tem de manter `n` e `fps` da folha antiga, porque a janela de dano lê esse relógio; o quadro `borrao` só pode aparecer uma vez no `seq`. `Settings.poses_novas=false` desliga tudo.
+- Com a folha nova, `conter` para a Isis 18 unidades antes do alvo (6 nas outras roupas) e ela é desenhada na frente do inimigo da mesma linha.
+- Vídeo de comparação: `tests/filme_v077.gd` (modo `--write-movie`), que também roda em versões antigas.
 - Teste: `tests/fluidez_v077.gd`.
 ## Próxima revisão
 

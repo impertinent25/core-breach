@@ -94,7 +94,27 @@ func run()->void:
 	var pior:=0
 	for a in piscadas:
 		pior=maxi(pior,piscadas.filter(func(b):return b>=a and b<a+60).size())
-	check(piscadas.size()>=6 and pior<=3,"no máximo 3 clarões por segundo: "+str(piscadas))
+	check(piscadas.size()>=5 and pior<=2,"golpe leve deixa uma vaga por segundo: "+str(piscadas))
+
+	# Séries emendadas em vários ritmos: o décimo golpe pisca sempre e o teto continua valendo.
+	for ritmo in [8,10,11,14,19]:
+		e=alvo()
+		e.hp=900
+		piscadas.clear()
+		for n in ritmo*30:
+			if n%ritmo==0:
+				var passo:int=n/ritmo%10+1
+				p.start_move(p._named("m1").merged({"serie":passo,"arma_serie":"soco","dmg":1,"lift":0.},true))
+				g._player_hits(e)
+				check(not e.forte,"aviso de golpe forte não sobra")
+				if e._clarao==0.:piscadas.append(n)
+				if passo==10:check(e._clarao==0.,"final pisca no ritmo %d"%ritmo)
+			e.tick(DT,p)
+		pior=0
+		for a in piscadas:
+			pior=maxi(pior,piscadas.filter(func(b):return b>=a and b<=a+60).size())
+		check(pior<=3,"teto no ritmo %d: %s"%[ritmo,piscadas])
+	p.serie.clear()
 
 	# Mesma distância total da velocidade constante, com o começo mais rápido.
 	for id in ["m1","m3"]:
@@ -115,15 +135,20 @@ func run()->void:
 
 	# A série de socos não atravessa quem está na frente.
 	for outro in g.enemies:outro.world_z=50.
-	e=alvo()
-	e.world_x=p.world_x+e.half_width+8.
-	var partida:=p.world_x
-	p.serie.begin(p)
-	for n in 12:
-		var x:=p.world_x
-		p.tick(DT,{"dir":Vector2.ZERO})
-		p.serie.conter(g,x)
-	check(p.world_x<=e.world_x-e.half_width-6.+.01 and p.world_x>partida+1.,"passo contido")
+	for caso in [[true,18.],[false,6.]]:
+		Settings.poses_novas=caso[0]
+		e=alvo()
+		e.world_x=p.world_x+e.half_width+caso[1]+2.
+		var partida:=p.world_x
+		p.set_state(Actor.State.IDLE,"idle")
+		p.serie.begin(p)
+		for n in 12:
+			var x:=p.world_x
+			p.tick(DT,{"dir":Vector2.ZERO})
+			p.serie.conter(g,x)
+		check(absf(e.world_x-e.half_width-caso[1]-p.world_x)<.01 and p.world_x>partida+1.,"passo contido %s"%[caso])
+		e.world_z=50.
+	Settings.poses_novas=true
 
 	# Inclinação do corpo só durante o golpe.
 	p.set_state(Actor.State.IDLE,"idle")
@@ -135,11 +160,59 @@ func run()->void:
 	check(p.body.position.is_equal_approx(pivo+Vector2(-1,0)*Sheets.ART),"recuo no preparo, só no golpe")
 	p.hold_frame(1)
 	check(p._inclinado()==Vector2(1,1),"avanço no contato")
+	poses()
 	g.queue_free()
 	await process_frame
 	await process_frame
 	print("FLUIDEZ77 ",checks," falhas ",errors)
 	quit(int(errors>0))
+
+## Os dez golpes, do primeiro toque ao último, pela entrada normal da série.
+func poses()->void:
+	var K:=Player.Chutes
+	check(not K.golpes_info().is_empty(),"atlas novo aceito")
+	check(not K.golpes_valid({}) and not K.golpes_valid(K.info()),"atlas errado recusado")
+	for caso in [["",true],["bailarina",true],["",false]]:
+		var novo:bool=caso[0]=="" and caso[1]
+		Settings.poses_novas=caso[1]
+		p.wear_outfit(caso[0])
+		for e in g.enemies:e.world_z=50.
+		p.world_z=10.
+		p.height=0.
+		p.set_state(Actor.State.IDLE,"idle")
+		p.serie.begin(p)
+		var vistos:={}
+		for passo in 10:
+			var id:String=p.anim
+			vistos[id]=true
+			var de:int=K.golpes.anims[id].seq.min()
+			var ate:int=K.golpes.anims[id].seq.max()
+			var borrao:=0
+			while p.state==Actor.State.ATTACK and p.anim==id and not p.anim_done():
+				p.sync_view()
+				var arquivo:String=p.body.texture.resource_path
+				if novo:
+					check(arquivo==K.GOLPES+"classica.png" and p.body.hframes==6 and p.body.vframes==6,id+" folha nova")
+					check(p.body.frame>=de and p.body.frame<=ate,id+" quadro %d"%p.body.frame)
+					if p.body.frame==K.golpes.anims[id].quadros.get("borrao",-1):borrao+=1
+					var contato:bool=p.body.frame==K.golpes.anims[id].quadros.contato
+					check(contato==p.attack_active(),id+" contato na janela de dano")
+				else:
+					check(not arquivo.begins_with(K.GOLPES),id+" folha antiga")
+				p.anim_t+=DT
+			check(borrao<=3,id+" borrão de no máximo um passo: %d"%borrao)
+			if passo<9:p.serie._next(p)
+		check(vistos.size()==10,"dez golpes")
+		p.set_state(Actor.State.IDLE,"idle")
+		p.sync_view()
+		check(p.body.hframes==16 and p.body.texture==Sheets.texture("isis"),"volta à folha principal")
+	# Troca de roupa no meio do golpe não deixa a folha errada.
+	Settings.poses_novas=true
+	p.serie.begin(p)
+	p.wear_outfit("bailarina")
+	check(p.body.texture==Sheets.texture("isis") and p.body.hframes==16,"troca de roupa no golpe")
+	p.wear_outfit("")
+	check(p.body.texture==Sheets.texture("isis"),"volta à roupa de sempre")
 
 func faiscas()->int:
 	return g.world.get_children().filter(func(c):return c.get_script()==R.Efeito).size()
