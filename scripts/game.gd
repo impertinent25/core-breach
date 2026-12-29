@@ -1865,7 +1865,11 @@ func _player_hits(e: Enemy) -> void:
 			itens_fx.rarity.contact(e,m.charged)
 	else:
 		_replace_visuals(first_fx)
-		itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy,false,contact)
+		if e.hp<hp_before and m.get("serie",0)!=10 and player.ponto_de_contato(e).is_finite():
+			# O anel já marca o punho: a estrela por cima dele virava uma roda e tampava o golpe.
+			itens_fx.rarity.contact(e,itens_fx.combo_kind())
+		else:
+			itens_fx.contact(e,itens_fx.combo_kind(),player.world_x,e.hp<hp_before or e.fake,heavy,false,contact)
 		if e.hp<hp_before:
 			player.serie.confirm(self,e,Vector2(x,y))
 			dupla.confirmed(e)
