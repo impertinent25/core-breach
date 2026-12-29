@@ -293,12 +293,12 @@ def chips_to_png(folder):
     atlas=np.zeros((4096,width,4),np.uint8)
     x,y,band=1,1,0
     for h,w,k,i,dx,dy,pixels in sorted(parts,key=lambda a:-a[0]):
-        if x+w>=width:x,y,band=1,y+band+2,0
+        if x+w>=width:x,y,band=1,y+band+1,0
         band=max(h,band)
         atlas[y:y+h,x:x+w]=pixels
         info[k][i]=[x,y,w,h,dx,dy]
-        x+=w+2
-    assert y+band+1<=4096
+        x+=w+1
+    assert y+band+1<=2048,'GLES3 só garante textura de até 2048'
     atlas=atlas[:y+band+1]
     print('COMBO',len(info),len(parts),atlas.shape)
     folder.mkdir(parents=True,exist_ok=False)
