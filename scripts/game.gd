@@ -37,6 +37,8 @@ var group: int = 0
 var called_help: bool = false
 var hitstop: float = 0.0
 var shake: float = 0.0
+## Tremor para os lados: só no golpe pesado ou final da jogadora, nunca em chefe.
+var shake_lado: float = 0.0
 var go_timer: float = 0.0
 var mode_t: float = 0.0
 var clock: float = 0.0
@@ -1840,7 +1842,9 @@ func _player_hits(e: Enemy) -> void:
 			tipo="arma"
 		Resposta.contato(self,e,Vector2(x,y),player.facing,Resposta.peso(m),tipo,m.get("serie",0)!=10)
 		# Só o golpe pesado ou final balança a câmera. O chefe já tem o seu sinal.
-		if Resposta.peso(m)>=3 and not e.info.get("boss",false):shake=maxf(shake,3.0)
+		if Resposta.peso(m)>=3 and not e.info.get("boss",false):
+			shake=maxf(shake,3.0)
+			shake_lado=3.0
 	else:
 		hitstop=pausa_anterior
 		shake=tremor_anterior
@@ -2785,10 +2789,11 @@ func _update_camera(delta: float) -> void:
 	if absf(cam_y - up) < 0.3:
 		cam_y = up
 	shake = maxf(shake - delta * 14.0, 0.0)
+	shake_lado = 0.0 if Settings.still_camera else maxf(shake_lado - delta * 14.0, 0.0)
 	# O tremor é curto. Na vertical só mexe para baixo e nas pontas do percurso não vai
 	# para o lado de fora, para nunca mostrar a borda do cenário.
 	var lado := 1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0
-	var jolt := Vector2(roundf(shake) * lado, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
+	var jolt := Vector2(roundf(shake_lado) * lado, roundf(randf_range(0.0, shake * 0.6))) * Sheets.ART
 	jolt.x = clampf(jolt.x, minf(cam_x - Stage.WIDTH + VIEW_W, 0.0), maxf(cam_x, 0.0))
 	if Settings.still_camera:
 		jolt = Vector2.ZERO

@@ -72,7 +72,7 @@ func run()->void:
 	# A pausa do impacto não estica a piscada.
 	e=alvo()
 	bater(e,{"heavy":true,"dmg":1})
-	check(g.shake==3.,"golpe pesado treme")
+	check(g.shake==3. and g.shake_lado==3.,"golpe pesado treme para os lados")
 	var acesos:=0
 	for n in 12:
 		if forca(e)>0.:acesos+=1
@@ -177,6 +177,33 @@ func run()->void:
 		check(absf(e.world_x-e.half_width-caso[1]-p.world_x)<.01 and p.world_x>partida+1.,"passo contido %s"%[caso])
 		e.world_z=50.
 	Settings.poses_novas=true
+
+	# Tremor para os lados: some com a câmera parada e nunca vem de chefe ou de cena.
+	var parada:=Settings.still_camera
+	Settings.still_camera=true
+	bater(alvo(),{"heavy":true,"dmg":1})
+	g._update_camera(DT)
+	check(g.shake_lado==0.,"câmera parada não treme para os lados")
+	Settings.still_camera=false
+	e=alvo()
+	e.info=e.info.merged({"boss":true},true)
+	bater(e,{"heavy":true,"dmg":1})
+	check(e.hp<90 and g.shake_lado==0.,"chefe não treme para os lados")
+	var base:Vector2=g.world.position
+	for n in 8:
+		g.shake=3.
+		g._update_camera(0.)
+		check(is_equal_approx(g.world.position.x,base.x),"tremor de cena só na vertical")
+		await physics_frame
+	var maior:=0.
+	g.shake_lado=3.
+	for n in 4:
+		g._update_camera(0.)
+		maior=maxf(maior,absf(g.world.position.x-base.x))
+		await physics_frame
+	check(maior>1.,"tremor do golpe vai para os lados")
+	g.shake_lado=0.
+	Settings.still_camera=parada
 
 	# Inclinação do corpo só durante o golpe.
 	p.set_state(Actor.State.IDLE,"idle")
