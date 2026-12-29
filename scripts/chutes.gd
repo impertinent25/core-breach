@@ -93,8 +93,8 @@ static func folha(actor: Actor, anim: String) -> Dictionary:
 # à GPU de novo no primeiro quadro de cada retorno.
 var _regular: Texture2D
 var _parts: Texture2D
-var _kick: Texture2D
-var _path := ""
+## Folhas de golpe já abertas da roupa atual: a série alterna entre as duas pastas.
+var _folhas := {}
 const KICK_PARTS := preload("res://assets/chutes/pecas.png")
 const GOLPES_PARTS := preload("res://assets/golpes_v077/pecas.png")
 
@@ -109,12 +109,13 @@ func dress(actor: Actor, sheet: Dictionary) -> void:
 	actor.body.frame = 0
 	if active:
 		var path := (GOLPES if novas else DIR) + skin() + ".png"
-		if _path != path:
-			_path = path
-			_kick = load(path)
+		if not _folhas.has(path):
+			if _folhas.size() >= 2:
+				_folhas.clear()
+			_folhas[path] = load(path)
 		_regular = Sheets.texture("isis")
 		_parts = load(Sheets.DIR + "isis_pecas.png")
-		actor.body.texture = _kick
+		actor.body.texture = _folhas[path]
 	else:
 		actor.body.texture = _regular if _regular else Sheets.texture("isis")
 	actor.body.hframes = int(actor._info.cols)
