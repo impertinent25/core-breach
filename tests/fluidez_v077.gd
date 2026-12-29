@@ -159,13 +159,13 @@ func run()->void:
 		p.start_move(p._named(id))
 		var x0:=p.world_x
 		var passos:Array[float]=[]
-		var reto:=0.
+		var quadros:=ceili((int(p.move.to)+1)*60./float(p._info.anims[p.anim].fps)-.001)-1
+		var reto:=float(p.move.step)*DT*quadros
 		for n in 40:
 			if p.state!=Actor.State.ATTACK:break
 			var x:=p.world_x
 			p.tick(DT,{"dir":Vector2.ZERO})
 			if p.state==Actor.State.ATTACK and p.frame_index()<=int(p.move.to):
-				reto+=float(p.move.step)*DT
 				passos.append(p.world_x-x)
 		check(absf(p.world_x-x0-reto)<.01 and reto>3.,"%s anda %.3f, antes %.3f"%[id,p.world_x-x0,reto])
 		check(passos[0]>passos[-1]*3.,id+" arranca e freia")

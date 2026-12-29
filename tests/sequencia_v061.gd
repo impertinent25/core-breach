@@ -45,24 +45,31 @@ func dispose()->void:
 
 func run()->void:
 	for face in [1,-1]:
-		for cadence in [12,15,19]:
+		for cadence in [12,15,19,24]:
 			var e:=stage(face)
 			var poses:={}
 			var lifted:=false
 			var peak:=0.
 			var count:=0
 			var flow:=p.serie
-			for n in 320:
-				pad.attack=n%cadence==0 and count<10
+			var contatos:=[]
+			for n in 340:
+				# Aperta sem parar até o décimo golpe: toque adiantado não se perde nem vira golpe a mais.
+				pad.attack=n%cadence==0 and flow.index<10 and flow.finals==0
 				if pad.attack:count+=1
 				g._physics_process(DT)
 				check(flow.index<=count,"um avanço por toque")
+				if flow.hits>contatos.size():contatos.append(n)
 				if p.state==Actor.State.ATTACK and p.move.has("serie"):poses[p.anim]=true
 				if e.height>10:lifted=true
 				peak=maxf(peak,p.height)
-				if n==cadence*10+100:break
 			print("cadeia ",face," / ",cadence," ",poses.keys()," efeito ",flow.finals," altura ",peak)
 			check(poses.size()==10,"dez gestos")
+			check(flow.finals==1 and (cadence<24 or count==10),"um toque por golpe basta: %d"%count)
+			# Pedido do autor: dá para ver cada golpe, mesmo apertando rápido.
+			for i in range(1,contatos.size()):
+				var ms:float=(contatos[i]-contatos[i-1])*1000./60.
+				check(ms>=320. and ms<=420.,"contato %d depois de %d ms"%[i+1,ms])
 			check(lifted and peak>10,"subida do alvo e da Isis")
 			check(flow.finals==1,"um final")
 			check(p.height==0 and p.state!=Actor.State.ATTACK,"retorno")

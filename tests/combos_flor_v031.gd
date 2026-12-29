@@ -49,11 +49,11 @@ func reset()->void:
 
 func strike(expected:String,key:="attack",dir:=Vector2.ZERO)->void:
 	step({key:true,"dir":dir})
-	for i in 12:
+	for i in 24:
 		if p.move.get("flor_id","")==expected:break
 		step()
 	verify(p.move.get("flor_id","")==expected,expected)
-	for i in 8:
+	for i in 12:
 		if p.attack_active():break
 		step()
 	verify(p.attack_active() and p.attack_box().has_area(),"colisão "+expected)
@@ -71,7 +71,7 @@ func timings()->void:
 				strike("giro")
 			step({},gap)
 			step({"strong":true,"strong_held":true})
-			for n in 13:
+			for n in 26:
 				if p.move.get("flor_id","")==id:break
 				step({"strong_held":true})
 			verify(p.move.get("flor_id","")==id and not p.charging,"janela "+str(gap)+" "+id)

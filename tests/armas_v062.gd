@@ -55,9 +55,9 @@ func run()->void:
 			var flow:=p.serie
 			var peak:=0.
 			var cadence:=16
-			for n in 265:
+			for n in 320:
 				pad.strong=n==0 and weapon=="martelo"
-				pad.attack=not pad.strong and n%cadence==0 and count<10
+				pad.attack=not pad.strong and n%cadence==0 and flow.index<10 and flow.finals==0
 				if pad.attack or pad.strong:count+=1
 				g._physics_process(DT)
 				check(flow.index<=count,"um avanço por toque")
@@ -87,8 +87,8 @@ func run()->void:
 		await dispose()
 	stage(1)
 	var heavy:={}
-	for frame in 85:
-		pad.strong=frame in [0,17,34]
+	for frame in 100:
+		pad.strong=frame in [0,17,40]
 		g._physics_process(DT)
 		if p.state==Actor.State.ATTACK:heavy[p.anim]=true
 	check(heavy.has("s1") and heavy.has("s2") and heavy.has("s3"),"forte triplo")

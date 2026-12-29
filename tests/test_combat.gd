@@ -168,7 +168,7 @@ func _run() -> void:
 	near.cooldown = 99.0
 	far.cooldown = 99.0
 	step(1, {}, {"attack": true})
-	step(5)
+	step(9)
 	check(near.hp == near.max_hp - 1, "soco acerta na mesma profundidade")
 	check(far.hp == far.max_hp, "soco não acerta em outra profundidade")
 
@@ -240,7 +240,7 @@ func _run() -> void:
 	isis.sel = 1
 	isis._sync_toy()
 	check(isis.toy == "lapis" and isis.armed() and isis.toy_uses == 36, "lápis na mão, inteiro")
-	step(30, {}, {"attack": true})
+	step(45, {}, {"attack": true})
 	check(isis.toy_uses == 36, "golpe no vazio não gasta a espada")
 	var wood: Enemy = game._add_enemy("algodao", 122.0, 20.0)
 	wood.cooldown = 99.0
@@ -253,7 +253,7 @@ func _run() -> void:
 			cuts.append(isis.anim)
 	check(cuts.slice(0, 3) == ["p1", "p2", "p3"], "espada de lápis: " + " ".join(cuts))
 	check(wood.hp < wood.max_hp and isis.toy_uses < 36, "a espada machuca e só gasta quando acerta (%d)" % isis.toy_uses)
-	step(40)
+	step(90)
 	step(1, {}, {"attack": true})
 	check(isis.anim == "p1", "com a espada na mão, o golpe médio é o corte")
 	step(60)
@@ -289,6 +289,7 @@ func _run() -> void:
 		step(1)
 		bat2.world_x = isis.world_x + 70.0
 		bat2.world_z = isis.world_z
+		dry.world_z = 51.0   # quem passeia no chão não pode tomar o tiro do voador
 	check(bat2.hp < bat_hp, "o tiro para cima acerta o voador")
 
 	# Combos sorteados: dois começos seguidos nunca usam o mesmo caminho.
