@@ -35,6 +35,9 @@ var wrong:=0.0
 var idle:=0.0
 var show:=Vector2.INF
 var _told:=false
+## Surpresa do capítulo: toca uma vez, quando a terceira parada é resolvida.
+const PARTY:=4.5
+var party:=0.0
 
 func setup(chapter:int)->void:
 	spots.clear()
@@ -46,6 +49,7 @@ func setup(chapter:int)->void:
 	idle=0.0
 	show=Vector2.INF
 	_told=false
+	party=0.0
 	for j in 3:
 		var need:int=[SWARM[j].size(),ORDER[j].size(),LAUGH[j].size(),3,j+1][chapter]
 		var bits:Array[bool]=[]
@@ -87,14 +91,15 @@ func target(s:Dictionary,age:float)->float:
 		"flor","retrato":return bit_x(s,lit(s))
 	return s.x
 
-func step(b,p:Player,dt:float)->void:
+func step(b,p:Player,dt:float,fighting:=false)->void:
 	for f in line:
 		var want:float=p.world_x-p.facing*(22.0+18.0*f.i)
 		f.x=lerpf(f.x,want,1.0-exp(-dt*(3.4-.5*f.i)))
 	wrong=maxf(0.0,wrong-dt)
+	party=maxf(0.0,party-dt)
 	for s in spots:s.flash=maxf(0.0,s.flash-dt)
 	show=Vector2.INF
-	if done():return
+	if done() or fighting:return
 	var s:Dictionary=spots[index]
 	var dx:float=p.world_x-s.x
 	if absf(dx)>REACH+20:return
@@ -160,6 +165,7 @@ func _got(b,s:Dictionary,at:Vector2)->void:
 	if s.got<s.need:return
 	s.done=true
 	index+=1
+	if done():party=PARTY
 	b.checkpoint=b.g.player.world_x
 	b.g.audio.sfx("estrela")
 	b.g._stars(s.x,b.FLOOR-30,500,7)

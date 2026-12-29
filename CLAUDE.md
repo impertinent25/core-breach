@@ -53,6 +53,7 @@ O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco po
 
 - `scripts/bosque_tarefas.gd`: três paradas por capítulo do Bosque, cada capítulo com um jeito de brincar (Ponte: pular e pegar vaga-lumes; Lago: pular na flor que brilha; Mansão: bater no retrato que ri; Expresso: pular e puxar o apito; Festa: ficar perto do amigo tímido, que entra na fila). A parada segura o caminho (`barrier`) e o portal espera por `tarefas.done()`. Perto do apito as sombras do trem não nascem (`busy`).
 - Rodada com parecer de direção externo: cada parada pede um pouco mais que a anterior (`SWARM`, `ORDER`, `LAUGH`), o retrato que ri muda de lugar a cada acerto, cada apito acorda um passageiro e o amigo da Festa pede pulo junto. Quem fica `PATIENCE` segundos sem acertar recebe a Flor no lugar certo (`show`, lido em `scripts/percurso_flor.gd`).
+- Surpresa do capítulo ao resolver a terceira parada (`party`, desenhada em `_surprise` e presa à tela): coração de vaga-lumes, peixe de luz, fila de fantasminhas, fumaça em coração e roda de estrelas.
 - Desenho em `scripts/bosque_arte.gd` (`_tasks`). Posições em `SPOTS`: ao mudar ondas ou peças de um capítulo, confira que nenhuma luta começa dentro de uma parada.
 - O robô de `tests/bosque_v032.gd` resolve as paradas (`_task`) e fecha o Bosque em cerca de 5 minutos e 20 segundos (antes 4). Teste das regras: `tests/tarefas_v076.gd`. Testes que teleportam a dupla pelo capítulo devem pôr `b.tarefas.index=3`.
 

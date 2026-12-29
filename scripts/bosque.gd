@@ -783,7 +783,7 @@ func step(dt:float)->void:
 			4:_umbrella(p,dt)
 	elif chapter==0:
 		hint=FIGHT[chapter]
-	if not fighting:tarefas.step(self,p,dt)
+	tarefas.step(self,p,dt,fighting)
 	barrier=minf(barrier,tarefas.barrier())
 	p.world_x=minf(p.world_x,barrier)
 	for obj in props:

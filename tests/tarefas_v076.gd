@@ -54,6 +54,10 @@ func run() -> void:
 			check(s.done and q.index == n + 1, "parada %d.%d resolvida" % [id, n])
 			check(is_equal_approx(b.checkpoint, s.x), "ponto de volta na parada %d.%d" % [id, n])
 		check(q.done() and q.barrier() == INF, "caminho livre %d" % id)
+		check(is_equal_approx(q.party, q.PARTY), "surpresa do capítulo %d começa" % id)
+		for i in int(q.PARTY * 60) + 2:
+			b.step(1.0 / 60)
+		check(q.party == 0.0, "surpresa do capítulo %d termina" % id)
 	check(kinds.size() == 5, "cada capítulo tem a sua brincadeira")
 	# Vaga-lume: andar por baixo não pega, pular pega.
 	b.enter(0)

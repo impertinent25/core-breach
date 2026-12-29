@@ -591,6 +591,63 @@ func _prop(c:CanvasItem,o:Dictionary,chapter:int,prop_id:int)->void:
 	if not on and (kind not in HOME or shake):
 		_star(c,base-Vector2(.3*w,w+4+pulse*2),HONEY,2.0)
 
+## Surpresa de cada capítulo, uma vez, ao resolver a terceira parada. Tudo lento e sem clarão.
+func _surprise(c:CanvasItem,b,q)->void:
+	# Acompanha a tela: a criança pode sair correndo e ainda assim vê a surpresa.
+	var x:float=(left+right)*.5
+	var u:float=1.-q.party/q.PARTY
+	var fade:float=smoothstep(0.,.12,u)*(1.-smoothstep(.82,1.,u))
+	match b.chapter:
+		0:
+			# Os vaga-lumes sobem juntos e desenham um coração no céu.
+			for k in 16:
+				var a:float=k*TAU/16.
+				var heart:=Vector2(16*pow(sin(a),3),-(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)))*1.5
+				var from:=Vector2(x+(k-8)*9,b.FLOOR-20)
+				var at:=from.lerp(Vector2(x,b.FLOOR-78)+heart,smoothstep(0.,.45,u))+Vector2(0,2*sin(t*3+k))
+				_glow(c,at,7,Color(HONEY,fade))
+				c.draw_rect(Rect2(Sheets.snap(at)-Vector2(1,1),Vector2(3,3)),Color(MILK,fade))
+		1:
+			# Um peixe de luz salta por cima das flores.
+			var k:float=clampf(u/.55,0.,1.)
+			var at:=Vector2(x-80+160*k,b.FLOOR-34-sin(PI*k)*52)
+			Ar.glow(c,Vector2(at.x,b.FLOOR),Vector2(14,3),Color("0e062890"))
+			if k<1:
+				var o:=Sheets.snap(at)
+				var nose:float=1. if k<.5 else -1.
+				_glow(c,at,16,MINT)
+				c.draw_rect(Rect2(o-Vector2(9,4),Vector2(19,8)),INK)
+				c.draw_rect(Rect2(o-Vector2(7,6),Vector2(14,12)),INK)
+				c.draw_rect(Rect2(o-Vector2(8,3),Vector2(17,6)),MINT)
+				c.draw_rect(Rect2(o-Vector2(6,5),Vector2(12,10)),MINT)
+				c.draw_rect(Rect2(o-Vector2(6,5),Vector2(12,3)),Color("c9fff2"))
+				c.draw_rect(Rect2(o+Vector2(-3,-9),Vector2(5,3)),Color("4fbfae"))
+				c.draw_colored_polygon(PackedVector2Array([o+Vector2(-8,0),o+Vector2(-15,-6+nose*2),o+Vector2(-15,6+nose*2)]),Color("4fbfae"))
+				c.draw_rect(Rect2(o+Vector2(4,-2),Vector2(2,2)),INK)
+			for j in 6:
+				var drop:=Vector2(x+(-80 if j<3 else 80)+(j%3-1)*7,b.FLOOR-4-absf(sin(PI*clampf(u*2.2-(.0 if j<3 else 1.1),0.,1.)))*(10+j%3*5))
+				_star(c,drop,MILK,1.)
+		2:
+			# Os três fantasminhas saem dos retratos e dançam em fila.
+			for i in 3:
+				var at:=Vector2(x-90+i*34+u*110,b.FLOOR-26+20*smoothstep(0.,.2,u)-absf(sin(t*6+i))*7)
+				_shadow(c,Vector2(at.x,b.FLOOR),18)
+				_ghost(c,at,2+i,true,26,TAREFA+40+i,1.5,Color(1,1,1,fade))
+				_star(c,at-Vector2(0,30),Color(HONEY,fade),1.5)
+		3:
+			# A fumaça do apito sobe em forma de coração.
+			for k in 10:
+				var a:float=k*TAU/10.
+				var heart:=Vector2(16*pow(sin(a),3),-(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a)))*1.7
+				_piece(c,Rect2(836,520,154,118),Vector2(x,b.FLOOR-66-u*14)+heart*smoothstep(0.,.35,u),24,Color(1.,.80,.90,.95*fade))
+				_star(c,Vector2(x,b.FLOOR-78-u*14)+heart*smoothstep(0.,.35,u),Color(PINK,fade),1.5)
+		4:
+			# Os amigos fazem uma roda de estrelas em volta da dupla.
+			var mid:Vector2=b.g.player.position-Vector2(0,26)
+			for k in 14:
+				var a:float=k*TAU/14.+t*.8
+				_star(c,mid+Vector2(cos(a),.4*sin(a))*(26+34*smoothstep(0.,.5,u)),Color([PINK,MINT,HONEY][k%3],fade),2.)
+
 ## Brincadeiras do caminho (scripts/bosque_tarefas.gd). Tudo o que flutua tem sombra no piso.
 const TAREFA:=300
 func _tasks(c:CanvasItem,b)->void:
@@ -689,6 +746,7 @@ func _tasks(c:CanvasItem,b)->void:
 					c.draw_colored_polygon(PackedVector2Array([Sheets.snap(Vector2(base.x-5,y+6)),Sheets.snap(Vector2(base.x+5,y+6)),Sheets.snap(Vector2(base.x,y))]),PINK)
 					for i in s.need:
 						_star(c,base+Vector2((i-(s.need-1)*.5)*10,-58),HONEY if i<s.got else Color("a99be0"),1.5)
+	if q.party>0:_surprise(c,b,q)
 	for f in q.line:
 		if not _in(f.x,30):continue
 		var pos:=Vector2(f.x,b.FLOOR-9-3*sin(t*3+f.i))
