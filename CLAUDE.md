@@ -71,6 +71,7 @@ O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco po
 - Vídeo de comparação: `tests/filme_v077.gd` (modo `--write-movie`), que também roda em versões antigas.
 - Teste: `tests/fluidez_v077.gd`.
 - Rodada 4 (29/12), a pedido do autor, que quase não via os golpes: `Player._ritmo()` muda só o relógio da animação por pose (preparo cerca de 0,12 s, contato 0,18 s mais a pausa do impacto, borrão rápido; o décimo 25% mais longo). São uns 0,35 s entre contatos, apertando rápido ou não, e o toque adiantado fica guardado 0,45 s (`fila`). Fichas, dano e fps das folhas não mudam. Queda, carga, tiro, especial e golpes de vários acertos ficam no tempo antigo. O alvo voa um pouco mais nos toques 7 a 9 para esperar o contato seguinte.
+- Amostra das armas, da Flor e da loba em `assets/golpes_extra_v077/` (só roupa clássica e Flor original), escolhida por `scripts/golpes_extra.gd`. A ordem dos quadros sai de `from`/`to` do golpe; a janela de dano não muda. A loba só troca a folha em dobro do desenho, o corpo continua na antiga.
 ## Próxima revisão
 
 Confira primeiro as mudanças pedidas pelo autor. Não tome resultados automatizados por validação de uso infantil, fluidez de uma campanha inteira ou aprovação em aparelho físico. O verificador opcional de atualizações consulta o canal do projeto e a distribuição exige uma versão própria, além de autorização. Não publique builds nem credenciais por meio desta cópia.
