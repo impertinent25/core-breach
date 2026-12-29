@@ -1361,6 +1361,7 @@ func _begin_play() -> void:
 	dupla.cancel()
 	dupla.misses = 0
 	dupla.rest = 0.0
+	Enemy.piscadas.clear()
 	if mode == Mode.TITLE:
 		show_stage("jogo")
 	_area_music()

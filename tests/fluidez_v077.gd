@@ -22,6 +22,7 @@ func alvo(tipo:="algodao")->Enemy:
 	var e:Enemy=g._add_enemy(tipo,p.world_x+24.,26.)
 	e.hp=90
 	e.max_hp=90
+	Enemy.piscadas.clear()
 	return e
 
 func forca(e:Enemy)->float:
@@ -84,6 +85,7 @@ func run()->void:
 	var piscadas:Array[int]=[]
 	var aceso:=false
 	for n in 180:
+		await physics_frame
 		if n%12==0:
 			e.take_hit(p.world_x,1,0.,0.)
 			check(e.flash>0.,"contador positivo mesmo na espera")
@@ -102,6 +104,7 @@ func run()->void:
 		e.hp=900
 		piscadas.clear()
 		for n in ritmo*30:
+			await physics_frame
 			if n%ritmo==0:
 				var passo:int=n/ritmo%10+1
 				p.start_move(p._named("m1").merged({"serie":passo,"arma_serie":"soco","dmg":1,"lift":0.},true))
@@ -115,6 +118,31 @@ func run()->void:
 			pior=maxi(pior,piscadas.filter(func(b):return b>=a and b<=a+60).size())
 		check(pior<=3,"teto no ritmo %d: %s"%[ritmo,piscadas])
 	p.serie.clear()
+
+	# Grupo apanhando fora de compasso: o teto vale para a tela, não para cada inimigo.
+	var grupo:=[alvo(),alvo(),alvo()]
+	for ritmo in [10,12,15]:
+		Enemy.piscadas.clear()
+		piscadas.clear()
+		for n in 240:
+			await physics_frame
+			if n%ritmo==0:
+				var quem:Enemy=grupo[n/ritmo%3]
+				quem.hp=90
+				quem.forte=n/ritmo%10==9
+				quem.take_hit(p.world_x,1,0.,0.)
+				quem.forte=false
+				check(quem.flash>0.,"contador positivo no grupo")
+				if quem._clarao==0.:piscadas.append(n)
+			for um in grupo:um.tick(DT,p)
+		pior=0
+		for a in piscadas:
+			pior=maxi(pior,piscadas.filter(func(b):return b>=a and b<=a+60).size())
+		check(piscadas.size()>=4 and pior<=3,"teto da tela no ritmo %d: %s"%[ritmo,piscadas])
+	# Um golpe que pega os três no mesmo quadro acende todos com uma vaga só.
+	Enemy.piscadas.clear()
+	for um in grupo:um.take_hit(p.world_x,1,0.,0.)
+	check(grupo.all(func(um):return um._clarao==0.) and Enemy.piscadas.size()==1,"grupo pisca junto")
 
 	# Mesma distância total da velocidade constante, com o começo mais rápido.
 	for id in ["m1","m3"]:

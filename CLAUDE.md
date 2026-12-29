@@ -59,7 +59,7 @@ O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco po
 
 ## Fluidez dos golpes v077 (28/12)
 
-- Inimigo que apanha (`scripts/enemy.gd`): `_apanhou` é chamado quando `flash` sobe. Pisca branco por 3 quadros e vermelho claro por 4, no máximo 3 vezes por segundo. O golpe leve espera 0,5 s (`ESPERA`) e usa só 2 das 3 vagas; a terceira fica para `forte` (golpe pesado avulso ou o décimo da série), que assim pisca sempre no fim da série. `flash` segue positivo em todo contato; o que aparece na tela é `_clarao`. `_baque` espreme e achata o corpo; chefe e titã ficam em 35%.
+- Inimigo que apanha (`scripts/enemy.gd`): `_apanhou` é chamado quando `flash` sobe. Pisca branco por 3 quadros e vermelho claro por 4, no máximo 3 vezes por segundo na tela inteira (`Enemy.piscadas` é uma lista só para todos; quem apanha no mesmo quadro pisca junto). O golpe leve espera 0,5 s (`ESPERA`) e usa só 2 das 3 vagas; a terceira fica para `forte` (golpe pesado avulso ou o décimo da série), que assim pisca sempre no fim da série. `flash` segue positivo em todo contato; o que aparece na tela é `_clarao`. `_baque` espreme e achata o corpo; chefe e titã ficam em 35%.
 - `scripts/impacto72.gd`: anel que só afina (`_anel`) e lascas em leque (`_leque`), no mesmo nó da faísca.
 - `Player.arranque` reparte o passo do golpe: começa rápido e freia, com a mesma distância total. A série de socos anda mais (`sequencia.gd`) e `conter` a segura antes do alvo. `Player._inclinado` desloca o desenho em pixels inteiros, só em ATTACK.
 - Tremor de até 3 px com lado, só em golpe pesado ou final e nunca em chefe. No Bosque a câmera é outra e não treme.
