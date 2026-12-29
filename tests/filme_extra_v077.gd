@@ -70,7 +70,7 @@ func run()->void:
 		for i in 10:
 			arruma()
 			if i>0:p.serie._next(p)
-			await espera(16 if i<9 else 40)
+			await espera(23 if i<9 else 50)
 	p.become("flor")
 	p.flor_livre=true
 	marca("flor")
@@ -80,7 +80,7 @@ func run()->void:
 		p.vel=Vector2.ZERO
 		await espera(3)
 		Flor.strike(p,id,Vector2.RIGHT)
-		await espera(26)
+		await espera(38)
 	p.become("loba")
 	longe=166.
 	marca("loba")
@@ -88,6 +88,6 @@ func run()->void:
 		await espera(4)
 		arruma()
 		p.start_move(p._flor_move(id))
-		await espera(44)
+		await espera(60)
 	print("FILME fim ",Engine.get_frames_drawn())
 	quit()
