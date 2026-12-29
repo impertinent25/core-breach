@@ -22,7 +22,7 @@ from toon3d import R, S, T, mesh_from
 W, H, OX, OY, COLS = 144, 124, 72, 106, 6
 IDLE = sh.an.ISIS
 
-# apoio: perna presa no chão, no lugar em que ela fica na pose parada. soco/pe: aumento da mão ou do sapato que acerta.
+# apoio: perna presa no chão, no lugar em que ela fica na pose parada. legl: perna de trás esticada. soco/pe: aumento da mão ou do sapato que acerta.
 # arco: (centro x, centro y, raio x, raio y, grau inicial, grau final, largura), em pixels a partir da âncora, y para baixo.
 GOLPES = {
     "m1": (dict(apoio="rl"), [
@@ -31,54 +31,54 @@ GOLPES = {
         dict(lean=12, head=-6, turn=50, ra=(92, 90), arm=3.4, la=(-72, -40), arml=1.5, ll=(80, -32), rl=(-54, -70), hair=2.3, sway=-7, sq=.1, soco="ra"),
         dict(lean=16, turn=30, ra=(40, 82), arm=1.8, la=(84, 122), arml=1.5, ll=(52, -26), rl=(-36, -62), hair=-1.6, sway=9, sq=.05),
         dict(lean=6, turn=22, ra=(20, 84), arm=1.3, la=(60, 118), arml=1.3, ll=(34, -20), rl=(-18, -50), hair=.7, sway=-4)]),
-    "m2": (dict(apoio="ll"), [
-        dict(lean=6, turn=26, rl=(114, -66), legk=2.2, ll=(34, 6), la=(96, 128), arml=1.5, ra=(-70, -30), arm=1.7, hair=-.7, sway=4, sq=.08),
-        dict(lean=-12, turn=30, rl=(60, 40), ll=(0, -26), la=(-60, -30), arml=1.5, ra=(-40, 20), hair=1.4, sway=3, arco=(6, -17, 44, 10, 206, 338, 16)),
-        dict(lean=-36, head=14, turn=33, rl=(97, 93), legk=2.75, ll=(-26, -28), la=(-100, -84), arml=1.7, ra=(46, 118), hair=2.0, sway=7, pe="rl"),
-        dict(lean=0, turn=24, rl=(86, -6), legk=1.6, ll=(6, -30), la=(-70, -34), arml=1.7, ra=(-78, -44), arm=1.8, hair=-1.6, sway=-9, sq=.04),
-        dict(lean=4, turn=22, rl=(40, -34), legk=1.3, ll=(4, -20), la=(50, 100), arml=1.3, ra=(-40, 10), arm=1.4, hair=.7, sway=4)]),
-    "m6": (dict(apoio="rl"), [
-        dict(lean=-10, turn=14, la=(-64, -30), ra=(-84, -62), arm=2.3, arml=1.8, ll=(40, -26), rl=(8, -44), hair=-.7, sway=4, sq=.07, soco="ra"),
-        dict(lean=6, turn=30, la=(40, 60), ra=(40, 60), ll=(56, -22), rl=(-30, -56), hair=1.6, sway=-3, sq=.06, arco=(8, -20, 45, 11, 200, 336, 18), braco=True),
-        dict(lean=12, head=-8, turn=40, la=(98, 94), ra=(84, 86), arm=3.4, arml=3.25, ll=(80, -34), rl=(-54, -72), hair=2.5, sway=-8, sq=.11, soco="la ra"),
-        dict(lean=22, turn=14, la=(70, 84), arml=1.8, ra=(30, 70), arm=1.9, ll=(60, -44), rl=(-26, -76), hair=-1.7, sway=9, sq=.07),
-        dict(lean=8, turn=16, la=(60, 100), arml=1.3, ra=(10, 60), arm=1.4, ll=(36, -26), rl=(-14, -56), hair=.7, sway=-4)]),
-    "m7": (dict(apoio="ll"), [
-        dict(lean=38, turn=10, la=(84, 98), arml=1.6, ra=(-92, -78), arm=2.0, ll=(62, -66), rl=(-62, -84), legk=1.8, hair=-.7, sway=5, sq=.12),
-        dict(lean=0, turn=30, rl=(50, 40), ll=(64, -68), la=(-40, -20), arml=1.5, ra=(-30, 40), hair=1.4, sway=3, sq=.1, arco=(6, -8, 46, 6, 200, 332, 15)),
-        dict(lean=-34, head=16, turn=36, rl=(86, 82), legk=2.5, ll=(64, -70), la=(-78, -58), arml=1.6, ra=(30, 104), hair=1.9, sway=8, sq=.08, pe="rl"),
-        dict(lean=18, turn=40, rl=(76, 56), legk=1.7, ll=(48, -54), la=(-84, -70), arml=1.8, ra=(70, 96), arm=1.4, hair=-1.6, sway=-9, sq=.08),
-        dict(lean=8, turn=28, rl=(40, -6), legk=1.3, ll=(34, -44), la=(-50, -20), arml=1.5, ra=(50, 100), arm=1.3, hair=.7, sway=4, sq=.04)]),
-    "m3": (dict(apoio="ll"), [
-        dict(lean=26, turn=90, rl=(-58, -88), legk=2.3, ll=(28, -44), la=(96, 90), arml=2.4, ra=(-88, -70), arm=2.4, hair=-.6, sway=6, sq=.1),
-        dict(lean=-16, turn=262, rl=(40, -30), ll=(-4, -14), la=(84, 70), ra=(-84, -40), arm=1.3, hair=2.4, sway=8, arco=(2, -28, 50, 15, 184, 344, 17)),
-        dict(lean=-40, head=16, turn=390, rl=(118, 114), legk=2.45, ll=(-12, -16), la=(-104, -88), arml=1.7, ra=(-52, -18), arm=1.4, hair=2.7, sway=9, sq=-.05, pe="rl"),
-        dict(lean=28, turn=386, rl=(-24, -78), legk=1.4, ll=(38, -44), la=(88, 118), arml=1.6, ra=(-78, -48), arm=1.7, hair=-1.8, sway=-10, sq=.08),
-        dict(lean=10, turn=378, rl=(-12, -50), legk=1.2, ll=(22, -26), la=(60, 110), arml=1.4, ra=(-40, 10), arm=1.4, hair=.8, sway=5, sq=.03)]),
-    "crescente": (dict(apoio="ll"), [
+    "m2": (dict(apoio="ll"), [                              # chute alto de frente, tronco em pé
+        dict(lean=-8, turn=26, rl=(122, -14), legk=2.6, ll=(18, -10), la=(120, 150), arml=1.5, ra=(-50, 30), arm=1.6, hair=-.6, sway=4),
+        dict(lean=-4, turn=28, rl=(60, 40), ll=(0, -20), la=(60, 110), arml=1.4, ra=(-60, -20), arm=1.4, hair=1.3, sway=3, arco=(2, -30, 44, 24, 236, 372, 16)),
+        dict(lean=-14, head=6, turn=32, rl=(116, 114), legk=2.7, ll=(-10, -12), la=(-50, -10), arml=1.5, ra=(-96, -80), arm=1.8, hair=1.3, sway=7, pe="rl"),
+        dict(lean=20, turn=26, rl=(76, 4), legk=1.3, ll=(10, -34), la=(-80, -40), arml=1.7, ra=(70, 110), arm=1.6, hair=-1.5, sway=-8, sq=.06),
+        dict(lean=14, turn=14, rl=(30, -30), legk=1.2, ll=(24, -40), la=(-40, 0), arml=1.3, ra=(-40, 0), arm=1.4, hair=.6, sway=4, sq=.06)]),
+    "m6": (dict(apoio="ll"), [                              # gancho: agacha fundo e sobe com o corpo todo
+        dict(lean=44, turn=20, ra=(-84, -70), arm=1.7, la=(70, 130), arml=1.3, ll=(84, -60), rl=(30, -80), hair=-.7, sway=4, sq=.14, soco="ra"),
+        dict(lean=10, turn=34, ra=(40, 80), la=(-20, 20), ll=(40, -30), rl=(-10, -50), hair=-1.2, sway=-4, sq=.02, arco=(10, -40, 30, 34, 238, 392, 17), braco=True),
+        dict(lean=-16, head=-6, turn=46, ra=(132, 142), arm=3.0, la=(-40, -70), arml=1.6, ll=(4, -4), rl=(-30, -70), legk=1.2, hair=-1.3, sway=8, sq=-.12, soco="ra"),
+        dict(lean=-22, turn=46, ra=(108, 134), arm=1.9, la=(-70, -100), arml=1.5, ll=(14, -14), rl=(-14, -46), hair=1.4, sway=-8, sq=-.04),
+        dict(lean=0, turn=40, ra=(80, 140), arm=1.5, la=(-20, 40), arml=1.3, ll=(20, -20), rl=(-14, -40), hair=-.7, sway=4)]),
+    "m7": (dict(apoio="ll"), [                              # varredura: gira de costas agachada e a perna passa no chão
+        dict(lean=34, turn=120, la=(80, 60), arml=1.6, ra=(-60, -40), arm=1.6, ll=(96, -72), rl=(70, -90), hair=-.6, sway=5, sq=.16),
+        dict(lean=10, turn=50, rl=(50, 40), ll=(100, -76), la=(-40, -20), arml=1.5, ra=(-30, 40), hair=1.6, sway=5, sq=.12, arco=(4, -5, 52, 7, 176, 336, 13)),
+        dict(lean=-52, head=30, turn=24, rl=(84, 84), legk=2.7, ll=(112, -74), la=(-70, -40), arml=1.4, ra=(-52, -24), arm=1.35, hair=1.2, sway=9, sq=.12, pe="rl"),
+        dict(lean=30, turn=-24, rl=(66, 60), legk=1.9, ll=(100, -70), la=(60, 30), arml=1.8, ra=(20, 0), arm=1.6, hair=-1.5, sway=-9, sq=.12),
+        dict(lean=34, turn=10, rl=(20, -60), legk=1.2, ll=(70, -60), la=(40, 30), arml=1.5, ra=(-40, -10), arm=1.4, hair=.7, sway=4, sq=.1)]),
+    "m3": (dict(apoio="ll"), [                              # giro inteiro: acerta de costas, com o calcanhar, olhando por cima do ombro
+        dict(lean=-6, turn=100, rl=(30, -50), legk=1.3, ll=(-4, -10), la=(110, 120), arml=1.8, ra=(-100, -110), arm=1.9, hair=-.6, sway=6, sq=-.04),
+        dict(lean=14, turn=170, rl=(30, -70), ll=(4, -14), la=(84, 70), ra=(-84, -40), arm=1.3, hair=1.6, sway=8, arco=(0, -30, 52, 14, 150, 352, 16)),
+        dict(lean=48, head=-26, turn=256, rl=(-98, -96), legk=3.2, ll=(10, -4), la=(70, 110), arml=1.6, ra=(50, 90), arm=1.5, hair=-1.2, sway=-9, pe="rl"),
+        dict(lean=16, turn=326, rl=(10, -60), legk=1.5, ll=(20, -30), la=(100, 90), arml=1.7, ra=(-90, -70), arm=1.8, hair=1.8, sway=-10, sq=.06),
+        dict(lean=12, turn=378, rl=(-30, -70), legk=1.2, ll=(26, -30), la=(70, 110), arml=1.4, ra=(-60, -20), arm=1.4, hair=.8, sway=5, sq=.05)]),
+    "crescente": (dict(apoio="ll"), [                       # perna na vertical, de baixo até acima da cabeça
         dict(lean=40, turn=22, rl=(-66, -92), legk=2.0, ll=(46, -56), la=(88, 106), arml=1.6, ra=(-104, -90), arm=1.9, hair=-.8, sway=5, sq=.12),
-        dict(lean=-6, turn=30, rl=(40, 10), ll=(14, -30), la=(-40, 0), arml=1.5, ra=(-60, -30), arm=1.5, hair=1.4, sway=4, arco=(0, -34, 45, 32, 232, 366, 16)),
-        dict(lean=-32, head=6, turn=36, rl=(142, 148), legk=2.4, ll=(-12, -14), la=(-84, -60), arml=1.7, ra=(-58, -30), arm=1.4, hair=1.5, sway=8, sq=-.1, pe="rl"),
-        dict(lean=2, turn=22, rl=(104, 66), legk=1.7, ll=(-10, -38), la=(116, 130), arml=1.6, ra=(-84, -54), arm=1.8, hair=-1.5, sway=-9, sq=-.05),
-        dict(lean=8, turn=22, rl=(50, -20), legk=1.3, ll=(4, -30), la=(70, 118), arml=1.4, ra=(-50, -10), arm=1.5, hair=.7, sway=4, sq=.04)]),
-    "tesoura": (dict(), [
-        dict(lean=24, turn=20, hip=(-3, 3), ll=(98, 58), rl=(-74, -98), legk=2.0, la=(-80, -50), arml=1.6, ra=(88, 112), arm=1.7, hair=-.7, sway=4),
-        dict(lean=-12, turn=26, hip=(2, 4), rl=(50, 30), ll=(-10, -60), la=(-70, -40), arml=1.6, ra=(40, 80), arm=1.4, hair=1.6, sway=4, arco=(2, -24, 46, 14, 204, 344, 16)),
-        dict(lean=-42, head=18, turn=30, hip=(6, 4), rl=(110, 104), legk=2.4, ll=(-74, -104), la=(-104, -76), arml=1.7, ra=(26, 104), hair=2.4, sway=9, pe="rl"),
-        dict(lean=14, turn=18, hip=(4, 4), rl=(98, -12), legk=1.5, ll=(70, -60), la=(-70, -30), arml=1.7, ra=(-86, -58), arm=1.8, hair=-1.6, sway=-9),
-        dict(lean=6, turn=18, hip=(2, 4), rl=(50, -40), legk=1.3, ll=(30, -56), la=(-30, 20), arml=1.5, ra=(-50, -20), arm=1.5, hair=.7, sway=4)]),
-    "voadora": (dict(), [
-        dict(lean=34, turn=14, hip=(-14, 5), rl=(108, -78), legk=1.9, ll=(110, -46), la=(-94, -78), arml=1.6, ra=(-88, -70), arm=2.0, hair=-.8, sway=3, sq=.08),
-        dict(lean=-24, head=10, turn=24, hip=(0, 4), rl=(60, 40), ll=(70, -40), la=(-90, -70), arml=1.6, ra=(-70, -50), arm=1.5, hair=1.8, sway=4, arco=(5, -17, 47, 8, 202, 334, 16)),
-        dict(lean=-64, head=34, turn=30, hip=(8, 3), rl=(91, 89), legk=2.65, ll=(78, -34), la=(-112, -98), arml=1.6, ra=(-64, -50), arm=1.4, hair=2.9, sway=9, pe="rl"),
-        dict(lean=-8, turn=20, hip=(7, 3), rl=(72, 12), legk=1.6, ll=(20, -66), la=(108, 120), arml=1.8, ra=(96, 108), arm=1.7, hair=-1.6, sway=-9),
-        dict(lean=6, turn=18, hip=(4, 3), rl=(40, -24), legk=1.3, ll=(12, -56), la=(70, 110), arml=1.5, ra=(60, 100), arm=1.4, hair=.8, sway=5)]),
-    "joelho61": (dict(), [
-        dict(lean=30, turn=22, hip=(-7, 1), rl=(-62, -96), legk=1.8, ll=(0, -60), la=(112, 104), ra=(98, 92), arm=1.95, arml=1.95, hair=-.7, sway=4),
-        dict(lean=0, turn=26, hip=(4, 4), rl=(40, -60), legk=1.2, ll=(-20, -76), la=(60, 40), ra=(40, 20), arm=1.6, arml=1.6, hair=1.5, sway=4, arco=(2, -22, 36, 14, 208, 342, 18), coxa=True),
-        dict(lean=-32, head=12, turn=32, hip=(16, 6), rl=(100, -62), legk=2.7, ll=(-40, -90), la=(-62, -44), ra=(-88, -66), arm=1.9, arml=1.5, hair=2.3, sway=9, joelho=True),
-        dict(lean=-14, turn=18, hip=(8, 5), rl=(40, -70), legk=1.5, ll=(-20, -84), la=(110, 134), ra=(100, 126), arm=2.0, arml=2.0, hair=-1.6, sway=-9),
-        dict(lean=-24, turn=18, hip=(6, 5), rl=(28, -70), legk=1.3, ll=(-20, -84), la=(134, 158), ra=(124, 150), arm=2.5, arml=2.5, hair=.8, sway=4, sq=-.05)]),
+        dict(lean=-6, turn=30, rl=(40, 10), ll=(14, -30), la=(-40, 0), arml=1.5, ra=(-60, -30), arm=1.5, hair=1.4, sway=4, arco=(0, -42, 42, 44, 240, 408, 16)),
+        dict(lean=-46, head=20, turn=34, rl=(154, 162), legk=2.7, ll=(-6, -8), la=(-84, -60), arml=1.8, ra=(-40, -20), arm=1.5, hair=.9, sway=8, sq=-.12, pe="rl"),
+        dict(lean=-20, turn=22, rl=(120, 100), legk=1.8, ll=(-4, -20), la=(-110, -90), arml=1.7, ra=(-84, -54), arm=1.8, hair=-1.3, sway=-9, sq=-.05),
+        dict(lean=8, turn=22, rl=(60, -30), legk=1.3, ll=(30, -50), la=(70, 118), arml=1.4, ra=(-50, -10), arm=1.5, hair=.7, sway=4, sq=.04)]),
+    "tesoura": (dict(), [                                   # salto aberto: uma perna para cada lado, tronco em pé
+        dict(lean=34, turn=20, rot=14, hip=(-2, 8), rl=(118, -40), legk=1.3, ll=(110, -50), la=(60, 120), arml=1.3, ra=(50, 110), arm=1.4, hair=-.6, sway=4, sq=.06),
+        dict(lean=4, turn=28, hip=(0, 14), rl=(100, 60), legk=1.3, ll=(-50, -70), la=(-60, -90), arml=1.4, ra=(60, 100), arm=1.3, hair=1.2, sway=4, arco=(2, -26, 48, 40, 74, -8, 16)),
+        dict(lean=-4, head=-4, turn=38, hip=(-4, 16), rl=(93, 90), legk=2.6, ll=(-93, -90), legl=2.3, la=(-120, -130), arml=2.1, ra=(110, 60), arm=1.2, hair=1.0, sway=2, sq=-.08, pe="rl"),
+        dict(lean=16, turn=26, hip=(2, 9), rl=(60, 10), legk=1.5, ll=(-40, -80), legl=1.3, la=(-90, -70), arml=1.6, ra=(-70, -40), arm=1.5, hair=-1.4, sway=-9),
+        dict(lean=10, turn=18, hip=(2, 6), rl=(40, -40), legk=1.3, ll=(10, -50), la=(40, 90), arml=1.5, ra=(-50, -20), arm=1.5, hair=.7, sway=4)]),
+    "voadora": (dict(), [                                   # mergulho: sobe encolhida e desce em diagonal com o pé na frente
+        dict(lean=20, turn=10, hip=(-10, 20), rl=(120, -20), legk=1.4, ll=(118, -60), la=(140, 165), arml=1.7, ra=(-110, -130), arm=2.0, hair=.8, sway=3, sq=-.04),
+        dict(lean=-6, turn=24, hip=(-6, 18), rl=(60, 40), ll=(70, -60), la=(-100, -120), arml=1.6, ra=(-100, -120), arm=1.6, hair=1.8, sway=4, arco=(-6, -52, 50, 44, 196, 330, 15)),
+        dict(lean=-34, head=12, turn=32, hip=(-8, 15), rl=(62, 60), legk=2.75, ll=(104, -66), la=(-120, -134), arml=1.9, ra=(-96, -112), arm=2.0, hair=2.0, sway=9, pe="rl"),
+        dict(lean=24, turn=20, hip=(4, 2), rl=(60, 6), legk=1.6, ll=(70, -70), la=(60, 40), arml=1.6, ra=(-96, -80), arm=1.8, hair=-1.5, sway=-9, sq=.1),
+        dict(lean=16, turn=18, hip=(4, 2), rl=(20, -50), legk=1.3, ll=(50, -60), la=(70, 110), arml=1.5, ra=(-60, -30), arm=1.4, hair=.8, sway=5, sq=.05)]),
+    "joelho61": (dict(), [                                  # agarra no alto e puxa contra o joelho
+        dict(lean=-14, turn=22, hip=(-7, 3), rl=(-50, -110), legk=1.7, ll=(-10, -40), la=(118, 118), ra=(112, 112), arm=2.3, arml=2.3, hair=.6, sway=4),
+        dict(lean=6, turn=26, hip=(2, 6), rl=(40, -60), legk=1.2, ll=(-20, -50), la=(60, 40), ra=(40, 20), arm=1.6, arml=1.6, hair=1.0, sway=4, arco=(10, -30, 22, 24, 226, 384, 18), coxa=True),
+        dict(lean=14, head=-14, turn=36, hip=(8, 12), rl=(116, -34), legk=3.3, ll=(-26, -34), la=(-20, -50), ra=(-50, -80), arm=2.0, arml=1.6, hair=1.6, sway=9, joelho=True),
+        dict(lean=-6, turn=18, hip=(6, 9), rl=(60, -40), legk=1.5, ll=(-16, -70), la=(60, 130), ra=(40, 120), arm=1.7, arml=1.7, hair=-1.5, sway=-9),
+        dict(lean=-24, turn=18, hip=(6, 7), rl=(28, -70), legk=1.3, ll=(-20, -84), la=(134, 158), ra=(124, 150), arm=2.5, arml=2.5, hair=.8, sway=4, sq=-.05)]),
     "queda61": (dict(), [
         dict(lean=-36, head=8, turn=22, hip=(0, 7), rl=(-24, -104), legk=1.4, ll=(8, -86), la=(140, 164), ra=(130, 156), arm=2.7, arml=2.8, hair=.6, sway=5, sq=-.1, soco="la ra"),
         dict(lean=18, turn=24, hip=(4, 4), rl=(-44, -100), legk=1.4, ll=(-20, -90), la=(66, 62), ra=(62, 58), arm=2.5, arml=2.5, hair=1.6, sway=-5, arco=(4, -30, 44, 48, 118, -20, 18), braco=True),
@@ -103,7 +103,7 @@ def fk(p):
     chest = gd.pol(hip, 180 - p["lean"], 16)
     neck = gd.pol(chest, 180 - p["lean"], 4)
     pts = {"cabeca": gd.pol(neck, 180 - p["lean"] - p["head"], 17)}
-    for q, y, e in (("ll", 5, 1), ("rl", -5, p["legk"])):
+    for q, y, e in (("ll", 5, p.get("legl", 1)), ("rl", -5, p["legk"])):
         kn = gd.pol((hip.x, y, hip.z), p[q][0], 9.5 * e)
         pts[q] = gd.pol(kn, p[q][1], 9 * e)
         if q == "rl":
@@ -169,8 +169,9 @@ def boneco(d, p):
     fim = []
     limb = gd.limb
 
-    def anota(*a, **k):
-        fim.append(limb(*a, **k))
+    def anota(d, o, a0, a1, l0, l1, *a, **k):
+        e = p.get("legl", 1) if not fim else 1              # o primeiro membro é a perna de trás, que o boneco não estica
+        fim.append(limb(d, o, a0, a1, l0 * e, l1 * e, *a, **k))
         return fim[-1]
     gd.limb = anota
     try:

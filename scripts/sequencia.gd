@@ -3,7 +3,7 @@ extends RefCounted
 ## mesmo quando a mesma área alcança mais de um inimigo.
 const Impacto := preload("res://scripts/impacto61.gd")
 const START := ["m1","m2","m6","m7","m3"]
-const END := ["crescente","tesoura","voadora","joelho61","queda61"]
+const END := ["crescente","tesoura","joelho61","voadora","queda61"]
 const WINDOW := 1.05
 var index := 0
 var hits := 0

@@ -344,7 +344,7 @@ static func corte_de_contato(m:Dictionary)->Corte:
 	if m.get("arma_serie","soco")!="soco" or m.has("charged"):return Corte.PADRAO
 	# No encadeamento, a voadora fica com o som clássico para separar
 	# o lançamento (6) do arremate (10). O chute m3 pode variar de posição.
-	if m.get("serie",0) in [5,8] and m.anim in ["m3","voadora"]:return Corte.PADRAO
+	if m.get("serie",0) in [5,9] and m.anim in ["m3","voadora"]:return Corte.PADRAO
 	match m.anim:
 		"m1","m5","m6":return Corte.SOCO
 		"m3","crescente","voadora","queda61","airkick":return Corte.CHUTE

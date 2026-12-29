@@ -46,6 +46,7 @@ var until := 0.0
 var row := ""
 var side := 1
 var desvio := Vector2.ZERO
+var mergulho := false
 var tick_phase := 0
 var atlas: Texture2D
 var frames := {}
@@ -57,7 +58,9 @@ var level := 0
 var count := 0
 const NAMES := {"pt":"patas","sb":"sombrinha","fc":"foice","cd":"corda","vr":"varinha","gt":"guitarra"}
 ## Nas poses novas o risco passa por trás do braço e termina no punho, e o arco do golpe final passa à frente do rosto.
-const DESVIO := {"m1":Vector2(6,16),"m6":Vector2(2,10),"queda61":Vector2(12,4)}
+const DESVIO := {"m1":Vector2(6,16),"m6":Vector2(4,8),"queda61":Vector2(12,4)}
+## Na pose nova a voadora desce em diagonal: o risco gira junto, em radianos.
+const MERGULHO := .5
 const SUFFIX := {"pl":"land","pd":"drop","rh":"ride","sf":"shout","sp":"special"}
 
 static func install(g, world: Node2D, player: Player) -> void:
@@ -146,13 +149,14 @@ func _style(anim: String,m: Dictionary) -> String:
 	return anim
 
 func _emit(now: float,style: String) -> void:
-	row=weapon+"_"+style
+	var novas:=is_same(hero._info,Player.Chutes.golpes)
+	row=weapon+"_"+("m5" if novas and style=="m6" else style)   # o m6 novo é um gancho: usa o risco que sobe
 	start=now
 	hit_at=now
 	until=now+(.2 if style in ["m1","m2","m5","m6","m7","bite","water"] else .27)
 	side=hero.facing
-	var novas:=is_same(hero._info,Player.Chutes.golpes)
 	desvio=DESVIO.get(tag,Vector2.ZERO) if novas else Vector2.ZERO
+	mergulho=novas and tag=="voadora"
 	z_index=hero.z_index-1 if novas else 452
 	tick_phase+=1
 	count+=1
@@ -216,7 +220,8 @@ func _draw() -> void:
 	if visible and Player.Chutes.DATA.has(tag):
 		var i := Player.Chutes.DATA.keys().find(tag)
 		var phase := clampi(int(6.0*(game.clock-start)/maxf(.001,until-start)),0,5)
-		draw_set_transform(Vector2.ZERO,0,Vector2(side,1))
+		var giro:=MERGULHO*side if mergulho else 0.
+		draw_set_transform(Vector2(0,-22) if mergulho else Vector2.ZERO,giro,Vector2(side,1))
 		draw_texture_rect_region(preload("res://assets/chutes_v077/tracos.png"),Rect2(Vector2(-64,-88)+desvio,Vector2(176,112)),Rect2(176*phase,112*i,176,112))
 		return
 	if not visible or not frames.has(row):

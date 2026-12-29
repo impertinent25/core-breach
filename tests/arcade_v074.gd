@@ -69,7 +69,7 @@ func run()->void:
 	check(strike(p._named("m5"))==a.SOCOS[0],"retorna ao primeiro")
 	for key in ["m3","crescente","voadora","queda61","airkick"]:
 		check(strike(p._named(key))==a.CORTES[a.Corte.CHUTE],"chute "+key)
-	for pair in [[5,"m3"],[8,"voadora"]]:
+	for pair in [[5,"m3"],[9,"voadora"]]:
 		check(a.corte_de_contato({"anim":pair[1],"serie":pair[0]})==a.Corte.PADRAO,"respiro da série")
 	for pair in [[6,"crescente"],[10,"queda61"]]:
 		check(a.corte_de_contato({"anim":pair[1],"serie":pair[0]})==a.Corte.CHUTE,"acento da série")
