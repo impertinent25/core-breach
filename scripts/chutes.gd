@@ -129,7 +129,7 @@ func dress(actor: Actor, sheet: Dictionary) -> void:
 	actor._info = sheet
 	actor.body.frame = 0
 	if active:
-		var path := (GOLPES if novas else DIR) + skin() + ".png" if extra.is_empty() else Extra.DIR+extra+".png"
+		var path := (GOLPES if novas else DIR) + skin() + ".png" if extra.is_empty() else Extra.png(extra)
 		_regular = antiga
 		_parts = load(Sheets.DIR + actor.sheet + "_pecas.png")
 		actor.body.texture = guarda(path)

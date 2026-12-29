@@ -31,6 +31,8 @@ uniform float water_line = 0.0;
 uniform sampler2D close_color : source_color, filter_linear, repeat_disable;
 uniform sampler2D close_parts : filter_nearest, repeat_disable;
 uniform bool enlarged = false;
+// A folha de close desta vez não é em dobro: mesmo recorte de pixel da folha comum.
+uniform bool close_crisp = false;
 uniform vec2 close_grid = vec2(0.0);
 uniform vec4 close_rect = vec4(0.0);
 varying vec4 tint;
@@ -43,7 +45,7 @@ void fragment() {
 	float piece;
 	if (close_grid.x > 0.0) {
 		vec2 q = close_rect.xy + fract(UV * close_grid) * close_rect.zw;
-		COLOR = tint * texture(close_color, q);
+		COLOR = tint * texture(close_color, close_crisp ? grade_pixel(q, 1.0 / vec2(textureSize(close_color, 0))) : q);
 		piece = texture(close_parts, q).r;
 	} else {
 		COLOR = tint * texture(TEXTURE, enlarged ? UV : grade_pixel(UV, TEXTURE_PIXEL_SIZE));
