@@ -1798,6 +1798,12 @@ func _player_hits(e: Enemy) -> void:
 			contact=overlap.get_center()+Vector2(0,e.depth_y())
 			x=contact.x
 			y=contact.y
+	else:
+		var golpe:=player.ponto_de_contato(e)
+		if golpe.is_finite():
+			contact=golpe
+			x=golpe.x
+			y=golpe.y
 	if m.get("vaccine", false):
 		var prior := e.hp
 		e.vaccinate(player.world_x)

@@ -63,7 +63,7 @@ func conter(g,antes:float)->void:
 	var p:Player=g.player
 	if index==0 or weapon!="soco" or p.state!=Actor.State.ATTACK:return
 	# As poses novas esticam o braço e a perna: um passo a menos, e o alvo não some atrás dela.
-	var perto:=18. if is_same(p._info,Player.Chutes.golpes) else 6.
+	var perto:=26. if is_same(p._info,Player.Chutes.golpes) else 6.
 	for e:Enemy in g.enemies:
 		var folga:=(e.world_x-antes)*p.facing
 		if e.dead or folga<=0. or absf(e.world_z-p.world_z)>12.:continue
@@ -82,7 +82,7 @@ func confirm(g, e:Enemy, contact:Vector2) -> void:
 		p.height=maxf(.1,p.height)
 	if index==10:
 		finals+=1
-		if weapon=="soco":Impacto.burst(g,contact,p.facing,weapon)
+		if weapon=="soco":Impacto.burst(g,Vector2(e.world_x,contact.y),p.facing,weapon)   # no meio do inimigo, longe do rosto dela
 		else:preload("res://scripts/finais62.gd").burst(g,contact,p.facing,weapon)
 
 func tick(p:Player,dt:float,dir:Vector2)->bool:
