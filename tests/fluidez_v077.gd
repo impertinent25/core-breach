@@ -228,7 +228,7 @@ func poses()->void:
 	check(not K.golpes_info().is_empty(),"atlas novo aceito")
 	check(not K.golpes_valid({}) and not K.golpes_valid(K.info()),"atlas errado recusado")
 	for caso in [["",true],["bailarina",true],["",false]]:
-		var novo:bool=caso[0]=="" and caso[1]
+		var novo:bool=caso[1]
 		Settings.poses_novas=caso[1]
 		p.wear_outfit(caso[0])
 		for e in g.enemies:e.world_z=50.
@@ -247,7 +247,7 @@ func poses()->void:
 				p.sync_view()
 				var arquivo:String=p.body.texture.resource_path
 				if novo:
-					check(arquivo==K.GOLPES+"classica.png" and p.body.hframes==6 and p.body.vframes==9,id+" folha nova")
+					check(arquivo==K.GOLPES+K.skin()+".png" and p.body.hframes==6 and p.body.vframes==9,id+" folha nova")
 					if ordem.is_empty() or ordem[-1]!=p.body.frame:ordem.append(p.body.frame)
 					if p.body.frame==int(q.borrao):borrao+=1
 					var contato:bool=p.body.frame==int(q.contato)
@@ -267,10 +267,14 @@ func poses()->void:
 	# Troca de roupa no meio do golpe não deixa a folha errada.
 	Settings.poses_novas=true
 	p.serie.begin(p)
+	check(is_same(K.folha(p,p.anim),K.golpes),"roupa com PNG usa a folha nova")
+	Sheets.dressed="sem_folha"
+	check(not is_same(K.folha(p,p.anim),K.golpes),"roupa sem PNG fica na folha antiga")
+	Sheets.dressed=""
 	p.wear_outfit("bailarina")
-	check(p.body.texture==Sheets.texture("isis") and p.body.hframes==16,"troca de roupa no golpe")
+	check(p.body.texture.resource_path==K.GOLPES+"bailarina.png" and p.body.hframes==6,"troca de roupa no golpe")
 	p.wear_outfit("")
-	check(p.body.texture==Sheets.texture("isis"),"volta à roupa de sempre")
+	check(p.body.texture.resource_path==K.GOLPES+"classica.png" and p.body.hframes==6,"volta à roupa de sempre")
 
 ## O contato desenhado fica no punho ou no pé, dos dois lados, e sempre dentro do inimigo.
 func ponto(id:String)->void:

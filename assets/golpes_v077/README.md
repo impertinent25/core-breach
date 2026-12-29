@@ -1,8 +1,8 @@
 # Golpes v077 da Isis: poses extremas da série de dez
 
-Gerado por `tools/golpes_v077.py`. Por enquanto só existe a roupa padrão.
+Gerado por `tools/golpes_v077.py`. Tem as 31 roupas.
 
-- `classica.png`: folha da roupa padrão. As outras roupas terão o nome usado em `Sheets.dressed` (`bailarina.png`...), como em `assets/chutes/`.
+- `classica.png`: folha da roupa padrão. As outras roupas têm o nome usado em `Sheets.dressed` (`bailarina.png`...), como em `assets/chutes/`.
 - `pecas.png`: máscara das peças de roupa (vermelho = peça x 40) para o parâmetro `parts` do material. Uma só para todas as roupas.
 - `golpes.json`: `cols`, `rows`, `w`, `h`, `ox`, `oy`, `anims`, `costas` (ponto da arma nas costas, um por quadro).
 
@@ -17,7 +17,7 @@ Folha de 864 x 1116, 6 colunas x 9 linhas, célula de 144 x 124, âncora dos pé
 | m3 | 20 | 21 | 22 | 23 | 24 | 20 21 22 22 23 24 24 | 36, -20 | giro, calcanhar de costas |
 | crescente | 25 | 26 | 27 | 28 | 29 | 25 26 27 27 28 29 | 17, -55 | perna na vertical |
 | tesoura | 30 | 31 | 32 | 33 | 34 | 30 31 32 32 33 34 | 32, -30 | salto com as pernas abertas |
-| voadora | 35 | 36 | 37 | 38 | 39 | 35 36 37 37 38 39 | 28, -8 | mergulho em diagonal |
+| voadora | 35 | 36 | 37 | 38 | 39 | 35 36 37 37 38 39 | 31, -8 | mergulho em diagonal |
 | joelho61 | 40 | 41 | 42 | 43 | 44 | 40 41 42 42 43 44 | 25, -34 | puxa e dá a joelhada |
 | queda61 | 45 | 46 | 47 | 48 | 49 | 45 46 47 47 48 49 | 39, -4 | martelo de cima para baixo |
 
@@ -31,6 +31,6 @@ Lote das 31 roupas, na raiz do projeto (pula o PNG que já existe):
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -t 4 -P tools\golpes_v077.py -- assets/golpes_v077
 ```
 
-Cada contato tem altura e direção próprias (rodada 3): ao mudar uma pose, confira na tira de silhuetas que ela não ficou igual a outra. `legl` estica a perna de trás, só nesta ferramenta. Não vire a Isis de cabeça para baixo: a saia mostra o avesso e o rosto perde pixels.
+Cada contato tem altura e direção próprias (rodada 3): ao mudar uma pose, confira na tira de silhuetas que ela não ficou igual a outra. Só nesta ferramenta: `legl` estica a perna de trás e `capa` desgira a peça das costas, para capa e asas não furarem o chão na varredura. Na unicórnio a ponta da cauda encosta na borda de baixo no quadro 17. Não vire a Isis de cabeça para baixo: a saia mostra o avesso e o rosto perde pixels.
 
 Tiras de conferência: `tools/golpes_v077_tira.py -- assets/golpes_v077 PASTA [sufixo]`.
