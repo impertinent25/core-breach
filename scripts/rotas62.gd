@@ -56,6 +56,8 @@ static func strike(p:Player,kind:String,n:int)->Dictionary:
 	m.dmg=3 if n==10 else 1
 	m.knock=185. if n==10 else (22. if kind in ["corda","varinha"] else 35.)
 	m.lift=0. if n<6 else float(LIFT[kind][n-6])
+	# O contato seguinte vem mais tarde (Player._ritmo): o alvo precisa esperar no ar.
+	if n in [7,8,9]:m.lift+=25.
 	# Mantém o tiro de longa distância no ataque simples da varinha,
 	# e intercala os disparos com ataques próximos, sem acertar duas vezes.
 	var spell:String={

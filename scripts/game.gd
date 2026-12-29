@@ -1406,7 +1406,7 @@ func _tick_play(delta: float, pad: Dictionary) -> void:
 		for k in Player.BUTTONS:
 			if k != "strong" and pad.get(k, false):
 				player.buf = k
-				player.buf_t = Player.BUFFER
+				player.buf_t = player.fila(k)
 		return
 	_strong_down = false
 	_strong_up = false

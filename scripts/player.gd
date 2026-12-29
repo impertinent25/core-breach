@@ -10,6 +10,8 @@ const JUMP_V := 236.0
 const METER_MAX := 10
 ## Tempo em que um botão apertado cedo demais ainda vale.
 const BUFFER := 0.2
+## Durante um golpe o toque espera ele acabar: apertar cedo nunca se perde.
+const BUFFER_GOLPE := 0.45
 var serie := preload("res://scripts/sequencia.gd").new()
 ## Esquiva: uma cambalhota curta em qualquer direção, sem levar dano em quase toda ela.
 const DODGE_T := 0.34
@@ -604,7 +606,7 @@ func tick(delta: float, pad: Dictionary) -> void:
 	for k in BUTTONS:
 		if pad.get(k, false):
 			buf = k
-			buf_t = .30 if k=="attack" and serie.index>0 else BUFFER
+			buf_t = fila(k)
 	if pad.get("toy_next", false) and cycle_toy(1):
 		toy_changed.emit()
 	if pad.get("toy_prev", false) and cycle_toy(-1):
@@ -622,6 +624,7 @@ func tick(delta: float, pad: Dictionary) -> void:
 		_tick_ride(delta, dir)
 		clamp_depth()
 		return
+	anim_rate = _ritmo()
 	if tick_common(delta):
 		dodge_t = 0.0
 		clamp_depth()
@@ -1077,11 +1080,45 @@ func _branch(path: Array, index: int, gear: String="") -> void:
 ## Quanto do passo do golpe cabe neste quadro: começa perto do dobro e freia até quase zero.
 ## A soma na janela é a mesma da velocidade constante, então a distância total não muda.
 func arranque(delta: float, de: int = 0) -> float:
-	var passo := delta * anim_rate
-	var quadro := passo * float(_info["anims"][anim]["fps"])
-	var ini := maxi(ceili(de / quadro - 0.001), 1)
-	var n := ceili((int(move["to"]) + 1) / quadro - 0.001) - ini
-	return 2.0 * clampi(n - roundi(anim_t / passo) + ini, 0, n) / (n + 1.0)
+	var fps := float(_info["anims"][anim]["fps"])
+	var quadro := delta * float(move.get("speed", 1.0)) * fps
+	var n := ceili((int(move["to"]) + 1) / quadro - 0.001) - maxi(ceili(de / quadro - 0.001), 1)
+	# O relógio muda de passo entre as poses: anda pela parte da janela já percorrida.
+	var passo := anim_rate * delta * fps
+	var larg := int(move["to"]) + 1.0 - de
+	var agora := (anim_t * fps - de) / larg
+	var falta := func(u: float) -> float: return pow(1.0 - clampf(u, 0.0, 1.0), 2.0)
+	var resto: float = 0.0 if agora + passo / larg >= 0.999 else falta.call(agora)
+	return n * (falta.call(agora - passo / larg) - resto)
+
+## Por quanto tempo o botão fica guardado.
+func fila(k: String) -> float:
+	return BUFFER_GOLPE if k in ["attack", "strong", "toy"] and (serie.index > 0 or state == State.ATTACK) else BUFFER
+
+## Relógio do golpe, a pedido do autor: preparo e contato seguram a pose, o borrão passa rápido.
+## Só freia, nunca acelera. Quem depende do tempo por outro caminho (queda, carga, tiro, vários acertos) fica igual.
+func _ritmo() -> float:
+	if state != State.ATTACK or anim != move.get("anim", ""):
+		return anim_rate
+	for k in ["air", "special", "charged", "pound", "rehit", "roam", "fire", "lunge"]:
+		if move.has(k) and not (k == "air" and move.has("serie")):
+			return anim_rate
+	var a: Dictionary = _info["anims"][anim]
+	var f := frame_index()
+	var from := int(move["from"])
+	var n := int(a["n"])
+	var to := mini(int(move["to"]), n - 1)
+	var base := float(move.get("speed", 1.0))
+	if from < 1 or from >= n or (f == from - 1 and from > 1):
+		return base
+	var pose := minf(0.06, 0.18 / maxi(1, n - 1 - to))
+	if f < from:
+		pose = 0.12 if from == 1 else 0.08 / (from - 1)
+	elif f <= to:
+		pose = 0.18 / (to - from + 1)
+	if move.get("serie", 0) == 10:
+		pose *= 1.25
+	return minf(base, 1.0 / (float(a["fps"]) * pose))
 
 func _tick_attack(delta: float, dir: Vector2) -> void:
 	var f := frame_index()
@@ -1134,7 +1171,7 @@ func _tick_attack(delta: float, dir: Vector2) -> void:
 	if move.has("fire") and not fired and f >= int(move["fire"]):
 		fired = true
 		toy_fired.emit(toy_in_use)
-	var can := f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]))
+	var can := f >= int(move["cancel"]) or (hit_confirm and f >= int(move["to"]) + int(move.has("serie")))
 	if can and buf != "":
 		if move.has("path") and buf in ["attack","strong"]:
 			var n := int(move.index)+1

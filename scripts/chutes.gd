@@ -79,7 +79,7 @@ static func golpes_info() -> Dictionary:
 static func borrao(p: Player) -> int:
 	var a:Dictionary=golpes.anims[p.anim]
 	var passo:=p.anim_t*float(a.fps)-float(p.move.get("from",99))
-	return int(a.quadros.borrao) if passo>=-.45 and passo<0. and not a.seq.has(a.quadros.borrao) else -1
+	return int(a.quadros.borrao) if passo>=-minf(.45,.8*p.anim_rate) and passo<0. and not a.seq.has(a.quadros.borrao) else -1
 
 static func skin() -> String:
 	return "classica" if Sheets.dressed.is_empty() else Sheets.dressed

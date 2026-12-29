@@ -46,7 +46,7 @@ func _next(p: Player) -> void:
 	move.arma_serie=weapon
 	move.dmg=1 if index<10 else 3
 	move.knock=35.0 if index<10 else 164.0
-	move.lift=0.0 if index<6 else (220.0 if index==6 else 87.0)
+	move.lift=0.0 if index<6 else (220.0 if index==6 else 105.0)   # o alvo fica no ar até o próximo contato, agora mais longe
 	move.step=34.0 if index<6 else (17.0 if index<10 else 0.0)
 	move.z_tol=12.0
 	if index>=7:
@@ -100,7 +100,7 @@ func tick(p:Player,dt:float,dir:Vector2)->bool:
 		clear()
 		return false
 	var f:=p.frame_index()
-	if index<10 and hits==index and p.buf=="attack" and (not acting or f>=int(p.move.get("fire",p.move.from))+1):
+	if index<10 and hits==index and p.buf=="attack" and (not acting or f>int(p.move.to)):
 		p._face(dir)
 		_next(p)
 		return true
