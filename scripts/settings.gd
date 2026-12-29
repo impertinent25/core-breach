@@ -23,6 +23,8 @@ static var light: int = 0
 ## Último espaço de jogo salvo usado (ver Save).
 static var relaxed := false
 static var still_camera := false
+## Poses novas da série de socos (assets/golpes_v077). Desligada, volta às folhas de antes. Não é salva.
+static var poses_novas := true
 static var window_width:=0
 static var soft_text:=true
 static var mobile_integer:=false

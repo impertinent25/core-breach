@@ -62,10 +62,12 @@ func _next(p: Player) -> void:
 func conter(g,antes:float)->void:
 	var p:Player=g.player
 	if index==0 or weapon!="soco" or p.state!=Actor.State.ATTACK:return
+	# As poses novas esticam o braço e a perna: um passo a menos, e o alvo não some atrás dela.
+	var perto:=18. if is_same(p._info,Player.Chutes.golpes) else 6.
 	for e:Enemy in g.enemies:
 		var folga:=(e.world_x-antes)*p.facing
 		if e.dead or folga<=0. or absf(e.world_z-p.world_z)>12.:continue
-		p.world_x=antes+p.facing*minf((p.world_x-antes)*p.facing,maxf(0.,folga-e.half_width-6.))
+		p.world_x=antes+p.facing*minf((p.world_x-antes)*p.facing,maxf(0.,folga-e.half_width-perto))
 
 func confirm(g, e:Enemy, contact:Vector2) -> void:
 	var p:Player=g.player

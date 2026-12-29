@@ -36,28 +36,72 @@ static func info() -> Dictionary:
 		else:push_error("Atlas de chutes incompleto: "+DIR+"chutes.json. Usando a folha principal.")
 	return meta
 
+## Poses novas da série de socos. Quando a roupa ou o golpe não estão nesta pasta,
+## vale a folha de sempre.
+const GOLPES := "res://assets/golpes_v077/"
+const GRADE := {"cols":6,"rows":6,"w":144,"h":124,"ox":72,"oy":106}
+static var golpes := {}
+static var golpes_checked := false
+
+# Mesma grade dos chutes, mas com "seq". Passos e ritmo iguais aos da folha que ela
+# substitui: a janela de dano lê o relógio da animação.
+static func golpes_valid(data: Variant) -> bool:
+	if not data is Dictionary or not data.get("anims") is Dictionary or not data.get("costas") is Array:return false
+	for key in GRADE:
+		if data.get(key)!=GRADE[key]:return false
+	for key in data.anims:
+		var a:Variant=data.anims[key]
+		var antes:Variant=(info() if DATA.has(key) else Sheets.meta("isis")).get("anims",{}).get(key)
+		if not a is Dictionary or not antes is Dictionary or not a.get("seq") is Array:return false
+		if a.get("n")!=antes.n or a.get("fps")!=antes.fps or a.get("loop")!=false or a.seq.size()!=int(a.n):return false
+		for i in a.seq:
+			if i<0 or i>=data.costas.size():return false
+		# O borrão só engana o olho se passar num único passo.
+		if a.get("quadros",{}).has("borrao") and a.seq.count(a.quadros.borrao)!=1:return false
+	return true
+
+static func golpes_info() -> Dictionary:
+	if not golpes_checked:
+		golpes_checked=true
+		var source:Variant=JSON.parse_string(FileAccess.get_file_as_string(GOLPES+"golpes.json"))
+		if golpes_valid(source):golpes=source
+		else:push_error("Atlas de golpes incompleto: "+GOLPES+"golpes.json. Usando as folhas de antes.")
+	return golpes
+
+static func skin() -> String:
+	return "classica" if Sheets.dressed.is_empty() else Sheets.dressed
+
+## Qual folha desenha esta animação agora.
+static func folha(actor: Actor, anim: String) -> Dictionary:
+	var m := actor.move
+	if Settings.poses_novas and actor.state==Actor.State.ATTACK and m.get("arma_serie","")=="soco" and m.get("anim","")==anim and actor.grow==1.0:
+		if golpes_info().get("anims",{}).has(anim) and ResourceLoader.exists(GOLPES+skin()+".png"):return golpes
+	return info() if DATA.has(anim) and not info().is_empty() else Sheets.meta("isis")
+
 # A textura principal e sua máscara precisam continuar vivas enquanto o
 # sprite mostra os chutes. Sem estas referências são decodificadas e enviadas
 # à GPU de novo no primeiro quadro de cada retorno.
 var _regular: Texture2D
 var _parts: Texture2D
 var _kick: Texture2D
-var _skin := ""
+var _path := ""
 const KICK_PARTS := preload("res://assets/chutes/pecas.png")
+const GOLPES_PARTS := preload("res://assets/golpes_v077/pecas.png")
 
 func release_pose() -> void:
 	_regular = null
 	_parts = null
 
-func dress(actor: Actor, active: bool) -> void:
-	if active and info().is_empty():return
-	actor._info = info() if active else Sheets.meta("isis")
+func dress(actor: Actor, sheet: Dictionary) -> void:
+	var active := not is_same(sheet, Sheets.meta("isis"))
+	var novas := active and is_same(sheet, golpes)
+	actor._info = sheet
 	actor.body.frame = 0
 	if active:
-		var skin := "classica" if Sheets.dressed.is_empty() else Sheets.dressed
-		if _skin != skin:
-			_skin = skin
-			_kick = load(DIR + skin + ".png")
+		var path := (GOLPES if novas else DIR) + skin() + ".png"
+		if _path != path:
+			_path = path
+			_kick = load(path)
 		_regular = Sheets.texture("isis")
 		_parts = load(Sheets.DIR + "isis_pecas.png")
 		actor.body.texture = _kick
@@ -67,7 +111,7 @@ func dress(actor: Actor, active: bool) -> void:
 	actor.body.vframes = int(actor._info.rows)
 	Outfit.apply(actor)
 	if active:
-		actor.mat.set_shader_parameter("parts", KICK_PARTS)
+		actor.mat.set_shader_parameter("parts", GOLPES_PARTS if novas else KICK_PARTS)
 	else:
 		release_pose()
 

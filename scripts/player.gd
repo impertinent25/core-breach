@@ -286,8 +286,9 @@ func setup(x: float, z: float) -> void:
 ## Veste uma roupa da loja; "" volta para a de sempre.
 func wear_outfit(name: String) -> void:
 	Sheets.dressed = name
-	if sheet=="isis" and Chutes.DATA.has(anim):
-		_kicks.dress(self,true)
+	if sheet=="isis" and not is_same(_info,Sheets.meta("isis")):
+		_kicks.release_pose()
+		_kicks.dress(self,Chutes.folha(self,anim))
 		_sync_close()
 		return
 	body.texture = preload("res://scripts/figurino_flor.gd").sheet("") if sheet=="flor" else Sheets.texture(sheet)
@@ -313,6 +314,9 @@ func attack_active() -> bool:
 func sync_view() -> void:
 	super.sync_view()
 	preload("res://scripts/poses62.gd").apply(self)
+	# Na mesma linha do inimigo, o braço e a perna esticados passam por cima dele.
+	if is_same(_info, Chutes.golpes):
+		z_index += 1
 	if state == State.ATTACK and seat == 0.0 and not is_special():
 		body.position += _inclinado() * Sheets.ART
 	if _scarf:
@@ -380,8 +384,10 @@ func become(who: String) -> void:
 	set_state(State.IDLE, "idle")
 
 func play(p_anim: String, restart: bool = false) -> void:
-	if sheet=="isis" and not _info.is_empty() and has_anim("voadora") != Chutes.DATA.has(p_anim):
-		_kicks.dress(self,Chutes.DATA.has(p_anim))
+	if sheet=="isis" and not _info.is_empty():
+		var folha := Chutes.folha(self,p_anim)
+		if not is_same(folha,_info):
+			_kicks.dress(self,folha)
 	if sheet=="isis" and Chutes.DATA.has(p_anim) and not _info.is_empty() and not has_anim(p_anim):
 		p_anim="m3"
 	super.play(p_anim if _info.is_empty() or has_anim(p_anim) else FLOR_POSE.get(p_anim, "idle"), restart)
