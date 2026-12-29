@@ -315,8 +315,12 @@ func sync_view() -> void:
 	super.sync_view()
 	preload("res://scripts/poses62.gd").apply(self)
 	# Na mesma linha do inimigo, o braço e a perna esticados passam por cima dele.
+	# Entre os dois sobra um degrau para o risco (combo_fx.gd).
 	if is_same(_info, Chutes.golpes):
-		z_index += 1
+		z_index += 2
+		var borrao := Chutes.borrao(self)
+		if borrao >= 0:
+			body.frame = borrao
 	if state == State.ATTACK and seat == 0.0 and not is_special():
 		body.position += _inclinado() * Sheets.ART
 	if _scarf:
@@ -336,6 +340,16 @@ func sync_view() -> void:
 	back.show_behind_parent = int(at[3]) == 0
 	var ox := float(_info["ox"]) + float(at[0])
 	back.position = Vector2(float(_info["w"]) - ox if body.flip_h else ox, float(_info["oy"]) + float(at[1])).round()
+
+## Onde o punho ou o pé acerta nas poses novas, dentro do corpo do inimigo. Só para o desenho.
+## INF quando a folha não diz.
+func ponto_de_contato(e: Actor) -> Vector2:
+	if not is_same(_info, Chutes.golpes):
+		return Vector2.INF
+	var p: Array = Chutes.golpes.anims[anim].ponto
+	var corpo := e.hurt_box()
+	corpo.position.y += e.depth_y()
+	return Vector2(world_x + facing * float(p[0]) * Sheets.ART, feet_y() - height + float(p[1]) * Sheets.ART).clamp(corpo.position, corpo.end)
 
 ## O corpo recua no preparo e cai para a frente no contato, em pixels inteiros da folha.
 func _inclinado() -> Vector2:

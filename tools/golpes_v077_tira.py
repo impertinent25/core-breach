@@ -1,5 +1,5 @@
 """Tiras de conferência dos golpes v077 e medidas de amplitude (atual x nova).
-blender -b --factory-startup -P tools/golpes_v077_tira.py -- PASTA_DO_ATLAS PASTA_DAS_PROVAS
+blender -b --factory-startup -P tools/golpes_v077_tira.py -- PASTA_DO_ATLAS PASTA_DAS_PROVAS [sufixo]
 """
 import json, sys
 from pathlib import Path
@@ -10,7 +10,6 @@ import golpes_v077 as g
 
 RAIZ = Path(__file__).resolve().parent.parent
 FUNDO, PISO, BONECO = (126, 142, 170, 255), (84, 96, 122, 255), 62       # altura da Isis parada, em pixels
-MEMBRO = dict(m1="ra", m6="ra", queda61="ra", joelho61="joelho")          # o resto acerta com o pé da frente
 
 
 def ler(p):
@@ -35,7 +34,7 @@ def celula(a, info, i, silhueta=False):
     return out
 
 
-def main(atlas, provas):
+def main(atlas, provas, sufixo=""):
     atlas, provas = Path(atlas).resolve(), Path(provas).resolve()
     provas.mkdir(parents=True, exist_ok=True)
     novo, ni = ler(atlas / "classica.png"), json.loads((atlas / "golpes.json").read_text("utf8"))
@@ -50,30 +49,36 @@ def main(atlas, provas):
         q = m["quadros"]
         velho, vaz = [seq[0], seq[ini], seq[-2]], np.full((124, 144, 4), 255, np.uint8)
         for lista, preto in ((linhas, False), (pretas, True)):
-            nova = [celula(novo, ni, q[k], preto) if k in q else vaz for k in ("preparo", "borrao", "contato", "assenta")]
+            nova = [celula(novo, ni, q[k], preto) if k in q else vaz for k in g.POSES]
             lista.append(np.hstack([celula(a, info, i, preto) for i in velho] + [vaz[:, :12]] + nova))
     for tag, ls in (("comparacao", linhas), ("silhueta", pretas)):
         for parte, k in (("1a5", 0), ("6a10", 5)):
-            g.png(provas / f"{tag}_{parte}_4x.png", np.vstack(ls[k:k + 5]).repeat(4, 0).repeat(4, 1))
-        g.png(provas / f"{tag}_1x.png", np.vstack(ls))
+            g.png(provas / f"{tag}_{parte}_4x{sufixo}.png", np.vstack(ls[k:k + 5]).repeat(4, 0).repeat(4, 1))
+        g.png(provas / f"{tag}_1x{sufixo}.png", np.vstack(ls))
 
     # Medidas pela cinemática: atual = poses-chave da fonte; deslocamento em alturas do corpo.
     an = g.sh.an.isis()
     chutes = fontes()
     quadros, ficha = g.poses()
-    print("golpe | membro | atual: avanço, cabeça dx, dy | nova: avanço, cabeça dx, dy | deslize do apoio (px)")
+    print("golpe | membro | atual: avanço, cabeça dx, dy | nova: avanço, cabeça dx, dy | deslize do apoio (px) | ponta além do rosto")
     for nome, f in ficha.items():
         ps = an[nome][2] if nome in an else chutes[nome]
         ini = {"m3": 2}.get(nome, 1 if nome in an else 2)
         nv = quadros[f["start"]:f["start"] + f["n"]]
-        mb, txt = MEMBRO.get(nome, "rl"), []
-        for p, c in ((ps[0], ps[ini]), (nv[0], nv[-2])):
+        mb, txt = g.MEMBRO.get(nome, "rl"), []
+        for p, c in ((ps[0], ps[ini]), (nv[0], nv[2])):
             p, c = g.fk(p), g.fk(c)
             d = lambda q: (c[q][0] - p[q][0], c[q][1] - p[q][1])
             txt.append("%.2f, %+.0f%%, %+.0f%%" % (np.hypot(*d(mb)) / BONECO, d("cabeca")[0] / BONECO * 100, d("cabeca")[1] / BONECO * 100))
         ap = g.GOLPES[nome][0].get("apoio")
         xy = np.array([g.fk(p)[ap] for p in nv]) if ap else None
-        print("MEDIDA", nome, "|", mb, "|", txt[0], "|", txt[1], "|", "ar" if xy is None else round(float(np.ptp(xy, axis=0).max()), 2), flush=True)
+        # na silhueta do contato: a ponta do golpe contra a frente do rosto, da testa ao queixo
+        i = f["start"] + 2
+        alfa = novo[i // ni["cols"] * g.H:, i % ni["cols"] * g.W:][:g.H, :g.W, 3] > 0
+        y = round(g.OY + g.fk(nv[2])["cabeca"][1])
+        frente = lambda a: int(np.flatnonzero(a.any(0)).max())
+        alem = (frente(alfa) - frente(alfa[y - 12:y + 4])) / BONECO
+        print("MEDIDA", nome, "|", mb, "|", txt[0], "|", txt[1], "|", "ar" if xy is None else round(float(np.ptp(xy, axis=0).max()), 2), "| %.2f" % alem, flush=True)
 
 
 def fontes():

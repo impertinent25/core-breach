@@ -135,7 +135,7 @@ func run()->void:
 
 	# A série de socos não atravessa quem está na frente.
 	for outro in g.enemies:outro.world_z=50.
-	for caso in [[true,18.],[false,6.]]:
+	for caso in [[true,26.],[false,6.]]:
 		Settings.poses_novas=caso[0]
 		e=alvo()
 		e.world_x=p.world_x+e.half_width+caso[1]+2.
@@ -185,22 +185,25 @@ func poses()->void:
 		for passo in 10:
 			var id:String=p.anim
 			vistos[id]=true
-			var de:int=K.golpes.anims[id].seq.min()
-			var ate:int=K.golpes.anims[id].seq.max()
+			var q:Dictionary=K.golpes.anims[id].quadros
+			var ordem:=[]
 			var borrao:=0
 			while p.state==Actor.State.ATTACK and p.anim==id and not p.anim_done():
 				p.sync_view()
 				var arquivo:String=p.body.texture.resource_path
 				if novo:
-					check(arquivo==K.GOLPES+"classica.png" and p.body.hframes==6 and p.body.vframes==6,id+" folha nova")
-					check(p.body.frame>=de and p.body.frame<=ate,id+" quadro %d"%p.body.frame)
-					if p.body.frame==K.golpes.anims[id].quadros.get("borrao",-1):borrao+=1
-					var contato:bool=p.body.frame==K.golpes.anims[id].quadros.contato
+					check(arquivo==K.GOLPES+"classica.png" and p.body.hframes==6 and p.body.vframes==9,id+" folha nova")
+					if ordem.is_empty() or ordem[-1]!=p.body.frame:ordem.append(p.body.frame)
+					if p.body.frame==int(q.borrao):borrao+=1
+					var contato:bool=p.body.frame==int(q.contato)
 					check(contato==p.attack_active(),id+" contato na janela de dano")
 				else:
 					check(not arquivo.begins_with(K.GOLPES),id+" folha antiga")
 				p.anim_t+=DT
-			check(borrao<=3,id+" borrão de no máximo um passo: %d"%borrao)
+			if novo:
+				check(ordem==["preparo","borrao","contato","assenta","volta"].map(func(k):return int(q[k])),id+" ordem das poses "+str(ordem))
+				check(borrao>=1 and borrao<=3,id+" borrão de no máximo um passo: %d"%borrao)
+				ponto(id)
 			if passo<9:p.serie._next(p)
 		check(vistos.size()==10,"dez golpes")
 		p.set_state(Actor.State.IDLE,"idle")
@@ -213,6 +216,22 @@ func poses()->void:
 	check(p.body.texture==Sheets.texture("isis") and p.body.hframes==16,"troca de roupa no golpe")
 	p.wear_outfit("")
 	check(p.body.texture==Sheets.texture("isis"),"volta à roupa de sempre")
+
+## O contato desenhado fica no punho ou no pé, dos dois lados, e sempre dentro do inimigo.
+func ponto(id:String)->void:
+	var e:Enemy=g.enemies[0]
+	var k:Array=Player.Chutes.golpes.anims[id].ponto
+	for lado in [1,-1]:
+		p.facing=lado
+		e.world_z=p.world_z
+		e.height=p.height
+		e.world_x=p.world_x+lado*float(k[0])*Sheets.ART
+		var c:=p.ponto_de_contato(e)
+		check(absf(c.x-e.world_x)<.01 and c.y<=p.feet_y()-p.height,id+" contato no punho ou no pé")
+		e.world_x+=lado*60.
+		check(absf(absf(p.ponto_de_contato(e).x-e.world_x)-e.half_width)<.01,id+" contato dentro do inimigo")
+	p.facing=1
+	e.world_z=50.
 
 func faiscas()->int:
 	return g.world.get_children().filter(func(c):return c.get_script()==R.Efeito).size()

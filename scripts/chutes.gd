@@ -39,7 +39,7 @@ static func info() -> Dictionary:
 ## Poses novas da série de socos. Quando a roupa ou o golpe não estão nesta pasta,
 ## vale a folha de sempre.
 const GOLPES := "res://assets/golpes_v077/"
-const GRADE := {"cols":6,"rows":6,"w":144,"h":124,"ox":72,"oy":106}
+const GRADE := {"cols":6,"rows":9,"w":144,"h":124,"ox":72,"oy":106}
 static var golpes := {}
 static var golpes_checked := false
 
@@ -57,7 +57,10 @@ static func golpes_valid(data: Variant) -> bool:
 		for i in a.seq:
 			if i<0 or i>=data.costas.size():return false
 		# O borrão só engana o olho se passar num único passo.
-		if a.get("quadros",{}).has("borrao") and a.seq.count(a.quadros.borrao)!=1:return false
+		var q:Variant=a.get("quadros")
+		if not q is Dictionary or not q.has("borrao") or a.seq.count(q.borrao)>1:return false
+		if q.borrao<0 or q.borrao>=data.costas.size():return false
+		if not a.get("ponto") is Array or a.ponto.size()!=2:return false
 	return true
 
 static func golpes_info() -> Dictionary:
@@ -67,6 +70,13 @@ static func golpes_info() -> Dictionary:
 		if golpes_valid(source):golpes=source
 		else:push_error("Atlas de golpes incompleto: "+GOLPES+"golpes.json. Usando as folhas de antes.")
 	return golpes
+
+## Quem tem um só passo de preparo mostra o borrão no fim dele, no último quadro de tela
+## antes do contato. Os outros já o trazem no "seq".
+static func borrao(p: Player) -> int:
+	var a:Dictionary=golpes.anims[p.anim]
+	var passo:=p.anim_t*float(a.fps)-float(p.move.get("from",99))
+	return int(a.quadros.borrao) if passo>=-.45 and passo<0. and not a.seq.has(a.quadros.borrao) else -1
 
 static func skin() -> String:
 	return "classica" if Sheets.dressed.is_empty() else Sheets.dressed
