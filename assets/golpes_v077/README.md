@@ -31,6 +31,6 @@ Lote das 31 roupas, na raiz do projeto (pula o PNG que já existe):
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup -t 4 -P tools\golpes_v077.py -- assets/golpes_v077
 ```
 
-Cada contato tem altura e direção próprias (rodada 3): ao mudar uma pose, confira na tira de silhuetas que ela não ficou igual a outra. Só nesta ferramenta: `legl` estica a perna de trás e `capa` desgira a peça das costas, para capa e asas não furarem o chão na varredura. Na unicórnio a ponta da cauda encosta na borda de baixo no quadro 17. Não vire a Isis de cabeça para baixo: a saia mostra o avesso e o rosto perde pixels.
+Cada contato tem altura e direção próprias (rodada 3): ao mudar uma pose, confira na tira de silhuetas que ela não ficou igual a outra. Só nesta ferramenta: `legl` estica a perna de trás e `capa` desgira a peça das costas, para capa e asas não furarem o chão na varredura. `AJUSTES` guarda o acerto de um quadro numa roupa só: a brisa da capa (`vento`) na varredura e no giro, e a cauda da unicórnio, que encostava na borda de baixo no quadro 17. Não vire a Isis de cabeça para baixo: a saia mostra o avesso e o rosto perde pixels.
 
 Tiras de conferência: `tools/golpes_v077_tira.py -- assets/golpes_v077 PASTA [sufixo]`.

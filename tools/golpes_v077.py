@@ -86,6 +86,13 @@ GOLPES = {
         dict(lean=44, turn=16, hip=(5, -7), rl=(-20, -82), legk=1.3, ll=(62, -50), la=(48, 38), arml=1.6, ra=(-88, -70), arm=1.8, hair=-1.8, sway=10, sq=.12),
         dict(lean=26, turn=16, hip=(3, -5), rl=(-14, -70), legk=1.2, ll=(44, -40), la=(44, 60), arml=1.4, ra=(-50, -30), arm=1.5, hair=.8, sway=-5, sq=.06)]),
 }
+# Acertos de uma roupa só: {roupa: {quadro: campos}}. vento: brisa própria da peça das costas.
+# Agachada de costas, a capa parada atravessava os braços; na unicórnio a cauda tocava a borda da célula.
+CAPA = {15: dict(capa=0, vento=.3)}
+AJUSTES = dict({n: CAPA for n in ("heroina", "rainha", "elfa", "vampirinha", "ceifadora")}, cavaleira={**CAPA, 20: dict(capa=0, vento=.25)}, unicornio={17: dict(phase=3.3)})
+# Último tom das duas capas vermelhas: o automático é rosa e, com a luz de cima, tomava a capa inteira.
+for k, luz in (("#f03048", "#ff5058"), ("#d8284e", "#f04a68")):
+    sh.CH[k] = (*sh.auto(k)[:3], luz)
 POSES = ("preparo", "borrao", "contato", "assenta", "volta")
 # Quadro de cada passo, com o contato nos mesmos from..to de player.gd e chutes.gd (24 qps).
 # Os quatro golpes de um só passo de preparo não têm o borrão aqui: Player.sync_view o põe no fim desse passo.
@@ -178,7 +185,7 @@ def boneco(d, p):
     def costas(d, g):
         m = d.m.copy()
         d.m = m @ R("Y", p["capa"])
-        L["back"](d, g)
+        L["back"](d, dict(g, hair=p.get("vento", g["hair"])))
         d.m = m
     gd.limb = anota
     if "capa" in p and "back" in L:
@@ -245,7 +252,8 @@ def main(pasta, *nomes):
             t0 = time.monotonic()
             roupas.vestir(None if nome == "classica" else nome)
             sh.ANCHORS.clear()
-            cor, peca = sh.strip("isis", quadros, W, H, OX, OY, False)
+            q = [dict(p, **AJUSTES.get(nome, {}).get(i, {})) for i, p in enumerate(quadros)]
+            cor, peca = sh.strip("isis", q, W, H, OX, OY, False)
             for i in range(len(quadros)):
                 a = cor[:, i * W:(i + 1) * W, 3] > 0
                 if a[0].any() or a[-1].any() or a[:, 0].any() or a[:, -1].any():
