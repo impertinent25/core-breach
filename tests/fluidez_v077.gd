@@ -46,6 +46,8 @@ func run()->void:
 	p.world_z=26.
 	p.facing=1
 
+	check(ResourceLoader.has_cached(Player.Chutes.GOLPES+"classica.png"),"folha dos golpes pronta antes do primeiro soco")
+
 	# Duas fases, com a cor certa: 3 quadros de branco e 4 de vermelho.
 	var e:=alvo()
 	var antes:=faiscas()
@@ -117,6 +119,13 @@ func run()->void:
 		for a in piscadas:
 			pior=maxi(pior,piscadas.filter(func(b):return b>=a and b<=a+60).size())
 		check(pior<=3,"teto no ritmo %d: %s"%[ritmo,piscadas])
+	# Só o décimo pesa: a voadora do toque 9 responde como golpe médio. Fora da série nada muda.
+	p.serie.begin(p)
+	while p.serie.index<10:
+		p.serie._next(p)
+		if p.serie.index==9:check(p.anim=="voadora" and R.peso(p.move)==2 and p.move.sound=="chute","toque 9 médio")
+	check(R.peso(p.move)==4 and p.move.sound=="final","toque 10 pesado")
+	check(R.peso(Player.Chutes.DATA.voadora)==3 and Player.Chutes.DATA.voadora.sound=="final","voadora avulsa igual")
 	p.serie.clear()
 
 	# Grupo apanhando fora de compasso: o teto vale para a tela, não para cada inimigo.
@@ -216,6 +225,7 @@ func run()->void:
 	p.hold_frame(1)
 	check(p._inclinado()==Vector2(1,1),"avanço no contato")
 	poses()
+	rastro()
 	g.queue_free()
 	await process_frame
 	await process_frame
@@ -268,13 +278,35 @@ func poses()->void:
 	Settings.poses_novas=true
 	p.serie.begin(p)
 	check(is_same(K.folha(p,p.anim),K.golpes),"roupa com PNG usa a folha nova")
-	Sheets.dressed="sem_folha"
-	check(not is_same(K.folha(p,p.anim),K.golpes),"roupa sem PNG fica na folha antiga")
-	Sheets.dressed=""
+	p.wear_outfit("sem_folha")
+	check(is_same(p._info,Sheets.meta("isis")) and p.state==Actor.State.ATTACK,"roupa sem PNG fica na folha antiga")
+	check(p.body.texture.resource_path==Sheets.DIR+"isis.png" and p.body.hframes==16 and p.body.vframes==51,"troca para roupa sem PNG no meio do golpe")
+	p.wear_outfit("")
+	p.serie.begin(p)
 	p.wear_outfit("bailarina")
 	check(p.body.texture.resource_path==K.GOLPES+"bailarina.png" and p.body.hframes==6,"troca de roupa no golpe")
 	p.wear_outfit("")
 	check(p.body.texture.resource_path==K.GOLPES+"classica.png" and p.body.hframes==6,"volta à roupa de sempre")
+
+## O risco do soco novo passa por trás do braço; a aura da esquiva e a fita do dueto voltam para a frente.
+func rastro()->void:
+	var fx:Node2D=g.world.get_node("ComboFX")
+	p.wear_outfit("")
+	p.serie.begin(p)
+	p.sync_view()
+	fx._emit(g.clock,"m1")
+	check(fx.z_index==p.z_index-1,"risco atrás do braço")
+	p.start_move(p._named("dash"))
+	check(fx.z_index==452,"golpe seguinte repõe a camada")
+	fx.z_index=1
+	p.become("flor")
+	p.flor_livre=true
+	p.dodge_t=.2
+	fx._process(DT)
+	check(fx.tag=="dodge_flor" and fx.z_index==452,"aura da esquiva na frente")
+	p.dodge_t=0.
+	fx._process(DT)
+	p.become("isis")
 
 ## O contato desenhado fica no punho ou no pé, dos dois lados, e sempre dentro do inimigo.
 func ponto(id:String)->void:
