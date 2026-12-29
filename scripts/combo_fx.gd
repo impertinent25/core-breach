@@ -45,6 +45,7 @@ var start := -1.0
 var until := 0.0
 var row := ""
 var side := 1
+var desvio := Vector2.ZERO
 var tick_phase := 0
 var atlas: Texture2D
 var frames := {}
@@ -148,6 +149,8 @@ func _emit(now: float,style: String) -> void:
 	hit_at=now
 	until=now+(.2 if style in ["m1","m2","m5","m6","m7","bite","water"] else .27)
 	side=hero.facing
+	# No soco novo ela se debruça: o risco sai do punho, e não do queixo.
+	desvio=Vector2(14,8) if tag in ["m1","m6"] and is_same(hero._info,Player.Chutes.golpes) else Vector2.ZERO
 	tick_phase+=1
 	count+=1
 	visible=true
@@ -211,7 +214,7 @@ func _draw() -> void:
 		var i := Player.Chutes.DATA.keys().find(tag)
 		var phase := clampi(int(6.0*(game.clock-start)/maxf(.001,until-start)),0,5)
 		draw_set_transform(Vector2.ZERO,0,Vector2(side,1))
-		draw_texture_rect_region(preload("res://assets/chutes/tracos.png"),Rect2(-16,-64,96,80),Rect2(96*phase,80*i,96,80))
+		draw_texture_rect_region(preload("res://assets/chutes_v077/tracos.png"),Rect2(-64,-88,176,112),Rect2(176*phase,112*i,176,112))
 		return
 	if not visible or not frames.has(row):
 		return
@@ -223,7 +226,7 @@ func _draw() -> void:
 	var box := Rect2(crop[0],crop[1],crop[2],crop[3])
 	var direction := -side if row.ends_with("_spin") and tick_phase%2==0 else side
 	draw_set_transform(Vector2.ZERO,0,Vector2(direction,1))
-	draw_texture_rect_region(atlas,Rect2(Vector2(crop[4],crop[5]),box.size),box)
+	draw_texture_rect_region(atlas,Rect2(Vector2(crop[4],crop[5])+desvio,box.size),box)
 	# Accent marks accumulate along the swing as a route advances.
 	if level>0 and k<4:
 		for j in level:
