@@ -1,9 +1,10 @@
-"""Poses extremas dos golpes com arma da Isis, da Maria Flor e da loba montada (roupa clássica).
-blender -b --factory-startup -t 4 -P tools/golpes_extra_v077.py -- assets/golpes_extra_v077 [martelo ... flor loba]
+"""Poses extremas dos golpes com arma da Isis, da Maria Flor e da loba montada.
+blender -b --factory-startup -t 4 -P tools/golpes_extra_v077.py -- assets/golpes_extra_v077 [martelo ... flor loba] [roupas=bailarina,gata | roupas=todas]
+Sem "roupas=" desenha a clássica. Com "roupas=" grava PASTA/ROUPA/NOME.png, só a cor: ficha e máscara são as da clássica. "roupas=todas" pula o que já existe.
 Cada golpe guarda três poses-chave (preparo, contato, assenta); o borrão e a volta saem delas, e a volta já anda para o preparo do golpe seguinte.
 O ritmo não mora aqui: o jogo monta a ordem dos quadros a partir de from..to (scripts/golpes_extra.gd).
 """
-import json, sys, tempfile, time
+import json, struct, sys, tempfile, time, zlib
 from math import cos, radians, sin
 from pathlib import Path
 sys.dont_write_bytecode = True
@@ -333,6 +334,15 @@ def borda(a):
     a[(solid == 0) & (count == 2)] = [14, 6, 26, 60]
 
 
+def ajuste(veste, i, p):
+    """Tronco para trás: a peça das costas pende reta, senão a barra fura o chão.
+    No contato de costas, a capa escura deitada no vento pegava a luz de cima e ficava com cara de avesso."""
+    k = dict(capa=-p["lean"]) if p["lean"] < 0 else {}
+    if veste in ("elfa", "ceifadora") and i % 5 == 2 and cos(radians(p["turn"])) < -.7:
+        k["vento"] = .4
+    return k
+
+
 # ------------------------------------------------------------------ saída
 def grade(fita, w, h, cols):
     n = fita.shape[1] // w
@@ -355,20 +365,72 @@ CEL_FLOR = dict(cols=10, w=100, h=84, ox=48, oy=68)
 CEL_LOBA = dict(cols=8, w=432, h=336, ox=196, oy=300)     # em dobro; mesma célula de sprites/loba.json
 
 
-def main(pasta, *nomes):
-    pasta = Path(pasta).resolve()
-    pasta.mkdir(parents=True, exist_ok=True)
+def png8(path, a):
+    """PNG de paleta, sem perda, quando a folha tem até 256 cores."""
+    cores, idx = np.unique(a.reshape(-1, 4), axis=0, return_inverse=True)
+    if len(cores) > 256:
+        return g.png(path, a)
+    idx = idx.reshape(a.shape[:2]).astype(np.uint8)
+
+    def bloco(tag, d):
+        return struct.pack(">I", len(d)) + tag + d + struct.pack(">I", zlib.crc32(tag + d))
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">2I5B", a.shape[1], a.shape[0], 8, 3, 0, 0, 0))
+                     + bloco(b"PLTE", cores[:, :3].tobytes()) + bloco(b"tRNS", cores[:, 3].tobytes())
+                     + bloco(b"IDAT", zlib.compress(b"".join(b"\0" + r.tobytes() for r in idx), 9)) + bloco(b"IEND", b""))
+
+
+def liga():
+    """Troca os bonecos pelos desta ferramenta."""
     gd.ITEMS["martelo"] = gd.mallet
     gd.DOLLS["isis"] = (boneco, *gd.DOLLS["isis"][1:])
     gd.DOLLS["flor"] = (sozinha, *gd.DOLLS["flor"][1:])
     gd.flor = lobinha                                       # quem monta a loba chama por este nome
+
+
+def passes_em(tmp):
+    def passes(*a):
+        r = bpy.context.scene.render
+        r.threads_mode, r.threads = "FIXED", 4
+        bpy.context.scene.cycles.device = "CPU"
+        return g.pixfin.passes(*a, tmp=tmp + "/pass")
+    return passes
+
+
+def vestidas(pasta, nomes, vestes, pula):
+    """As outras roupas. A loba sai no tamanho de assets/sprites/roupas, e não em dobro como a clássica."""
+    liga()
     with tempfile.TemporaryDirectory() as tmp:
-        def passes(*a):
-            r = bpy.context.scene.render
-            r.threads_mode, r.threads = "FIXED", 4
-            bpy.context.scene.cycles.device = "CPU"
-            return g.pixfin.passes(*a, tmp=tmp + "/pass")
-        sh.passes = passes
+        sh.passes = passes_em(tmp)
+        for veste in vestes:
+            g.roupas.vestir(veste)
+            (pasta / veste).mkdir(parents=True, exist_ok=True)
+            for nome in nomes:
+                arq = pasta / veste / (nome + ".png")
+                if pula and arq.exists():
+                    continue
+                t0 = time.monotonic()
+                monta = nome == "loba"
+                cel = {k: v if k == "cols" else v // 2 for k, v in CEL_LOBA.items()} if monta else CEL
+                qs = loba() if monta else [dict(p, **ajuste(veste, i, p)) for i, p in enumerate(arma(nome))]
+                w, h, passo = cel["w"], cel["h"], 5 if monta else 25
+                cor = np.concatenate([sh.strip("loba" if monta else "isis", qs[k:k + passo], w, h, cel["ox"], cel["oy"], monta)[0] for k in range(0, len(qs), passo)], 1)
+                confere(cor, w, veste + "/" + nome)
+                png8(arq, grade(cor, w, h, cel["cols"]))
+                print("FIM", veste, nome, round(time.monotonic() - t0, 1), "s", flush=True)
+    g.roupas.vestir(None)
+
+
+def main(pasta, *nomes):
+    pasta = Path(pasta).resolve()
+    vestes = [n[7:] for n in nomes if n.startswith("roupas=")]
+    nomes = [n for n in nomes if not n.startswith("roupas=")]
+    if vestes:
+        todas = vestes == ["todas"]
+        return vestidas(pasta, nomes or [*ARMAS, "loba"], sorted(g.roupas.ROUPAS) if todas else vestes[0].split(","), todas)
+    pasta.mkdir(parents=True, exist_ok=True)
+    liga()
+    with tempfile.TemporaryDirectory() as tmp:
+        sh.passes = passes_em(tmp)
         # a loba fica por último: a folha em dobro muda a escala do desenho
         for nome in sorted(nomes or [*ARMAS, "flor", "loba"], key="loba".__eq__):
             t0 = time.monotonic()
