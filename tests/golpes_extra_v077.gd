@@ -26,7 +26,7 @@ func percorre(nome:String,i:int,rotulo:String)->void:
 	check(p._info.get("nome","")==nome,rotulo+" usa a folha nova")
 	if p._info.get("nome","")!=nome:return
 	check(a.n==antes.n and a.fps==antes.fps and a.loop==antes.loop and a.seq.size()==int(antes.n),rotulo+" ritmo")
-	check(p.body.texture.resource_path==X.DIR+nome+".png" and p.body.hframes==int(p._info.cols),rotulo+" textura")
+	check(p.body.texture.resource_path==X.png(nome) and p.body.hframes==int(p._info.cols),rotulo+" textura")
 	var contato:=0
 	var borroes:=0
 	for tick in ceili(float(a.n)/a.fps*60.):
@@ -58,10 +58,35 @@ func run()->void:
 			for key in ["dmg","from","to","reach","knock","lift","cancel"]:
 				check(m.get(key)==rota.get(key),"%s %d %s"%[arma,i+1,key])
 			percorre(arma,i,"%s %d"%[arma,i+1])
-	# Quedas para a folha antiga, com o golpe em curso.
+	# As 30 roupas da loja: folha própria nas sete armas e só a combinação atual na memória.
+	var roupas:=Array(DirAccess.get_directories_at(X.DIR))
+	check(roupas.size()==30,"30 roupas com folha nova")
+	for item in ResourceLoader.list_directory("res://assets/golpes_v077"):
+		var veste:=item.get_basename()
+		if item.ends_with(".png") and veste not in ["classica","pecas"]:check(veste in roupas,"falta a roupa "+veste)
+	for veste:String in roupas:
+		p.wear_outfit(veste)
+		for arma:String in X.ARMAS:
+			p.equip(arma)
+			check(p._kicks._folhas.has(X.DIR+veste+"/"+arma+".png"),veste+" "+arma+" aquecida")
+			check(p._kicks._folhas.size()<=4,veste+" "+arma+" cache pequeno")
+			p.serie.begin(p,arma)
+			check(p.body.texture.get_size()==load(X.DIR+arma+".png").get_size(),veste+" "+arma+" tamanho")
+			percorre(arma,0,veste+" "+arma)
+		check(p._kicks._folhas.keys().all(func(k):return not k.begins_with(X.DIR) or k.ends_with("_pecas.png") or k.begins_with(X.DIR+veste+"/")),veste+" sem folha de outra roupa")
+	# No provador (tamanho grande) nada é lido.
+	p.set_state(Actor.State.IDLE,"idle")
+	p.grow=1.88
+	p.wear_outfit("gata")
+	check(p._kicks._folhas.is_empty(),"provador não lê folhas de golpe")
+	p.grow=1.
+	# Troca de roupa e quedas para a folha antiga, com o golpe em curso.
+	p.equip("foice")
 	p.serie.begin(p,"foice")
 	p.wear_outfit("bailarina")
-	check(is_same(p._info,Sheets.meta("isis")) and p.body.hframes==16 and p.body.texture==Sheets.texture("isis"),"roupa da loja fica na folha antiga")
+	check(p.body.texture.resource_path==X.DIR+"bailarina/foice.png","troca de roupa no golpe")
+	p.wear_outfit("sem_folha")
+	check(is_same(p._info,Sheets.meta("isis")) and p.body.hframes==16 and p.body.texture==Sheets.texture("isis"),"roupa sem folha nova fica na antiga")
 	p.wear_outfit("")
 	p.serie.begin(p,"foice")
 	check(p._info.has("nome"),"volta à roupa clássica")
@@ -121,6 +146,42 @@ func run()->void:
 	p.sync_view()
 	check(p.mat.get_shader_parameter("close_color")==antiga,"loba com a chave desligada")
 	Settings.poses_novas=true
+	# O borrão passa rápido nos três golpes.
+	for id in ["bite","bite","pounce"]:
+		p.set_state(Actor.State.IDLE,"idle")
+		p.start_move(p._flor_move(id))
+		var borroes:=0
+		var linha:=-1
+		for tick in 40:
+			p.anim_t=tick*DT
+			if p.frame_index()>=int(p._info.anims[p.anim].n):break
+			p.sync_view()
+			r=p.mat.get_shader_parameter("close_rect")
+			var q:=roundi(r.x*8)+roundi(r.y*2)*8
+			linha=q/5
+			borroes+=int(q%5==1)
+		check(borroes>0 and borroes<=4,"loba borrão curto no golpe %d (%d)"%[linha,borroes])
+	# Loba com roupa da loja: folha comum fora do golpe, folha nova no golpe e devolução nos dois sentidos.
+	for veste:String in roupas:
+		p.set_state(Actor.State.IDLE,"idle")
+		p.wear_outfit(veste)
+		p.sync_view()
+		check(p.mat.get_shader_parameter("close_grid")==Vector2.ZERO,veste+" loba parada na folha comum")
+		p.start_move(p._flor_move("pounce"))
+		p.sync_view()
+		var tex:Texture2D=p.mat.get_shader_parameter("close_color")
+		check(tex!=null and tex.resource_path==X.DIR+veste+"/loba.png" and tex.get_size()==load(X.DIR+"loba.png").get_size()/2.,veste+" loba na folha nova")
+		check(p.mat.get_shader_parameter("close_grid")==Vector2(6,10) and p.mat.get_shader_parameter("close_crisp")==true,veste+" loba recorte")
+	p.wear_outfit("sem_folha")
+	p.sync_view()
+	check(p.mat.get_shader_parameter("close_grid")==Vector2.ZERO,"loba sem folha nova fica na antiga")
+	p.wear_outfit("gata")
+	p.start_move(p._flor_move("pounce"))
+	p.sync_view()
+	p.become("isis")
+	p.sync_view()
+	check(p.mat.get_shader_parameter("close_grid")==Vector2.ZERO and p.mat.get_shader_parameter("close_crisp")==false,"desmontar no golpe limpa a folha da loba")
+	p.wear_outfit("")
 	g.queue_free()
 	await process_frame
 	await process_frame

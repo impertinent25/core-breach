@@ -1,6 +1,6 @@
 extends SceneTree
-## Filma a Flor, a loba e as sete armas para comparar as poses antigas com as novas (roupa clássica).
-## godot --write-movie saida.avi --fixed-fps 60 --windowed --resolution 960x540 -s tests/filme_extra_v077.gd -- [antes]
+## Filma a Flor, a loba e as sete armas para comparar as poses antigas com as novas.
+## godot --write-movie saida.avi --fixed-fps 60 --windowed --resolution 960x540 -s tests/filme_extra_v077.gd -- [antes] [roupa=bailarina]
 ## Rode com APPDATA temporário. "FILME nome quadro" diz onde cada cena começa.
 const X:=preload("res://scripts/golpes_extra.gd")
 const Flor:=preload("res://scripts/golpes_flor.gd")
@@ -26,12 +26,16 @@ func marca(nome:String)->void:
 	alvo.hp=900
 	print("FILME ",nome," ",Engine.get_frames_drawn())
 
+## A companheira some só do desenho: com "visible" falso o jogo desfaz a troca para a Flor.
+func esconde()->void:
+	RenderingServer.canvas_item_set_visible(g.flor.get_canvas_item(),false)
+
 func espera(n:int)->void:
 	for i in n:
 		await physics_frame
 		alvo.world_x=clampf(alvo.world_x,longe-2.,longe+14.)
 		alvo.hp=900
-		g.flor.modulate.a=0.
+		esconde()
 
 ## Cada golpe começa com os dois no lugar: o alvo não cobre a pose.
 func arruma()->void:
@@ -55,7 +59,9 @@ func run()->void:
 	g.banner_t=0.
 	g.bot=func():return {"dir":Vector2.ZERO,"attack":false,"strong":false}
 	p=g.player
-	g.flor.world_x=40.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("roupa="):p.wear_outfit(a.trim_prefix("roupa="))
+	esconde()
 	alvo=g._add_enemy("algodao",142.,26.)
 	alvo.max_hp=900
 	alvo.cooldown=600.
