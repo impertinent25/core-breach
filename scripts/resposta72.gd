@@ -10,7 +10,7 @@ static func peso(m:Dictionary)->int:
 	var passo:=int(m.get("serie",0))
 	if passo==10:return 4
 	if m.get("heavy",false) or passo==6:return 3
-	if passo in [3,5,8] or m.get("dmg",1)>1:return 2
+	if passo in [3,5,8] or (passo==9 and m.get("arma_serie","")=="soco") or m.get("dmg",1)>1:return 2
 	return 1
 
 static func duracao(m:Dictionary,especial:bool)->float:

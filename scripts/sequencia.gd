@@ -53,6 +53,10 @@ func _next(p: Player) -> void:
 		move.top=38.
 		move.tall=64.
 		move.reach=maxf(40.,move.reach)
+	if index==9:
+		# Só o décimo é o pancadão: aqui a voadora responde como golpe médio.
+		move.heavy=false
+		move.sound="chute"
 	if index==10 and p.height>0.0:p.vy=minf(-92.,p.vy)
 	p.buf=""
 	p.start_move(move)
