@@ -155,6 +155,9 @@ def borrao(d, p):
         t = L.get("tights", gd.TIGHTS)
         t = t if isinstance(t, list) else (t, t)
         cores = escura(t[0]), t[0], t[0] if p.get("coxa") else L.get("shoe", gd.SHOE)
+    if "cor" in p:                                          # risco da arma
+        cores = [(c, .4) for c in p["cor"]]
+        cores = escura(cores[0]), *cores
     n = 28
     for j, cor in enumerate((*cores, cores[2])):            # a faixa de fora é a mão ou o sapato e começa mais tarde; a última é a ponta inteira
         v, ini = [], .8 if j == 3 else 0
