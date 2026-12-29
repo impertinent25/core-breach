@@ -57,6 +57,14 @@ O teste `tests/arcade_v074.gd` verifica os seis caminhos e o formato do banco po
 - Desenho em `scripts/bosque_arte.gd` (`_tasks`). Posições em `SPOTS`: ao mudar ondas ou peças de um capítulo, confira que nenhuma luta começa dentro de uma parada.
 - O robô de `tests/bosque_v032.gd` resolve as paradas (`_task`) e fecha o Bosque em cerca de 5 minutos e 20 segundos (antes 4). Teste das regras: `tests/tarefas_v076.gd`. Testes que teleportam a dupla pelo capítulo devem pôr `b.tarefas.index=3`.
 
+## Fluidez dos golpes v077 (28/12)
+
+- Inimigo que apanha (`scripts/enemy.gd`): `_apanhou` é chamado quando `flash` sobe. Pisca branco por 3 quadros e vermelho claro por 4, com espera de 0,34 s (`ESPERA`) para nunca passar de 3 clarões por segundo. `flash` segue positivo em todo contato; o que aparece na tela é `_clarao`. `_baque` espreme e achata o corpo; chefe e titã ficam em 35%.
+- `scripts/impacto72.gd`: anel que só afina (`_anel`) e lascas em leque (`_leque`), no mesmo nó da faísca.
+- `Player.arranque` reparte o passo do golpe: começa rápido e freia, com a mesma distância total. A série de socos anda mais (`sequencia.gd`) e `conter` a segura antes do alvo. `Player._inclinado` desloca o desenho em pixels inteiros, só em ATTACK.
+- Tremor de até 3 px com lado, só em golpe pesado ou final e nunca em chefe. No Bosque a câmera é outra e não treme.
+- Rastros em `assets/combo_v077/`, gerados por `python tools/estudio/combo_v077.py PASTA_NOVA`. A v010 fica como referência; os chutes 6 a 10 da série ainda usam `assets/chutes/tracos.png`.
+- Teste: `tests/fluidez_v077.gd`.
 ## Próxima revisão
 
 Confira primeiro as mudanças pedidas pelo autor. Não tome resultados automatizados por validação de uso infantil, fluidez de uma campanha inteira ou aprovação em aparelho físico. O verificador opcional de atualizações consulta o canal do projeto e a distribuição exige uma versão própria, além de autorização. Não publique builds nem credenciais por meio desta cópia.

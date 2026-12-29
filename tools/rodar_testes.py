@@ -17,7 +17,7 @@ import glob, os, subprocess, sys, tempfile, time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUIA = ["arcade_v074", "sequencia_v061", "armas_v062", "campanha_v044",
-        "refino_v075", "tarefas_v076", "lencois_v060", "bosque_v032"]
+        "refino_v075", "tarefas_v076", "fluidez_v077", "lencois_v060", "bosque_v032"]
 LIMITE = {"bosque_v032": 600}
 
 
