@@ -66,5 +66,5 @@ static func grip(kind:String,progress:float)->Vector2:
 
 static func tip(p:Player)->Vector2:
 	var idx:=_pick(p)
-	var mark:Array=curves.tips.get(str(idx if idx>=0 else p.body.frame),[32,-35])
+	var mark:Array=p._info.pontas[p.body.frame] if p._info.has("pontas") else curves.tips.get(str(idx if idx>=0 else p.body.frame),[32,-35])
 	return Sheets.snap(p.position+Vector2(p.facing*float(mark[0]),float(mark[1]))*Sheets.ART*p.grow)

@@ -36,6 +36,7 @@ static func info() -> Dictionary:
 		else:push_error("Atlas de chutes incompleto: "+DIR+"chutes.json. Usando a folha principal.")
 	return meta
 
+const Extra := preload("res://scripts/golpes_extra.gd")
 ## Poses novas da série de socos. Quando a roupa ou o golpe não estão nesta pasta,
 ## vale a folha de sempre.
 const GOLPES := "res://assets/golpes_v077/"
@@ -77,7 +78,7 @@ static func golpes_info() -> Dictionary:
 ## Quem tem um só passo de preparo mostra o borrão no fim dele, no último quadro de tela
 ## antes do contato. Os outros já o trazem no "seq".
 static func borrao(p: Player) -> int:
-	var a:Dictionary=golpes.anims[p.anim]
+	var a:Dictionary=p._info.anims[p.anim]
 	var passo:=p.anim_t*float(a.fps)-float(p.move.get("from",99))
 	return int(a.quadros.borrao) if passo>=-minf(.45,.8*p.anim_rate) and passo<0. and not a.seq.has(a.quadros.borrao) else -1
 
@@ -91,6 +92,9 @@ static func golpes_png() -> String:
 
 ## Qual folha desenha esta animação agora.
 static func folha(actor: Actor, anim: String) -> Dictionary:
+	var extra := Extra.folha(actor,anim)
+	if not extra.is_empty():return extra
+	if actor.sheet!="isis":return Sheets.meta(actor.sheet)
 	var m := actor.move
 	if Settings.poses_novas and actor.state==Actor.State.ATTACK and m.get("arma_serie","")=="soco" and m.get("anim","")==anim and actor.grow==1.0:
 		if golpes_info().get("anims",{}).has(anim) and not golpes_png().is_empty():return golpes
@@ -101,7 +105,7 @@ static func folha(actor: Actor, anim: String) -> Dictionary:
 # à GPU de novo no primeiro quadro de cada retorno.
 var _regular: Texture2D
 var _parts: Texture2D
-## Folhas de golpe já abertas da roupa atual: a série alterna entre as duas pastas.
+## Folhas de golpe já abertas da roupa atual: a série alterna entre as pastas.
 var _folhas := {}
 const KICK_PARTS := preload("res://assets/chutes/pecas.png")
 const GOLPES_PARTS := preload("res://assets/golpes_v077/pecas.png")
@@ -110,27 +114,32 @@ func release_pose() -> void:
 	_regular = null
 	_parts = null
 
+func guarda(path: String) -> Texture2D:
+	if not _folhas.has(path):
+		if _folhas.size() >= 4:
+			_folhas.clear()
+		_folhas[path] = load(path)
+	return _folhas[path]
+
 func dress(actor: Actor, sheet: Dictionary) -> void:
-	var active := not is_same(sheet, Sheets.meta("isis"))
+	var active := not is_same(sheet, Sheets.meta(actor.sheet))
+	var extra: String = sheet.get("nome","")
+	var antiga: Texture2D = preload("res://scripts/figurino_flor.gd").sheet("") if actor.sheet=="flor" else Sheets.texture(actor.sheet)
 	var novas := active and is_same(sheet, golpes)
 	actor._info = sheet
 	actor.body.frame = 0
 	if active:
-		var path := (GOLPES if novas else DIR) + skin() + ".png"
-		if not _folhas.has(path):
-			if _folhas.size() >= 2:
-				_folhas.clear()
-			_folhas[path] = load(path)
-		_regular = Sheets.texture("isis")
-		_parts = load(Sheets.DIR + "isis_pecas.png")
-		actor.body.texture = _folhas[path]
+		var path := (GOLPES if novas else DIR) + skin() + ".png" if extra.is_empty() else Extra.DIR+extra+".png"
+		_regular = antiga
+		_parts = load(Sheets.DIR + actor.sheet + "_pecas.png")
+		actor.body.texture = guarda(path)
 	else:
-		actor.body.texture = _regular if _regular else Sheets.texture("isis")
+		actor.body.texture = _regular if _regular else antiga
 	actor.body.hframes = int(actor._info.cols)
 	actor.body.vframes = int(actor._info.rows)
 	Outfit.apply(actor)
 	if active:
-		actor.mat.set_shader_parameter("parts", GOLPES_PARTS if novas else KICK_PARTS)
+		actor.mat.set_shader_parameter("parts", guarda(Extra.DIR+extra+"_pecas.png") if not extra.is_empty() else (GOLPES_PARTS if novas else KICK_PARTS))
 	else:
 		release_pose()
 

@@ -86,6 +86,7 @@ const TOYS := {
 ## segue o caminho médio; apertar o forte segue o caminho forte. Todos fecham num golpe final.
 const Chutes := preload("res://scripts/chutes.gd")
 var _kicks := Chutes.new()
+var _loba_nova := false
 const ROUTES_M := [["m1", "m2", "m3", "m4"], ["m6", "m1", "m5", "m4"], ["m2", "m7", "m3", "m4"], ["m5", "m6", "m2", "m4"], ["m7", "m1", "m6", "m4"], ["m1","rasteira","m3","m4"], ["m2","m6","crescente","m4"], ["rasteira","m1","m5","m4"], ["m6","rasteira","m2","m4"], ["m5","m1","crescente","m4"]]
 const ROUTES_S := [["s1", "s2", "s3"], ["s2", "s1", "s3"]]
 ## Quantos brinquedos diferentes cabem na mochila.
@@ -288,7 +289,7 @@ func setup(x: float, z: float) -> void:
 ## Veste uma roupa da loja; "" volta para a de sempre.
 func wear_outfit(name: String) -> void:
 	Sheets.dressed = name
-	if sheet=="isis" and not is_same(_info,Sheets.meta("isis")):
+	if sheet!="loba" and not is_same(_info,Sheets.meta(sheet)):
 		_kicks.release_pose()
 		_kicks.dress(self,Chutes.folha(self,anim))
 		_sync_close()
@@ -302,6 +303,7 @@ func equip(kind: String) -> void:
 	cancel_charge()
 	arsenal = kind if Armas.INFO.has(kind) else "martelo"
 	move = {}
+	Chutes.Extra.aquece(self)
 
 ## Tem arma da loja na mão?
 func fancy() -> bool:
@@ -318,7 +320,16 @@ func sync_view() -> void:
 	preload("res://scripts/poses62.gd").apply(self)
 	# Na mesma linha do inimigo, o braço e a perna esticados passam por cima dele.
 	# Entre os dois sobra um degrau para o risco (combo_fx.gd).
-	if is_same(_info, Chutes.golpes):
+	if sheet == "loba":
+		var nova := Chutes.Extra.loba(self)
+		if _loba_nova and not nova:
+			# Devolve a folha de sempre: _sync_close só regrava o que mudou de nome.
+			_close_name = ""
+			_sync_close()
+		_loba_nova = nova
+		if nova:
+			z_index += 2
+	if is_same(_info, Chutes.golpes) or _info.has("nome"):
 		z_index += 2
 		var borrao := Chutes.borrao(self)
 		if borrao >= 0:
@@ -398,9 +409,10 @@ func become(who: String) -> void:
 	move = {}
 	buf = ""
 	set_state(State.IDLE, "idle")
+	Chutes.Extra.aquece(self)
 
 func play(p_anim: String, restart: bool = false) -> void:
-	if sheet=="isis" and not _info.is_empty():
+	if sheet!="loba" and not _info.is_empty():
 		var folha := Chutes.folha(self,p_anim)
 		if not is_same(folha,_info):
 			_kicks.dress(self,folha)
