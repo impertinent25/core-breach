@@ -100,8 +100,8 @@ func _attack(p: Actor) -> void:
 
 func _ready() -> void:
 	visible = false
-	atlas=load("res://assets/combo_v010/golpes.png")
-	frames=JSON.parse_string(FileAccess.get_file_as_string("res://assets/combo_v010/golpes.json"))
+	atlas=load("res://assets/combo_v077/golpes.png")
+	frames=JSON.parse_string(FileAccess.get_file_as_string("res://assets/combo_v077/golpes.json"))
 
 func _style(anim: String,m: Dictionary) -> String:
 	level=0
@@ -146,7 +146,7 @@ func _emit(now: float,style: String) -> void:
 	row=weapon+"_"+style
 	start=now
 	hit_at=now
-	until=now+(.14 if style in ["m1","m2","m5","m6","m7","bite","water"] else .19)
+	until=now+(.2 if style in ["m1","m2","m5","m6","m7","bite","water"] else .27)
 	side=hero.facing
 	tick_phase+=1
 	count+=1

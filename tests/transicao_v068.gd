@@ -21,7 +21,7 @@ func _run()->void:
 		return
 	await scene_changed
 	var origin:=scene_changed.get_connections().size()
-	var paths:=["res://assets/stage/noite.png","res://assets/sprites/isis_pecas.png","res://assets/combo_v010/golpes.png","res://assets/carga_v009/agua.png"]
+	var paths:=["res://assets/stage/noite.png","res://assets/sprites/isis_pecas.png","res://assets/combo_v077/golpes.png","res://assets/carga_v009/agua.png"]
 	for point:int in [10,1,4,8,10,4,8]:
 		var scene=current_scene
 		scene.cinema.seen=15

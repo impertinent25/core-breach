@@ -80,7 +80,7 @@ static func _soltar(texturas:Array[Texture2D])->void:
 func _ponte_de_cena()->void:
 	if not is_instance_valid(game) or game.is_queued_for_deletion():return
 	if get_tree().current_scene!=game:return
-	var paths:=PackedStringArray(["res://assets/combo_v010/golpes.png"])
+	var paths:=PackedStringArray(["res://assets/combo_v077/golpes.png"])
 	for folder:String in ["res://assets/stage/","res://assets/carga_v009/"]:
 		for filename:String in ResourceLoader.list_directory(folder):
 			if filename.ends_with(".png"):paths.append(folder+filename)
