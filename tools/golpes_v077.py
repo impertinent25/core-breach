@@ -22,7 +22,7 @@ from toon3d import R, S, T, mesh_from
 W, H, OX, OY, COLS = 144, 124, 72, 106, 6
 IDLE = sh.an.ISIS
 
-# apoio: perna presa no chão, no lugar em que ela fica na pose parada. legl: perna de trás esticada. soco/pe: aumento da mão ou do sapato que acerta.
+# apoio: perna presa no chão, no lugar em que ela fica na pose parada. legl: perna de trás esticada. capa: graus que a peça das costas desgira, para não furar o chão com o tronco deitado. soco/pe: aumento da mão ou do sapato que acerta.
 # arco: (centro x, centro y, raio x, raio y, grau inicial, grau final, largura), em pixels a partir da âncora, y para baixo.
 GOLPES = {
     "m1": (dict(apoio="rl"), [
@@ -46,7 +46,7 @@ GOLPES = {
     "m7": (dict(apoio="ll"), [                              # varredura: gira de costas agachada e a perna passa no chão
         dict(lean=34, turn=120, la=(80, 60), arml=1.6, ra=(-60, -40), arm=1.6, ll=(96, -72), rl=(70, -90), hair=-.6, sway=5, sq=.16),
         dict(lean=10, turn=50, rl=(50, 40), ll=(100, -76), la=(-40, -20), arml=1.5, ra=(-30, 40), hair=1.6, sway=5, sq=.12, arco=(4, -5, 52, 7, 176, 336, 13)),
-        dict(lean=-52, head=30, turn=24, rl=(84, 84), legk=2.7, ll=(112, -74), la=(-70, -40), arml=1.4, ra=(-52, -24), arm=1.35, hair=1.2, sway=9, sq=.12, pe="rl"),
+        dict(lean=-52, head=30, turn=24, capa=60, rl=(84, 84), legk=2.7, ll=(112, -74), la=(-70, -40), arml=1.4, ra=(-52, -24), arm=1.35, hair=1.2, sway=9, sq=.12, pe="rl"),
         dict(lean=30, turn=-24, rl=(66, 60), legk=1.9, ll=(100, -70), la=(60, 30), arml=1.8, ra=(20, 0), arm=1.6, hair=-1.5, sway=-9, sq=.12),
         dict(lean=34, turn=10, rl=(20, -60), legk=1.2, ll=(70, -60), la=(40, 30), arml=1.5, ra=(-40, -10), arm=1.4, hair=.7, sway=4, sq=.1)]),
     "m3": (dict(apoio="ll"), [                              # giro inteiro: acerta de costas, com o calcanhar, olhando por cima do ombro
@@ -69,8 +69,8 @@ GOLPES = {
         dict(lean=10, turn=18, hip=(2, 6), rl=(40, -40), legk=1.3, ll=(10, -50), la=(40, 90), arml=1.5, ra=(-50, -20), arm=1.5, hair=.7, sway=4)]),
     "voadora": (dict(), [                                   # mergulho: sobe encolhida e desce em diagonal com o pé na frente
         dict(lean=20, turn=10, hip=(-10, 20), rl=(120, -20), legk=1.4, ll=(118, -60), la=(140, 165), arml=1.7, ra=(-110, -130), arm=2.0, hair=.8, sway=3, sq=-.04),
-        dict(lean=-6, turn=24, hip=(-6, 18), rl=(60, 40), ll=(70, -60), la=(-100, -120), arml=1.6, ra=(-100, -120), arm=1.6, hair=1.8, sway=4, arco=(-6, -52, 50, 44, 196, 330, 15)),
-        dict(lean=-34, head=12, turn=32, hip=(-8, 15), rl=(62, 60), legk=2.75, ll=(104, -66), la=(-120, -134), arml=1.9, ra=(-96, -112), arm=2.0, hair=2.0, sway=9, pe="rl"),
+        dict(lean=-6, turn=24, hip=(-2, 18), rl=(60, 40), ll=(70, -60), la=(-100, -120), arml=1.6, ra=(-100, -120), arm=1.6, hair=1.2, sway=4, arco=(-6, -52, 50, 44, 196, 330, 15)),
+        dict(lean=-34, head=12, turn=32, hip=(-3, 15), rl=(62, 60), legk=2.75, ll=(104, -66), la=(-120, -134), arml=1.9, ra=(-96, -112), arm=2.0, hair=1.5, sway=9, pe="rl"),
         dict(lean=24, turn=20, hip=(4, 2), rl=(60, 6), legk=1.6, ll=(70, -70), la=(60, 40), arml=1.6, ra=(-96, -80), arm=1.8, hair=-1.5, sway=-9, sq=.1),
         dict(lean=16, turn=18, hip=(4, 2), rl=(20, -50), legk=1.3, ll=(50, -60), la=(70, 110), arml=1.5, ra=(-60, -30), arm=1.4, hair=.8, sway=5, sq=.05)]),
     "joelho61": (dict(), [                                  # agarra no alto e puxa contra o joelho
@@ -173,12 +173,20 @@ def boneco(d, p):
         e = p.get("legl", 1) if not fim else 1              # o primeiro membro é a perna de trás, que o boneco não estica
         fim.append(limb(d, o, a0, a1, l0 * e, l1 * e, *a, **k))
         return fim[-1]
+    L = gd.LOOK
+
+    def costas(d, g):
+        m = d.m.copy()
+        d.m = m @ R("Y", p["capa"])
+        L["back"](d, g)
+        d.m = m
     gd.limb = anota
+    if "capa" in p and "back" in L:
+        gd.LOOK = dict(L, back=costas)
     try:
         _isis(d, p)
     finally:
-        gd.limb = limb
-    L = gd.LOOK
+        gd.limb, gd.LOOK = limb, L
     onde = dict(zip(("ll", "rl", "la", "ra"), fim))
     # a última matriz do boneco é a raiz do corpo
     for q in p.get("soco", "").split():                     # punho maior: lê no tamanho do jogo
