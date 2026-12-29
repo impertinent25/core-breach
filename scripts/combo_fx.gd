@@ -63,12 +63,15 @@ const DESVIO := {"m1":Vector2(6,16),"m6":Vector2(4,8),"queda61":Vector2(12,4)}
 const MERGULHO := .5
 const SUFFIX := {"pl":"land","pd":"drop","rh":"ride","sf":"shout","sp":"special"}
 
+## Acima de todos. Só o risco das poses novas desce, para passar por trás do braço.
+const Z := 452
+
 static func install(g, world: Node2D, player: Player) -> void:
 	var node = load("res://scripts/combo_fx.gd").new()
 	node.game = g
 	node.hero = player
 	node.name = "ComboFX"
-	node.z_index = 452
+	node.z_index = Z
 	node.scale = Vector2.ONE*Sheets.ART
 	node.texture_filter = TEXTURE_FILTER_NEAREST
 	world.add_child(node)
@@ -79,6 +82,7 @@ func _attack(p: Actor) -> void:
 	tag = ""
 	until = 0.0
 	visible = false
+	z_index = Z
 	if m.has("charged") or m.has("flor_item") or p.anim in ["raise","toss","inject"]:
 		return
 	tag = p.anim
@@ -157,7 +161,7 @@ func _emit(now: float,style: String) -> void:
 	side=hero.facing
 	desvio=DESVIO.get(tag,Vector2.ZERO) if novas else Vector2.ZERO
 	mergulho=novas and tag=="voadora"
-	z_index=hero.z_index-1 if novas else 452
+	z_index=hero.z_index-1 if novas else Z
 	tick_phase+=1
 	count+=1
 	visible=true
@@ -165,6 +169,7 @@ func _emit(now: float,style: String) -> void:
 func _process(_dt: float) -> void:
 	if is_instance_valid(hero) and hero.flor_livre and hero.dodge_t>0 and game.mode==2 and hero.visible:
 		tag="dodge_flor"
+		z_index=Z
 		position=hero.position
 		visible=true
 		queue_redraw()
