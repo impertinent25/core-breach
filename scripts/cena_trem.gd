@@ -38,7 +38,6 @@ var hook_t: float = 0.0
 var loco: Sprite2D
 var loco_x: float = -260.0
 var chasing: bool = false
-var boast: float = 0.0
 var signs: Array[Dictionary] = []
 var sign_t: float = 3.0
 var sign_n: int = 0
@@ -53,6 +52,7 @@ func _init(game: Node2D) -> void:
 		s.region_rect = Rect2(0, 0, 825, FLOOR_PX)
 		s.z_index = -12
 		s.visible = false
+		g.extend_roof(s,34)
 		tape.append(s)
 	portal = g._picture("portal", g)
 	portal.z_index = -10
@@ -124,17 +124,22 @@ func _scroll(delta: float) -> void:
 	run += SPEED * delta * Sheets.PX
 	var on: bool = g.cam_x < Stage.TOWER - 20.0
 	ground.visible = on
-	ground.region_rect = Rect2(fposmod(run * 1.12, 480.0), 0, 480, 102)
-	ground.position = Vector2(0.0, 112.0 + g.cam_y)
-	var first := int(run / 825.0)
-	var a: String = TAPE[first % TAPE.size()]
+	# A cabine pode abrir antes de a câmera atualizar os seus limites.
+	var left:=-60.0
+	ground.region_rect = Rect2(fposmod(run * 1.12+left,480.0),0,600,102)
+	ground.position = Vector2(left*Sheets.ART, 112.0 + g.cam_y)
+	var first := floori((run+left)/825.0)
+	var a: String = TAPE[posmod(first,TAPE.size())]
 	var b: String = TAPE[(first + 1) % TAPE.size()]
 	portal.visible = on and a.left(5) != b.left(5)
 	portal.position = Sheets.snap(Vector2(((first + 1) * 825.0 - run - 42.0) * Sheets.ART, g.cam_y))
 	for i in 2:
 		var s := tape[i]
 		s.visible = on
-		s.texture = load("res://assets/stage/%s.png" % TAPE[(first + i) % TAPE.size()])
+		s.texture = load("res://assets/stage/%s.png" % TAPE[posmod(first+i,TAPE.size())])
+		var cap:Sprite2D=s.get_node("Cornija")
+		cap.texture=s.texture
+		cap.visible=TAPE[posmod(first+i,TAPE.size())].begins_with("tunel")
 		s.position = Sheets.snap(Vector2(((first + i) * 825.0 - run) * Sheets.ART, g.cam_y))
 
 # --- vagões, horda e engate ------------------------------------------------
@@ -341,8 +346,9 @@ func _doors(delta: float) -> void:
 	if over:
 		lift -= delta * 1.1
 	var k := smoothstep(0.0, 1.0, clampf(lift - 2.5, 0.0, 0.8) / 0.8)
-	doors[0].position = Sheets.snap(Vector2(-160.0 * (1.0 - k), 0.0))
-	doors[1].position = Sheets.snap(Vector2(320.0 - 160.0 * k, 0.0))
+	for i in 2:
+		doors[i].scale=Vector2.ONE*Sheets.ART/g.view_ratio
+		doors[i].position=Vector2(g.view_left+(160.0/g.view_ratio)*(k-1.0 if i==0 else 2.0-k),g.view_top)
 	if over and lift < 2.5:
 		for d in doors:
 			d.queue_free()

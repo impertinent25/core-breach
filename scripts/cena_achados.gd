@@ -4,7 +4,6 @@ extends RefCounted
 ## na caixinha e os brinquedos ajudam a defender. A melodia é da mamãe; no fim a parede cai e a sala era um vagão.
 
 const X := 14300.0
-const CAM := 14420.0
 const BOX := Vector2(14590.0, 45.0)
 ## Onde cada peça espera: [x, z, altura].
 const PARTS := [[14535.0, 40.0, 38.0], [14700.0, 40.0, 36.0], [14462.0, 38.0, 62.0]]
@@ -33,6 +32,7 @@ func _init(game: Node2D) -> void:
 	g = game
 	wall = g._picture("achados_fundo", g.world, Vector2(X * Sheets.PX, 0.0))
 	wall.z_index = -9
+	g.extend_roof(wall, 12)
 	box = g._picture("caixinha", g.world)
 	box.hframes = 8
 	_stand(box, BOX.x, BOX.y, 78.0, 84.0)
@@ -78,6 +78,7 @@ func tick(delta: float) -> void:
 				g.audio.sfx("cura", 0.0)
 		"pecas":
 			if got == PARTS.size() and t > 1.0:
+				g.duo.restore(g)
 				step = "defesa"
 				t = 0.0
 				g.goal = {"set": "corda"}
@@ -267,3 +268,11 @@ func _tick_fall() -> void:
 		g.audio.sfx("explosao", 0.0)
 		for i in 7:
 			g._strip("fx_dust", g.cam_x + 20.0 + i * 46.0, 112.0, 2, 9.0)
+
+## Partida que começa do trem fantasma: a sala já foi vencida e a parede já caiu.
+func skip() -> void:
+	step = "fim"
+	wall.visible = false
+	for d in parts:
+		(d["node"] as Node2D).visible = false
+	parts.clear()

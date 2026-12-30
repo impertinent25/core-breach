@@ -36,7 +36,11 @@ var speed: float = 80.0
 var depth_speed: float = 54.0
 var invuln: float = 0.0
 var state_t: float = 0.0
-var flash: float = 0.0
+var flash: float = 0.0:
+	set(v):
+		if v > flash:
+			_apanhou()
+		flash = v
 var jolt: float = 0.0
 var stun_t: float = 0.0
 var juggle: int = 0
@@ -62,9 +66,69 @@ var anim_t: float = 0.0
 var anim_rate: float = 1.0
 var body: Sprite2D
 var shadow: Sprite2D
+var contato: Sprite2D
 var mat: ShaderMaterial
 var _info: Dictionary = {}
 var _hurt_alt: bool = false
+var _close_name := ""
+var _close_frame := -1
+
+## Preserva body.frame, o ponto de apoio, o encaixe da arma e as colisões.
+## Cada roupa tem apenas as 16 poses ampliadas do provador. Mantém só
+## a seleção ativa em memória durante os golpes da loja de armas.
+var _look_path := ""
+var _look_color: Texture2D
+var _look_parts: Texture2D
+
+var _enlarged := false
+
+func _sync_close() -> void:
+	var zoom := grow > 1.1
+	var source := ""
+	var look := ""
+	if sheet == "loba" and Sheets.dressed.is_empty():
+		source = sheet
+	elif zoom and sheet == "flor" and body.frame <= 31 and body.texture == preload("res://assets/sprites/flor.png"):
+		source = sheet
+	elif zoom and sheet == "isis":
+		if Sheets.dressed.is_empty():
+			if body.frame <= 50:
+				source = sheet
+		else:
+			look = "roupas/isis_" + Sheets.dressed
+	if _look_path != look:
+		_look_path = look
+		_look_color = null
+		_look_parts = null
+		if not look.is_empty():
+			var base := "res://assets/close/" + look
+			if ResourceLoader.exists(base+".png") and ResourceLoader.exists(base+"_pecas.png"):
+				_look_color = load(base+".png")
+				_look_parts = load(base+"_pecas.png")
+	var dressed := _look_color != null and anim == "idle" and body.frame < 16
+	if dressed:
+		source = look
+	if source != _close_name:
+		_close_frame = -1
+		_close_name = source
+		if source.is_empty():
+			mat.set_shader_parameter("close_grid", Vector2.ZERO)
+			mat.set_shader_parameter("close_color", null)
+			mat.set_shader_parameter("close_parts", null)
+		else:
+			var path := "res://assets/close/" + source
+			mat.set_shader_parameter("close_color", _look_color if dressed else load(path+".png"))
+			mat.set_shader_parameter("close_parts", _look_parts if dressed else load(path+"_pecas.png"))
+			mat.set_shader_parameter("close_grid", Vector2(body.hframes,body.vframes))
+	var enlarged := zoom and source.is_empty()
+	if enlarged != _enlarged:
+		_enlarged = enlarged
+		mat.set_shader_parameter("enlarged", enlarged)
+	if not source.is_empty() and _close_frame != body.frame:
+		_close_frame = body.frame
+		var cols := 4 if dressed else 8
+		var rows := 4.0 if dressed or sheet=="flor" else 7.0
+		mat.set_shader_parameter("close_rect",Vector4(float(body.frame%cols)/cols,floorf(float(body.frame)/cols)/rows,1.0/cols,1.0/rows))
 
 func build(p_sheet: String, x: float, z: float) -> void:
 	sheet = p_sheet
@@ -72,10 +136,21 @@ func build(p_sheet: String, x: float, z: float) -> void:
 	world_z = z
 	hp = max_hp
 	_info = Sheets.meta(sheet)
-	shadow = Sheets.sprite("shadow")
-	shadow.scale = Vector2(half_width * 2.6 / 40.0, 1.0) * Sheets.ART
+	shadow = Sprite2D.new()
+	shadow.texture = preload("res://scripts/atmosfera.gd").halo()
+	shadow.self_modulate = Color("0e0628df")
+	_size_shadow()
 	add_child(shadow)
+	if sheet in ["isis","flor","loba"]:
+		_movimento71=preload("res://scripts/movimento71.gd").new()
+		# Núcleo dos pés preso à mesma projeção da penumbra. Some na decolagem.
+		contato=Sprite2D.new()
+		contato.texture=shadow.texture
+		contato.self_modulate=Color("130b2c")
+		contato.scale=Vector2(.66,.45)
+		shadow.add_child(contato)
 	body = Sheets.sprite(sheet)
+	body.texture_filter = TEXTURE_FILTER_LINEAR
 	body.centered = false
 	mat = ShaderMaterial.new()
 	mat.shader = preload("res://scripts/flash.gdshader")
@@ -118,25 +193,107 @@ func set_state(s: State, p_anim: String) -> void:
 func flipped() -> bool:
 	return facing < 0
 
+# Linhas da sola medidas nas folhas originais (alfa > 0,5).
+# Apenas repouso e passos apoiados. Os quadros de voo preservam a passada.
+const SOLA := {
+	"isis.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_abobora.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_aranha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_astronauta.png": [4,4,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,3,2,2,2,3,2,3,2,2,2,4,1,0,0,4,1,0,0,5,5,5,4,4,4,5,4,4,5,0,0,0,0,0,5,5,4,4],
+	"isis_bailarina.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_bombeira.png": [3,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,2,3,2,2,2,2,2,3,2,2,2,4,1,0,0,4,1,0,0,5,5,5,4,3,4,5,4,4,5,0,0,0,0,0,5,5,4,3],
+	"isis_borboleta.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_cavaleira.png": [3,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_ceifadora.png": [4,4,4,4,3,3,3,3,3,3,4,4,4,4,4,4,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,5,4,4,5,6,4,4,7,5,6,0,0,0,0,0,5,4,4,5],
+	"isis_diabinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_dinossaura.png": [4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,4,3,3,3,2,2,2,3,2,3,2,2,3,4,1,0,0,4,1,0,0,5,5,5,4,4,4,5,4,4,5,0,0,0,0,0,6,5,4,4],
+	"isis_doutora.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_elfa.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_esqueletinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_fada.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_frankenstina.png": [3,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,2,3,2,2,2,2,2,3,2,2,2,4,1,0,0,4,1,0,0,5,5,5,4,3,4,5,4,4,5,0,0,0,0,0,5,5,4,3],
+	"isis_gata.png": [3,3,4,4,4,4,4,3,3,3,3,3,3,3,3,3,2,2,3,2,2,2,2,2,3,2,2,2,4,0,0,0,4,0,0,0,5,5,4,4,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_heroina.png": [3,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_joaninha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_lobisomem.png": [4,4,4,4,4,4,4,4,4,4,3,3,3,3,3,4,3,3,3,2,2,2,3,2,3,2,2,3,4,1,0,0,4,1,0,0,5,5,5,4,4,4,5,4,4,5,0,0,0,0,0,6,5,4,4],
+	"isis_medusa.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,6,4,3,3],
+	"isis_mumia.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_noiva.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,2,1,2,2,2,2,2,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,6,0,0,0,0,0,7,4,3,3],
+	"isis_pirata.png": [3,3,3,4,4,4,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,4,3],
+	"isis_polvo.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_rainha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,7,4,3,3],
+	"isis_sereia.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,3,1,2,2,2,2,3,1,2,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,5,0,0,0,0,0,5,4,3,3],
+	"isis_unicornio.png": [3,4,4,4,4,4,4,4,3,3,3,3,3,3,3,3,2,3,3,3,2,2,2,3,3,3,2,2,4,1,0,0,4,1,0,0,6,5,5,4,3,4,4,4,6,6,0,0,0,0,0,6,6,4,3],
+	"isis_vampirinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_vodu.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"isis_zumbizinha.png": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,2,2,2,1,1,2,2,2,2,1,1,2,4,0,0,0,4,0,0,0,4,4,4,3,3,4,4,4,4,4,0,0,0,0,0,5,4,3,3],
+	"flor.png": [2,2,1,2,2,2,2,2,2,0,-1,0,2,0,-1,0],
+	"piloto.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"florista.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"bosque.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"dragao.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+	"estrela.png": [2,2,2,2,2,2,2,2,2,0,-1,1,2,0,-1,0],
+}
+var _movimento71
+var _sapato:Texture2D
+var _passos:Array=[]
+
+func apoio_visual() -> float:
+	if plat!=null and plat.get("on",false):
+		return float(plat.top)
+	return ground
+
 func sync_view() -> void:
 	position = Sheets.snap(Vector2(world_x, feet_y() - height))
-	shadow.position = Sheets.snap(Vector2(0, height))
-	shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
+	if contato!=null:
+		# Uma só quantização em coordenadas do mundo, inclusive com pratos móveis.
+		var plane:=apoio_visual()
+		var gap:=maxf(0.,ground+height-plane)
+		shadow.position=Sheets.snap(Vector2(world_x,depth_y()-plane))-position
+		shadow.modulate.a=lerpf(1.,.49,smoothstep(0.,72.,gap))
+		contato.modulate.a=1.-smoothstep(1.,13.,gap)
+	else:
+		shadow.position = Sheets.snap(Vector2(0, height))
+		shadow.modulate.a = clampf(1.0 - height / 90.0, 0.35, 1.0)
 	# Quem está mais perto da câmera (pé mais baixo na tela) é desenhado por cima.
 	z_index = int(depth_y())
+	if plat!=null and plat.get("on",false) and plat.has("node") and is_instance_valid(plat.node):
+		# A tolerância da beirada não pode colocar pés ou sombra atrás da peça.
+		z_index=maxi(z_index,plat.node.z_index+1)
 	var a: Dictionary = _info["anims"][anim]
-	body.frame = int(a["start"]) + frame_index()
+	body.frame = Sheets.frame_at(a, frame_index())
+	if _movimento71!=null and sheet in ["isis","flor"]:
+		body.frame=_movimento71.pose(self,body.frame)
+	if sheet in ["isis","flor","loba"]:
+		_sync_close()
 	var flip := flipped()
 	body.flip_h = flip
 	var k := Sheets.ART * grow
 	var ox := float(_info["ox"])
 	# "stretch" amassa e estica o corpo a partir dos pés (preparo e soltura de golpe, pouso).
-	var kv := Vector2(k * stretch.x, k * stretch.y)
+	# Não reamostrar as mechas e as orelhas durante um passo ou pouso.
+	var kv := Vector2(k,k) if sheet in ["isis","flor","loba"] else Vector2(k * stretch.x, k * stretch.y)
 	body.scale = kv
 	body.position = Vector2(ox - float(_info["w"]) if flip else -ox, -float(_info["oy"])) * kv - Vector2(0, Sheets.snap(Vector2(0, seat)).y)
+	if contato!=null and seat==0. and grow==1. and height<=0. and anim in ["idle","walk","run","land","turn","stop","squat"]:
+		if _sapato!=body.texture:
+			_sapato=body.texture
+			_passos=SOLA.get(_sapato.resource_path.get_file(),[])
+		if sheet=="flor" and body.frame==42:
+			body.position.y-=3.*Sheets.ART
+		elif body.frame<_passos.size():
+			body.position.y-=float(_passos[body.frame])*Sheets.ART
+	body.position = Sheets.snap(body.position)
 	if jolt > 0.0:
 		# Tremida curta de quem levou o golpe.
 		body.position.x += (1.0 if Engine.get_physics_frames() % 4 < 2 else -1.0) * Sheets.ART
+	_pintar_clarao()
+
+## Um golpe acabou de acender "flash". Os inimigos respondem com a piscada e o amassado.
+func _apanhou() -> void:
+	pass
+
+func _pintar_clarao() -> void:
 	mat.set_shader_parameter("flash", 0.22 if flash > 0.0 else 0.0)
 
 # --- espaço ------------------------------------------------------------
@@ -210,6 +367,7 @@ func stun(t: float) -> void:
 
 ## Avança os estados comuns. Devolve true quando o estado controla o corpo.
 func tick_common(delta: float) -> bool:
+	if _movimento71!=null:_movimento71.tick(delta)
 	anim_t += delta * anim_rate
 	state_t += delta
 	invuln = maxf(invuln - delta, 0.0)
@@ -274,3 +432,7 @@ func wake_invuln() -> float:
 
 func clamp_depth() -> void:
 	world_z = clampf(world_z, Z_MIN, Z_MAX)
+
+
+func _size_shadow() -> void:
+	shadow.scale = Vector2(half_width * 3.85, 9.0 if half_width < 12.0 else 14.4) / shadow.texture.get_size()

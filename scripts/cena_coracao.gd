@@ -32,7 +32,6 @@ var varied: int = 0
 var beat_t: float = 0.0
 var pad: Dictionary = {}
 var held: Dictionary = {"attack": -9.0, "strong": -9.0}
-var end_t: float = 0.0
 var clang_t: float = 0.0
 var fed: int = 0
 var opened: bool = false
@@ -42,7 +41,7 @@ var wave_body: Polygon2D
 func _init(game: Node2D) -> void:
 	g = game
 	# Sobra de parede e de chão para fora da tela: aparece quando tudo inclina.
-	for r: Array in [[Rect2(0, 0, 825, 32), -21.33], [Rect2(0, 222, 825, 48), 180.0]]:
+	for r: Array in [[Rect2(0, 0, 825, 64), -42.67], [Rect2(0, 222, 825, 48), 180.0]]:
 		var s: Sprite2D = g._picture("coracao", g.world)
 		s.region_enabled = true
 		s.region_rect = r[0]
@@ -72,8 +71,52 @@ func busy() -> bool:
 func active() -> bool:
 	return step in ["luta", "final", "espirro"]
 
+# Durante a entrada na sala da máquina, descompacta uma folha por vez.
+# As texturas ficam vivas só até o primeiro quadro desenhado da montaria.
+var mount_paths:Array[String]=[]
+var mount_ready:Array[Texture2D]=[]
+var mount_loading:=""
+
+func _prepare_mount()->void:
+	if DisplayServer.get_name()=="headless":return
+	const Looks:=preload("res://scripts/figurino_flor.gd")
+	var item:String=Looks.ITEMS[Looks.index()]
+	var body:=Sheets.dress_path("loba",Sheets.dressed)
+	if Sheets.dressed.is_empty() or not ResourceLoader.exists(body):
+		body=Sheets.DIR+"loba.png"
+	mount_paths.assign([body,Sheets.DIR+"loba_pecas.png",
+		"res://assets/montaria/%s.png"%["natural" if item=="" else item]])
+	if Sheets.dressed.is_empty():
+		mount_paths.append("res://assets/close/loba.png")
+		mount_paths.append("res://assets/close/loba_pecas.png")
+	g.tree_exiting.connect(_release_mount,CONNECT_ONE_SHOT)
+	_stream_mount()
+
+func _stream_mount()->void:
+	if not mount_loading.is_empty():
+		if ResourceLoader.load_threaded_get_status(mount_loading)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+		var tex:=ResourceLoader.load_threaded_get(mount_loading) as Texture2D
+		if tex:mount_ready.append(tex)
+		mount_loading=""
+		return
+	if not mount_paths.is_empty():
+		var path:String=mount_paths.pop_front()
+		if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+			mount_loading=path
+
+func _release_mount()->void:
+	if not mount_loading.is_empty():
+		ResourceLoader.load_threaded_get(mount_loading)
+		mount_loading=""
+	mount_paths.clear()
+	mount_ready.clear()
+
 ## Chega por trás da cortina de nuvens, que termina de abrir aqui dentro.
 func enter() -> void:
+	g.duo.restore(g)
+	g.cinema.warm(2)
+	_prepare_mount()
 	step = "chega"
 	t = 0.0
 	g.cam_x = X
@@ -107,6 +150,10 @@ func enter() -> void:
 	g._area_music()
 
 func tick(delta: float) -> void:
+	if not mount_loading.is_empty() or not mount_paths.is_empty():
+		_stream_mount()
+	elif step=="luta" and not mount_ready.is_empty():
+		mount_ready.clear()
 	t += delta
 	clang_t = maxf(clang_t - delta, 0.0)
 	match step:
@@ -150,6 +197,11 @@ func _grow(delta: float) -> void:
 			g.audio.sfx("fruta", 0.1, -4.0)
 	if t > 1.3 and t - delta <= 1.3:
 		g.audio.sfx("cresce", 0.0)
+		g._film(2)
+		if g.cinema.visible:
+			# O último quadro já mostra a dupla montada. Retoma na luta.
+			_mount()
+			return
 	f.play("howl" if t > 1.0 else "happy")
 	# Cresce em três soluços, como massa de bolo, e não de uma vez.
 	var k := clampf((t - 1.3) / 1.5, 0.0, 1.0)
@@ -212,7 +264,7 @@ func _fight(delta: float) -> void:
 	match act:
 		"pausa":
 			boss.play("idle")
-			if act_t <= 0.0:
+			if act_t <= 0.0 and not g.arena.try_core(boss):
 				_next()
 		"engrenagem":
 			gear_t -= delta
@@ -263,6 +315,10 @@ func _next() -> void:
 		"inclina":
 			act_t = 6.0
 			g.torre.start_lean(-1.0, 0.1, 5.4)
+
+func open_circuit(seconds:float)->void:
+	_open(seconds)
+	boss.shut=false
 
 func _open(secs: float) -> void:
 	act = "aberta"
@@ -394,11 +450,11 @@ func _tick_syrup(delta: float) -> void:
 	if not syrup.visible:
 		return
 	var pts := PackedVector2Array()
-	for i in 21:
+	for i in range(-2,23):
 		pts.append(Vector2(g.cam_x + i * 16.0, 178.0 - syrup_h * 1.5 + sin(i * 0.8 + g.clock * 2.6) * 2.0))
 	foam.points = pts
-	pts.append(Vector2(g.cam_x + 320.0, 184.0))
-	pts.append(Vector2(g.cam_x, 184.0))
+	pts.append(Vector2(g.cam_x + 352.0, 184.0))
+	pts.append(Vector2(g.cam_x - 32.0, 184.0))
 	syrup.polygon = pts
 	var pl: Player = g.player
 	if syrup_h > 14.0 and pl.ground + pl.height < 12.0 and pl.can_be_hit():
@@ -438,7 +494,7 @@ func _finale(delta: float) -> void:
 	_tick_syrup(delta)
 	_tick_core(delta)
 	if g.banner_t <= 0.1:
-		g._show_banner("AS DUAS JUNTAS! %s + %s" % [g.label("attack"), g.label("strong")])
+		g._show_banner("TOQUE NA ESPADA E NO MARTELO JUNTOS!" if g.hud.touch_hints() else "AS DUAS JUNTAS! %s + %s" % [g.label("attack"), g.label("strong")])
 	for k: String in ["attack", "strong"]:
 		if pad.get(k, false):
 			held[k] = t
@@ -447,6 +503,7 @@ func _finale(delta: float) -> void:
 	var any := t > 6.0 and maxf(float(held["attack"]), float(held["strong"])) > 6.0
 	if not both and not any or p.dead or p.gone:
 		return
+	g.restaurar(4)
 	step = "espirro"
 	t = 0.0
 	p.invuln = 9.0
@@ -519,20 +576,21 @@ func _wave(delta: float) -> void:
 		g.flor.sync_view()
 	p.sync_view()
 	# Entra pela direita, cobre tudo e, já no portão, escorre para baixo.
-	var x := lerpf(330.0, -118.0, smoothstep(0.0, 1.0, clampf(t / 2.0, 0.0, 1.0)))
+	var x := lerpf(g.view_right+10.0, g.view_left-118.0, smoothstep(0.0, 1.0, clampf(t / 2.0, 0.0, 1.0)))
 	var y := 0.0
 	if t > 2.3:
 		if not g.scene_done.has("coracao"):
 			_arrive()
 		y = smoothstep(0.0, 1.0, clampf((t - 2.4) / 1.5, 0.0, 1.0)) * 215.0
-	wave.position = Sheets.snap(Vector2(x, y + sin(g.clock * 3.0) * 2.0))
-	var side := maxf(x + 90.0, 0.0)
+	wave.scale.y=Sheets.ART/g.view_ratio
+	wave.position = Sheets.snap(Vector2(x, g.view_top + y + sin(g.clock * 3.0) * 2.0))
+	var side := maxf(x + 90.0, g.view_left)
 	# Na hora em que tudo está coberto, a crista também: nada muda de lugar à vista de quem joga.
-	var top := y + lerpf(60.0, -10.0, clampf((t - 1.3) / 0.7, 0.0, 1.0)) if t < 2.4 else y - 10.0 + 70.0 * clampf((t - 2.4) / 0.6, 0.0, 1.0)
+	var top:float = y + lerpf(60.0, -10.0, clampf((t - 1.3) / 0.7, 0.0, 1.0)) if t < 2.4 else y - 10.0 + 70.0 * clampf((t - 2.4) / 0.6, 0.0, 1.0)
 	var pts := PackedVector2Array()
 	for i in 21:
-		pts.append(Vector2(lerpf(side, 320.0, i / 20.0), top + sin(i * 0.7 + g.clock * 3.0) * 3.0))
-	pts.append(Vector2(320.0, 200.0 + y))
+		pts.append(Vector2(lerpf(side, g.view_right, i / 20.0), g.view_top + top + sin(i * 0.7 + g.clock * 3.0) * 3.0))
+	pts.append(Vector2(g.view_right, 200.0 + y))
 	pts.append(Vector2(side, 200.0 + y))
 	wave_body.polygon = pts
 	if t > 4.0:

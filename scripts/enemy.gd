@@ -2,7 +2,20 @@ class_name Enemy
 extends Actor
 ## Zumbis comuns: cercam a Isis, atacam em turnos (ver Game._assign_tokens) e somem de vários jeitos.
 
+const Pattern = preload("res://scripts/ataques.gd")
+var pattern: Pattern
+var in_view := true
 const TYPES := {
+	"mordeficha": {"name": "MORDEFICHA", "hp": 6, "speed": 39.0, "range": 50.0, "windup": 0.54, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 115, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 36.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 65.0, "lift": 0.0, "step": 70.0, "sound": "mordida"}},
+	"pisca": {"name": "PISCA", "fly": true, "hover": 23.0, "hp": 5, "speed": 68.0, "range": 104.0, "windup": 0.58, "cool": 1.35, "half": 9.0, "tall": 44.0, "score": 125, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 39.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 78.0, "lift": 0.0, "step": 102.0, "sound": "mordida"}},
+	"caramelo": {"name": "CARAMELO", "hp": 8, "speed": 30.0, "range": 103.0, "windup": 0.62, "cool": 1.3, "half": 9.0, "tall": 44.0, "score": 120, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 31.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 85.0, "lift": 40.0, "step": 45.0, "sound": "mordida"}},
+	"rodaranha": {"name": "RODARANHA", "hp": 5, "speed": 59.0, "range": 70.0, "windup": 0.48, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 135, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 33.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 54.0, "lift": 0.0, "step": 80.0, "sound": "mordida"}},
+	"suspiro": {"name": "SUSPIRO", "fly": true, "hover": 16.0, "hp": 8, "speed": 37.0, "range": 106.0, "windup": 0.7, "cool": 1.45, "half": 9.0, "tall": 44.0, "score": 145, "fruit": 1, "cures": true,
+		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 38.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 90.0, "lift": 54.0, "step": 60.0, "sound": "mordida"}},
 	"bocejo": {"name": "BOCEJO", "hp": 7, "speed": 36.0, "range": 26.0, "windup": 0.45, "cool": 1.1, "half": 9.0, "tall": 44.0, "score": 100, "fruit": 1, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 2, "reach": 34.0, "top": 38.0, "tall": 30.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 50.0, "sound": "mordida"}},
 	"rodinha": {"name": "RODINHA", "hp": 5, "speed": 84.0, "range": 38.0, "windup": 0.36, "cool": 1.4, "half": 8.0, "tall": 40.0, "score": 150, "fruit": 1, "cures": true,
@@ -23,13 +36,13 @@ const TYPES := {
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 24.0, "top": 26.0, "tall": 24.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 110.0, "sound": "mordida"}},
 	# Os quatro capangas do Sorvetão, um por área.
 	"manivela": {"name": "DONA MANIVELA", "boss": true, "size": 1.3, "hp": 104, "speed": 58.0, "range": 96.0, "windup": 0.75, "cool": 1.5, "half": 15.0, "tall": 62.0, "score": 3000, "fruit": 6, "armor": true, "cures": true,
-		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 46.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
+		"move": {"anim": "attack", "from": 1, "to": 4, "reach": 59.0, "top": 46.0, "tall": 44.0, "dmg": 2, "knock": 170.0, "lift": 150.0, "step": 230.0, "sound": "marreta", "heavy": true}},
 	"canudo": {"name": "CAPITÃO CANUDO", "boss": true, "size": 1.3, "fan": 3, "hp": 130, "speed": 42.0, "range": 128.0, "windup": 0.8, "cool": 2.0, "half": 15.0, "tall": 62.0, "score": 3500, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 99, "to": 3, "fire": 2, "shoot": true, "reach": 0.0, "dmg": 1, "knock": 70.0, "lift": 0.0, "step": 0.0, "sound": "esguicho"}},
 	"reflexo": {"name": "MADAME REFLEXO", "boss": true, "size": 1.3, "blink": true, "hp": 112, "speed": 54.0, "range": 52.0, "windup": 0.6, "cool": 1.1, "half": 13.0, "tall": 66.0, "score": 4000, "fruit": 6, "armor": true, "cures": true,
 		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 66.0, "top": 48.0, "tall": 46.0, "dmg": 2, "knock": 150.0, "lift": 120.0, "step": 30.0, "sound": "marreta", "heavy": true}},
 	"barao": {"name": "BARÃO ALGODÃO", "boss": true, "size": 1.3, "fly": true, "hover": 46.0, "hp": 106, "speed": 60.0, "range": 50.0, "windup": 0.7, "cool": 1.3, "half": 15.0, "tall": 62.0, "score": 5000, "fruit": 8, "armor": true, "cures": true,
-		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 62.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
+		"move": {"anim": "attack", "from": 1, "to": 3, "reach": 54.0, "top": 46.0, "tall": 46.0, "dmg": 3, "knock": 170.0, "lift": 170.0, "step": 40.0, "sound": "marreta", "heavy": true}},
 	# Não anda nem ataca sozinho: quem manda nele é a CenaCoracao.
 	"coracao": {"name": "CORAÇÃO DA MÁQUINA", "boss": true, "still": true, "hp": 96, "speed": 0.0, "range": 0.0, "windup": 1.0, "cool": 1.0, "half": 48.0, "tall": 116.0, "score": 10000, "fruit": 0, "cures": false, "move": {}},
 	"bolinha": {"name": "BOLINHA", "small": true, "hp": 2, "speed": 58.0, "range": 28.0, "windup": 0.36, "cool": 1.2, "half": 8.0, "tall": 20.0, "score": 80, "fruit": 1, "cures": false,
@@ -59,10 +72,23 @@ var kind: String = "bocejo"
 var info: Dictionary = {}
 var has_token: bool = false
 var cooldown: float = 0.6
+var _pressure := 0.0
 var winding: bool = false
 var _wound: bool = false
 var _pop: float = 0.0
 var _squash: float = 0.0
+## Resposta ao golpe: branco por 3 quadros e vermelho claro por 4, no máximo 3 vezes por segundo
+## na tela inteira. Quem apanha no mesmo quadro pisca junto e não gasta outra vaga.
+## O golpe leve espera ESPERA e usa só 2 das 3 vagas; a terceira fica para o golpe forte.
+const BRANCO := Color("fffdf5")
+const VERMELHO := Color("ff6b6b")
+const ESPERA := 0.5
+## Golpe pesado avulso ou final da série. Quem bate liga antes de take_hit.
+var forte := false
+var _clarao: float = INF
+## Engine.get_physics_frames() em que cada piscada do último segundo começou, de todos os inimigos.
+static var piscadas: Array[int] = []
+var _baque: float = 0.0
 var slot: float = 0.0
 var wander: float = 0.0
 var walk_v: Vector2 = Vector2.ZERO
@@ -90,6 +116,15 @@ var combo_left: int = 0
 var phase_t: float = 0.0
 var casting: float = 0.0
 var special_cd: float = 4.0
+var exposed:=false
+const TITAN_SIZE:={"manivela":1.95,"canudo":1.85,"reflexo":1.80,"barao":1.60,"coracao":1.07}
+# Medidas do tronco nas folhas em escala final, sem arma, acessório e suporte.
+# x: meia largura em unidades de jogo, y: sola abaixo de oy no PNG.
+const TITAN_BODY:={"manivela":Vector2(19,3),"canudo":Vector2(19,3),
+	"reflexo":Vector2(16,2),"barao":Vector2(21,4),"coracao":Vector2(51.36,0)}
+const ARENA_MARGIN:=46.0
+var titan:=false
+
 ## Cópia da Madame Reflexo: some com um golpe. "copy" é o golpe que a de verdade está imitando.
 var fake: bool = false
 var copy: String = ""
@@ -102,6 +137,7 @@ var shut: bool = false
 func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	kind = p_kind
 	info = TYPES[kind]
+	_pressure = clampf(level / 4.0, 0.0, 1.0)
 	max_hp = int(round(float(info["hp"]) * (1.0 + 0.06 * level)))
 	speed = float(info["speed"]) * (1.0 + 0.02 * level)
 	depth_speed = speed * 0.7
@@ -113,11 +149,25 @@ func setup(p_kind: String, x: float, z: float, level: int = 0) -> void:
 	cooldown = randf_range(0.3, 1.0)
 	fly_t = randf_range(0.0, 3.0)
 	grow = float(info.get("size", 1.0))
+	if kind in TITAN_SIZE:
+		var ratio:=float(TITAN_SIZE[kind])/grow
+		grow=TITAN_SIZE[kind]
+		titan=true
+		half_width=TITAN_BODY[kind].x
+		body_height*=ratio
+		if kind!="coracao":
+			deep=3.5
+		if not Settings.relaxed:
+			max_hp=roundi(max_hp*1.08)
 	height = float(info.get("hover", 0.0))
 	bubble_node = Sheets.sprite("fx_bolha")
 	bubble_node.visible = false
 	build(kind, x, z)
 	add_child(bubble_node)
+	if kind in Pattern.TIMING:
+		pattern = Pattern.new()
+		pattern.setup(self)
+		add_child(pattern)
 
 func score_value() -> int:
 	return info["score"]
@@ -125,8 +175,43 @@ func score_value() -> int:
 func display_name() -> String:
 	return info["name"]
 
+func hurt_box() -> Rect2:
+	var rect:=super.hurt_box()
+	if not titan or kind=="coracao":
+		return rect
+	# Os braços avançam bem mais que o tronco. A parte atingível segue o
+	# peito e encolhe no preparo, sem somar o comprimento da arma à vida.
+	var tall:=body_height*stretch.y
+	var shift:=0.0
+	if anim=="attack" and frame_index() in [1,2,3,4]:
+		shift=facing*half_width*0.36
+		tall*=0.88
+	var w:=half_width*stretch.x
+	return Rect2(world_x+shift-w,rect.end.y-tall,2*w,tall)
+
+func fit_arena(left:float,right:float,previous:float,dt:float) -> void:
+	if dead or state==State.OUTRO or kind=="coracao":
+		return
+	# O mesmo limite vale durante a aproximação e o ataque. Ao nascer
+	# fora do palco, caminhe até a faixa sem saltar para a borda.
+	var x:=clampf(world_x,left+ARENA_MARGIN,right-ARENA_MARGIN)
+	if x!=world_x:
+		if signf(walk_v.x)==signf(world_x-x):
+			walk_v.x=0
+		world_x=move_toward(clampf(world_x,minf(x,previous),maxf(x,previous)),x,maxf(speed,120.0)*dt)
+
 func sync_view() -> void:
+	if pattern != null:
+		pattern.restore(self)
 	super.sync_view()
+	if titan and anim in ["idle","walk","attack","windup","hurt","hurt2"]:
+		var sole:float=TITAN_BODY[kind].y
+		if sole>0:
+			if anim=="attack" and frame_index() in [1,2,3,4]:
+				sole+=2
+			body.position.y-=Sheets.snap(Vector2(0,sole*body.scale.y)).y
+	if pattern != null:
+		pattern.sync(self)
 	if death == "splat" and step > 0:
 		z_index = -5          # grudado na parede, atrás de todo mundo
 	bubble_node.visible = state == State.BUBBLE or death == "bubble"
@@ -138,7 +223,32 @@ func sync_view() -> void:
 
 # --- dano --------------------------------------------------------------
 
+func _apanhou() -> void:
+	_baque = 5.5 / 60.0
+	var agora := Engine.get_physics_frames()
+	var segundo := Engine.physics_ticks_per_second
+	while not piscadas.is_empty() and agora - piscadas[0] > segundo:
+		piscadas.pop_front()
+	if piscadas.is_empty() or piscadas[-1] != agora:
+		var espera := not piscadas.is_empty() and agora - piscadas[-1] < ESPERA * segundo
+		if piscadas.size() >= 3 if forte else (espera or piscadas.size() >= 2):
+			return
+		piscadas.append(agora)
+	_clarao = 0.0
+
+## Avança também na pausa do impacto, para a piscada durar o mesmo em golpe leve e pesado.
+func piscar(delta: float) -> void:
+	_clarao += delta
+	_pintar_clarao()
+
+func _pintar_clarao() -> void:
+	var branco := _clarao < 2.5 / 60.0
+	mat.set_shader_parameter("flash_color", BRANCO if branco else VERMELHO)
+	mat.set_shader_parameter("flash", 0.5 if branco else (0.3 if _clarao < 6.5 / 60.0 else 0.0))
+
 func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: String = "") -> void:
+	if exposed and damage>0:
+		damage+=maxi(1,roundi(damage*0.25))
 	if state == State.OUTRO:
 		return
 	if info.get("still", false):
@@ -170,7 +280,7 @@ func take_hit(from_x: float, damage: int, knock: float, lift: float, hint: Strin
 				winding = false
 				casting = 0.0
 				combo_left = 0
-				special_cd = 2.5
+				special_cd = 0.0 if phase==1 else 2.5
 				speed *= 1.12
 				set_state(State.ATTACK, "windup")
 				phase_up.emit(self)
@@ -318,11 +428,21 @@ func _shape(delta: float) -> void:
 	elif _squash > 0.0:
 		_squash -= delta
 		want = Vector2(1.08, 0.9)
+	var baque := _baque > 0.0
+	if baque:
+		# O golpe espreme o corpo por 2 quadros e o achata por 4, antes de voltar.
+		_baque -= delta
+		want = Vector2(0.86, 1.16) if _baque > 3.0 / 60.0 else Vector2(1.16, 0.85)
 	if state == State.OUTRO:
 		want = Vector2.ONE
+	if titan or (baque and info.get("boss", false)):
+		# O atlas já inclina o corpo. Limitar a deformação adicional mantém
+		# o encaixe com a estrutura rígida no fundo.
+		want=Vector2.ONE.lerp(want,0.35)
 	stretch = stretch.lerp(want, minf(1.0, delta * 20.0))
 
 func tick(delta: float, target: Player) -> void:
+	piscar(delta)
 	if info.get("still", false):
 		anim_t += delta
 		state_t += delta
@@ -330,6 +450,13 @@ func tick(delta: float, target: Player) -> void:
 		flash = maxf(flash - delta, 0.0)
 		jolt = maxf(jolt - delta, 0.0)
 		return
+	if pattern != null:
+		if state != State.ATTACK:
+			winding = false
+		elif not in_view or target.gone or target.dead:
+			winding = false
+			set_state(State.IDLE,"idle")
+			cooldown = 0.6
 	grounded = maxf(grounded - delta, 0.0)
 	_shape(delta)
 	match state:
@@ -382,6 +509,10 @@ func tick(delta: float, target: Player) -> void:
 		return
 	var flier: bool = info.get("fly", false) and grounded <= 0.0
 	if height > 0.0 and state != State.FLY and not flier:
+		if pattern != null and state == State.ATTACK:
+			winding = false
+			cooldown = 0.55
+			set_state(State.IDLE,"idle")
 		_drop(delta)
 		return
 	if tick_common(delta):
@@ -402,6 +533,10 @@ func tick(delta: float, target: Player) -> void:
 func _tick_flier(delta: float, target: Player) -> void:
 	fly_t += delta
 	var low := fmod(fly_t, 5.6) > 3.2
+	if kind == "pisca":
+		low = fmod(fly_t, 3.8) > 1.55
+	elif kind == "suspiro":
+		low = fmod(fly_t, 6.0) > 2.1
 	if low and not was_low and not info.get("boss", false):
 		dive.emit(self)
 	was_low = low
@@ -431,7 +566,17 @@ func _drop(delta: float) -> void:
 		_squash = 0.1
 		landed.emit(self)
 
+## Só o intervalo depois do golpe muda. A primeira onda, os avisos,
+## a recuperação de dano e o tempo dos desafios de chefe continuam iguais.
+func after_attack(seconds: float) -> float:
+	if Settings.relaxed:
+		return seconds
+	return seconds * (1.0 - _pressure * (0.05 if titan else 0.12))
+
 func _tick_attack(delta: float) -> void:
+	if pattern != null:
+		pattern.advance(self)
+		return
 	if winding:
 		if state_t >= float(info["windup"]):
 			winding = false
@@ -453,13 +598,18 @@ func _tick_attack(delta: float) -> void:
 			set_state(State.ATTACK, "windup")
 			state_t = float(info["windup"]) * 0.5
 			return
-		cooldown = float(info["cool"]) * randf_range(0.8, 1.3) * (1.0 - 0.12 * phase)
+		cooldown = after_attack(float(info["cool"]) * randf_range(0.8, 1.3) * (1.0 - 0.12 * phase))
 		set_state(State.IDLE, "idle")
 		if info.get("blink", false):
 			# Some numa nuvem e reaparece do outro lado de quem ela estava atacando.
 			outro_fx.emit(self, "blink")
 			var side := -1.0 if world_x > target_x else 1.0
-			world_x = clampf(target_x + side * 78.0, bound_l + 10.0, bound_r - 10.0)
+			var pad:=ARENA_MARGIN-10.0
+			var next_x:=target_x + side * 78.0
+			if next_x<bound_l+pad or next_x>bound_r-pad:
+				next_x=target_x-side*78.0
+			world_x = clampf(next_x, bound_l + pad, bound_r - pad)
+			facing=1 if target_x>world_x else -1
 			outro_fx.emit(self, "blink")
 
 ## O golpe que a Madame Reflexo imita: o forte bate mais longe, o bote avança e os outros saem mais secos.
@@ -477,6 +627,8 @@ func _copied() -> Dictionary:
 	return m
 
 func begin_windup() -> void:
+	if pattern != null:
+		pattern.start(self)
 	growled.emit(self)
 	winding = true
 	shot_done = false
@@ -487,10 +639,11 @@ func begin_windup() -> void:
 func _think(delta: float, target: Player) -> void:
 	var dx := target.world_x - world_x
 	var dz := target.world_z - world_z
-	facing = 1 if dx > 0.0 else -1
+	if not titan or absf(dx)>3.0:
+		facing = 1 if dx > 0.0 else -1
 	var reach := float(info["range"])
 	var dir := Vector2.ZERO
-	if info.get("boss", false) and not fake and phase >= 2 and special_cd <= 0.0 and not target.is_busy():
+	if info.get("boss", false) and not fake and phase >= 1 and special_cd <= 0.0 and not target.is_busy() and (phase>=2 or (in_view and not target.gone)):
 		casting = CAST
 		walk_v = Vector2.ZERO
 		set_state(State.ATTACK, "windup")
@@ -504,7 +657,7 @@ func _think(delta: float, target: Player) -> void:
 			dir.x = signf(dx)
 		elif absf(dx) < reach * 0.45:
 			dir.x = -signf(dx)
-		if absf(dx) <= reach + 4.0 and absf(dz) <= Z_TOL - 3.0 and cooldown <= 0.0:
+		if (pattern == null or in_view) and absf(dx) <= reach + 4.0 and absf(dz) <= Z_TOL - 3.0 and cooldown <= 0.0:
 			combo_left = phase if info.get("boss", false) else 0
 			begin_windup()
 			return
@@ -516,6 +669,37 @@ func _think(delta: float, target: Player) -> void:
 		var to := Vector2(goal_x - world_x, goal_z - world_z)
 		if to.length() > 5.0:
 			dir = to.normalized() * 0.75
+	# Visitantes do parque. Cada aproximação preserva o aviso e a vez de atacar.
+	if has_token and absf(dx) > reach + 3.0:
+		match kind:
+			"mordeficha":
+				if absf(dx) > 48.0:
+					dir.y = sin(wander * 2.5) * 0.8
+					wander += delta * 3.0
+			"pisca":
+				dir.x *= 1.28 if absf(dx) > 64.0 else 0.68
+			"caramelo":
+				if absf(dz) > 8.0:
+					dir.x *= 0.25
+					dir.y = signf(dz)
+			"rodaranha":
+				if in_view and absf(dx) > 84.0 and cooldown <= 0.0 and height <= 0.0:
+					cooldown = 1.1
+					vy = 106.0
+					height = 0.1
+					hop = Vector2(signf(dx) * 86.0, clampf(dz * 2.0, -30.0, 30.0))
+					return
+			"suspiro":
+				if cooldown > 0.55 and absf(dx) < 54.0:
+					dir.x = -signf(dx)
+	if pattern != null and not in_view:
+		# Perto da borda não recua para fora da câmera buscando distância de tiro.
+		dir.x = signf(dx)
+	if titan and is_finite(bound_l) and is_finite(bound_r):
+		if world_x<=bound_l+ARENA_MARGIN-10.0 and dir.x<0:
+			dir.x=0.0
+		if world_x>=bound_r-ARENA_MARGIN+10.0 and dir.x>0:
+			dir.x=0.0
 	if dir.length() > 1.0:
 		dir = dir.normalized()
 	if bumped != null and height <= 0.0 and dir != Vector2.ZERO and not info.get("fly", false):
@@ -527,7 +711,10 @@ func _think(delta: float, target: Player) -> void:
 			hop = Vector2(dir.x * maxf(speed, 60.0), dir.y * maxf(depth_speed, 44.0))
 			return
 	# O passo ganha e perde velocidade aos poucos, sem trancos.
-	walk_v = walk_v.move_toward(Vector2(dir.x * speed, dir.y * depth_speed), speed * 5.0 * delta)
+	var pace := Vector2(dir.x * speed, dir.y * depth_speed)
+	if not Settings.relaxed and not titan and has_token and in_view and not target.is_busy() and absf(dx) > reach + 10.0:
+		pace *= 1.0 + 0.06 * _pressure
+	walk_v = walk_v.move_toward(pace, speed * 5.0 * delta)
 	world_x += walk_v.x * delta
 	world_z += walk_v.y * delta
 	if walk_v.length() > speed * 0.15:

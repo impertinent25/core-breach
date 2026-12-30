@@ -4,6 +4,7 @@ extends SceneTree
 var failed: int = 0
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	call_deferred("_run")
 
 func check(ok: bool, what: String) -> void:
@@ -102,7 +103,7 @@ func _run() -> void:
 	await process_frame
 	press(0, JOY_BUTTON_DPAD_RIGHT, false)
 	check(Settings.music == 5, "direcional muda o volume da música no menu")
-	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Musica")), Settings.db(5)), "o canal da música acompanha")
+	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Musica")), Settings.db(5)+game.audio.dynamic_db+game.audio.MUSIC_UNDER_VOICE*game.audio.speech_mix), "o canal da música acompanha")
 	check(Settings.db(0) < -60.0 and Settings.db(4) < Settings.db(10) and Settings.db(10) == 0.0, "escala de volume cresce até o máximo")
 	check(AudioServer.get_bus_effect_count(0) > 0, "limitador no canal final")
 	for a in OS.get_cmdline_user_args():

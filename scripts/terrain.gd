@@ -35,10 +35,10 @@ static func _over(p: Dictionary, x: float, z: float, slack: float) -> bool:
 	return p["on"] and x >= p["x"] - slack and x <= p["x"] + p["w"] + slack and z >= p["z"] - slack * 0.4 and z <= p["z"] + p["d"] + slack * 0.4
 
 ## A peça mais alta que sustenta quem está nesse ponto, com os pés na altura top (ou null).
-static func under(x: float, z: float, top: float) -> Variant:
+static func under(x: float, z: float, top: float, margin: float = 4.0) -> Variant:
 	var best: Variant = null
 	for p in plats:
-		if p["top"] <= top + STEP and _over(p, x, z, 4.0) and (best == null or p["top"] > best["top"]):
+		if p["top"] <= top + STEP and _over(p, x, z, margin) and (best == null or p["top"] > best["top"]):
 			best = p
 	return best
 
@@ -89,10 +89,25 @@ static func settle(a: Actor, px: float, pz: float) -> void:
 		else:
 			a.world_x = px
 			a.world_z = pz
-	a.plat = under(a.world_x, a.world_z, top)
+	# Um salto ascendente conserva a altura absoluta ao atravessar um piso fino.
+	# Na descida, a ajuda de borda conduz a sola para a face de apoio real.
+	var limit := feet - STEP - 0.01 if a.vy > 0.0 and a.height > 0.0 else top
+	var support: Variant = under(a.world_x, a.world_z, limit, 0.0)
+	if a is Player and a.height > 0.0 and a.vy <= 0.0 and (support == null or support.top < feet - STEP):
+		var edge: Variant = under(a.world_x, a.world_z, limit)
+		if edge != null and edge.top >= feet - STEP and edge != support:
+			var x := clampf(a.world_x, edge.x, edge.x + edge.w)
+			var z := clampf(a.world_z, edge.z, edge.z + edge.d)
+			var away := (a.world_x - x) * (a.world_x - px) + (a.world_z - z) * (a.world_z - pz)
+			if away <= 0.0 and wall(x, z, top) == null:
+				a.world_x = x
+				a.world_z = z
+				support = edge
+	a.plat = support
 	var g := maxf(float(a.plat["top"]), base) if a.plat != null else base
 	if g != a.ground:
 		a.height = maxf(feet - g, 0.0)
 		a.ground = g
 		if a.height <= 3.0 and a.vy <= 0.0:
 			a.height = 0.0
+			a.vy = 0.0

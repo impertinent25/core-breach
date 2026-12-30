@@ -154,5 +154,113 @@
   "rows": 1,
   "w": 48,
   "h": 48
+ },
+ "armas": {
+  "cols": 7,
+  "rows": 1,
+  "w": 64,
+  "h": 64
+ },
+ "fx_abobrinha": {
+  "cols": 4,
+  "rows": 1,
+  "w": 24,
+  "h": 24
+ },
+ "fx_abobora": {
+  "cols": 4,
+  "rows": 1,
+  "w": 44,
+  "h": 44
+ },
+ "fx_lua": {
+  "cols": 4,
+  "rows": 1,
+  "w": 44,
+  "h": 44
+ },
+ "fx_fantasma": {
+  "cols": 4,
+  "rows": 1,
+  "w": 40,
+  "h": 44
+ },
+ "fx_morcego": {
+  "cols": 4,
+  "rows": 1,
+  "w": 60,
+  "h": 40
+ },
+ "fx_cara": {
+  "cols": 4,
+  "rows": 1,
+  "w": 120,
+  "h": 124
+ },
+ "fx_garra": {
+  "cols": 4,
+  "rows": 1,
+  "w": 60,
+  "h": 52
+ },
+ "fx_corte": {
+  "cols": 4,
+  "rows": 1,
+  "w": 104,
+  "h": 92
+ },
+ "fx_acorde": {
+  "cols": 3,
+  "rows": 1,
+  "w": 56,
+  "h": 88
+ },
+ "costas": {
+  "cols": 24,
+  "rows": 7,
+  "w": 96,
+  "h": 96
+ },
+ "ui_icones": {
+  "cols": 6,
+  "rows": 1,
+  "w": 64,
+  "h": 64
+ },
+ "ui_sinais": {
+  "cols": 8,
+  "rows": 1,
+  "w": 26,
+  "h": 26
+ },
+ "ui_canto": {
+  "cols": 1,
+  "rows": 1,
+  "w": 36,
+  "h": 34
+ },
+ "ui_barra": {
+  "cols": 1,
+  "rows": 1,
+  "w": 24,
+  "h": 12
+ },
+ "ui_barra_v": {
+  "cols": 1,
+  "rows": 1,
+  "w": 12,
+  "h": 24
+ },
+ "ui_lampada": {
+  "cols": 3,
+  "rows": 1,
+  "w": 12,
+  "h": 12
+ },
+ "ui_icones_p": {
+  "cols": 6,
+  "rows": 1,
+  "w": 32,
+  "h": 32
  }
 }

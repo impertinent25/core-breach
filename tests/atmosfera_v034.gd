@@ -1,0 +1,17 @@
+extends SceneTree
+const Weather:=preload("res://scripts/atmosfera.gd")
+func _init():
+	var trail:=Weather.Rastro.new()
+	for i in 180:trail.sample(Vector2(10+i,12),i/60.0)
+	assert(trail.path.size()>=10 and trail.path.size()<=15)
+	var n:=trail.path.size()
+	for i in 60:trail.sample(Vector2(189,12),179.0/60.0)
+	assert(trail.path.size()==n)
+	for i in 60:trail.sample(Vector2(189,12),3.0+i/60.0)
+	for p in trail.path:assert(p.x==189)
+	trail.sample(Vector2(100,77),4.0)
+	assert(trail.path.size()==1)
+	trail.sample(Vector2.INF,4.1)
+	assert(trail.path.is_empty())
+	print("TRILHA_OK")
+	quit()

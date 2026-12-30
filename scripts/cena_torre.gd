@@ -2,7 +2,7 @@ class_name CenaTorre
 extends RefCounted
 ## Cena 9, a torre: o elevador é uma balança de dois pratos, e cair com força em um joga quem está no outro para o
 ## alto. Cada andar que passa ao fundo traz outra turma. Lá em cima o próprio elevador vira a arena do Barão, com
-## nuvens que servem de chão, a nuvem dele para estourar e a torre que inclina. Depois, a virada: as quatro peças
+## passarelas retráteis, a nuvem dele para estourar e a torre que inclina. Depois, a virada: as quatro peças
 ## se juntam e o parque inteiro acorda.
 
 const X := Stage.TOWER
@@ -20,7 +20,7 @@ const CREWS := [
 	[["rodinha", "pirulito", "bocejo"], ["pipoca", "pipoca", "rodinha"], ["pirulito", "bocejo", "pipoca"]],
 	[["chiclete", "pipoca"], ["bocejo", "chiclete"], ["chiclete", "rodinha"]],
 	[["algodao", "morcegoma"], ["morcegoma", "morcegoma", "pirulito"], ["algodao", "gelado"]]]
-## Nuvens que servem de chão no topo: [x na tela, altura do pé].
+## Passarelas do telhado (identificador físico legado: nuvem): [x na tela, altura do pé].
 const PUFFS := [[14.0, 20.0], [120.0, 44.0], [226.0, 20.0]]
 const CLOUD_HP := 4
 
@@ -66,6 +66,11 @@ func _init(game: Node2D) -> void:
 		var s: Sprite2D = g._picture("topo" if i == FLOORS else "andar%d" % i, g.world)
 		s.z_index = -10
 		s.visible = false
+		# As vigas laterais continuam para além da passarela. A área de luta não muda.
+		s.texture_repeat=CanvasItem.TEXTURE_REPEAT_MIRROR
+		s.region_enabled=true
+		s.region_rect=Rect2(-32,0,544,310 if i==FLOORS else 270)
+		s.offset.x=-32
 		floors.append(s)
 	far_light = Polygon2D.new()
 	far_light.polygon = _disc(2.2, 2.2, 8)
@@ -76,6 +81,7 @@ func _init(game: Node2D) -> void:
 		var p := Terrain.add("prato", X + 2.0 + i * 158.0, 2.0, -12.0)
 		p["on"] = false
 		p["node"] = g._picture("prato%d" % i, g.world)
+		preload("res://scripts/piso.gd").install(p,p.node,Vector2(6.,8.)*Sheets.ART)
 		p["node"].visible = false
 		p["node"].z_index = -7
 		trays.append(p)
@@ -93,8 +99,9 @@ func _init(game: Node2D) -> void:
 	for i in PUFFS.size():
 		var p := Terrain.add("nuvem", X + float(PUFFS[i][0]), 16.0, float(PUFFS[i][1]))
 		p["on"] = false
-		p["node"] = g._picture("nuvem", g.world)
+		p["node"] = g._picture("passarela_v057", g.world)
 		p["node"].hframes = 5
+		preload("res://scripts/piso.gd").install(p,p.node,Vector2(1.0,4.0))
 		p["node"].visible = false
 		p["gone"] = 0.0
 		p["lift"] = 0.0
@@ -191,7 +198,7 @@ var speed: float = 0.0
 func _scroll() -> void:
 	for i in floors.size():
 		var y := run - i * TALL
-		floors[i].visible = y > -TALL and y < TALL
+		floors[i].visible = y > -TALL-24 and y < TALL
 		floors[i].position = Sheets.snap(Vector2(X, y))
 	far_light.position = Vector2(236.0 + sin(g.clock * 0.35) * 26.0, 96.0)
 	far_light.modulate.a = 0.75 + 0.25 * sin(g.clock * 1.3)
@@ -221,7 +228,7 @@ func _crowd() -> void:
 		g._add_item("maca", X + 200.0, 30.0, 120.0)
 
 func side_of(a: Actor) -> int:
-	return 0 if a.world_x < X + 159.0 else 1
+	return 0 if a.world_x < X + 160.0 else 1
 
 func _weight(i: int) -> float:
 	var w := 0.0
@@ -292,6 +299,8 @@ func _dock() -> void:
 	t = 0.0
 	level = 0.0
 	kick = 0.0
+	# Sincronize a colisão com o piso plano, inclusive ao retomar no topo.
+	_balance(0.0)
 	g.goal = {}
 	Terrain.base = 0.0
 	for c in cables:
@@ -322,7 +331,7 @@ func _roof(delta: float) -> void:
 		if over_t > 1.3 and clear and g.player.height <= 0.0 and not g.player.dead:
 			_start_turn()
 
-## Nuvem-chão: balança, sobe quando leva pancada e some com água, para voltar pouco depois.
+## Passarela: oscila, sobe ao ser atingida e recolhe com água, voltando pouco depois.
 func _puff(p: Dictionary, i: int, delta: float) -> void:
 	var n: Sprite2D = p["node"]
 	p["gone"] = maxf(p["gone"] - delta, 0.0)
@@ -333,22 +342,30 @@ func _puff(p: Dictionary, i: int, delta: float) -> void:
 	p["on"] = p["gone"] <= 0.0 and enter < 0.1
 	n.visible = p["gone"] <= 0.0 or p["gone"] > 5.7
 	n.frame = 4 if p["gone"] > 0.0 else (3 if g.player.plat == p and g.player.height <= 0.0 else [0, 1, 2, 1][int(g.clock * 3.0 + i) % 4])
-	n.position = Sheets.snap(Vector2(float(p["x"]) - 1.0, g._ground_y(float(p["z"]) + 8.0, p["foot"]) - 32.0))
+	n.position = Sheets.snap(Vector2(float(p["x"]) - 2.0*Sheets.ART, g._ground_y(p.z+p.d,p.top) - 4.0))
 	n.z_index = g._order(float(p["z"]) + 24.0) - 1
-	if p["gone"] > 0.0:
+	var piso:=n.get_node("Piso")
+	piso.visible=p.on
+	piso.acender(g.restaurado(3))
+	if not p.on:
 		return
-	if _wet(p["x"] + 40.0, p["foot"] + 8.0, 36.0, 16.0):
+	if _wet(p.x+40.0,p.foot+8.0,36.0,16.0,p.z+p.d*0.5,p.d*0.5+3.0):
 		p["gone"] = 6.0
+		p.on=false
+		n.frame=4
+		n.get_node("Piso").visible=false
 		g.audio.sfx("nuvem_puf")
 		return
 	var pl: Player = g.player
-	if p["lift"] <= 0.0 and pl.attack_active() and pl.plat != p and pl.attack_box().intersects(Rect2(p["x"], -float(p["top"]) - 6.0, 80.0, 24.0)):
+	if p["lift"] <= 0.0 and pl.attack_active() and pl.plat != p and pl.world_z>=p.z-3 and pl.world_z<=p.z+p.d+3 and pl.attack_box().intersects(Rect2(p["x"], -float(p["top"]) - 6.0, 80.0, 24.0)):
 		p["lift"] = 14.0
 		g.audio.sfx("nuvem_puf")
 
-func _wet(x: float, h: float, rx: float, rh: float) -> bool:
+func _wet(x: float, h: float, rx: float, rh: float, z:float, rz:float) -> bool:
 	for s: Dictionary in g.shots:
-		if s["kind"] in ["agua", "jato", "onda"] and absf(float(s["x"]) - x) < rx and absf(float(s["g"]) + float(s["h"]) - h) < rh:
+		if absf(float(s.z)-z)>rz:
+			continue
+		if (s.kind in ["agua","jato"] or (s.kind=="onda" and s.get("water",false))) and absf(float(s["x"]) - x) < rx and absf(float(s["g"]) + float(s["h"]) - h) < rh:
 			return true
 	return false
 
@@ -378,7 +395,7 @@ func _boss_cloud(delta: float) -> void:
 		var hit := last_hp - b.hp
 		last_hp = b.hp
 		if hit > 0:
-			ride_hp -= 2 if _wet(b.world_x, b.ground + b.height + 18.0, 60.0, 60.0) else 1
+			ride_hp -= 2 if _wet(b.world_x, b.ground + b.height + 18.0, 60.0, 60.0,b.world_z,Actor.Z_TOL) else 1
 			g.audio.sfx("nuvem_puf")
 		ride.visible = true
 		ride.frame = 3 if b.jolt > 0.0 else [0, 1, 2, 1][int(g.clock * 5.0) % 4]
@@ -501,6 +518,7 @@ const ORGANS := [Rect2(204, 0, 72, 64), Rect2(196, 132, 88, 84), Rect2(56, 0, 90
 const ORGAN_T := [3.3, 3.85, 4.4, 4.95]
 
 func _start_turn() -> void:
+	g.duo.restore(g)
 	step = "virada"
 	for e in g.enemies:
 		e.queue_free()
@@ -559,8 +577,8 @@ func _turn(delta: float) -> void:
 	var zoom := lerpf(3.2, 1.0, smoothstep(0.0, 1.0, clampf((t - 2.2) / 1.8, 0.0, 1.0)))
 	var from := Vector2(0.0, 112.0) * (zoom - 1.0) * Sheets.ART      # começa colado na torre, lá no alto do mapa
 	for s: Sprite2D in map + lights:
-		s.scale = Vector2.ONE * Sheets.ART * zoom
-		s.position = Vector2(160.0, 90.0) + from - view.position
+		s.scale = Vector2.ONE * Sheets.ART * zoom / g.view_ratio
+		s.position = Vector2(160.0,90.0+g.view_top*0.5) + from/g.view_ratio - view.position
 	map[0].visible = true
 	for i in lights.size():
 		var at: float = ORGAN_T[i] if i < 4 else ORGAN_T[2]
@@ -582,18 +600,18 @@ func _turn(delta: float) -> void:
 ## sem isso, do lado de cima, e a sala da máquina aparece por baixo. Os dois lugares se veem ao mesmo tempo.
 func sweep(k: float, opening: bool) -> void:
 	var e := roundf(lerpf(225.0, -45.0, smoothstep(0.0, 1.0, k)) / Sheets.ART) * Sheets.ART
-	var cut := clampf(e, 0.0, 180.0)
+	var cut := clampf(e, g.view_top, 180.0)
 	view.visible = k > 0.0 if opening else k < 1.0
-	var shift := Vector2(0.0, cut if opening else 0.0) - view.position
+	var shift := Vector2(g.view_left, cut if opening else g.view_top) - view.position
 	for s: Sprite2D in map + lights:
 		s.position -= shift
 	view.position += shift
-	view.size = Vector2(320.0, 180.0 - cut if opening else cut)
+	view.size = Vector2(g.view_right-g.view_left, 180.0 - cut if opening else cut-g.view_top)
 	for i in bank.size():
 		var c := bank[i]
 		var row := i / 10
 		c.visible = k > 0.0 and k < 1.0
-		c.position = Sheets.snap(Vector2((i % 10) * 38.0 - 12.0 + row * 13.0 + sin(g.clock * 1.5 + i) * 3.0, e + (row - 1) * 15.0 + sin(i * 2.4) * 4.0))
+		c.position = Sheets.snap(Vector2(g.view_left + (i % 10) * 38.0/g.view_ratio - 12.0 + row * 13.0 + sin(g.clock * 1.5 + i) * 3.0, e + (row - 1) * 15.0 + sin(i * 2.4) * 4.0))
 
 func leave() -> void:
 	step = "fim"

@@ -1,9 +1,8 @@
 class_name Companion
 extends Actor
-## Maria Flor: segue a Isis sempre de perto, morde quem chega e uiva no especial.
-## Nunca leva dano e nunca fica para trás.
+## A companheira mantém sua própria cadência. O percurso fornece o próximo apoio.
+var guide := Vector2.INF
 
-const LEASH := 34.0
 const REST := 3.2
 ## O Uivo da Lua só sai com a tela cheia e depois descansa um bom tempo.
 const MOON_CROWD := 5
@@ -29,13 +28,36 @@ func setup(x: float, z: float) -> void:
 
 func howl(isis: Player) -> void:
 	hunting = null
-	world_x = isis.world_x - isis.facing * 20.0
-	world_z = isis.world_z
+	facing = 1 if isis.world_x>world_x else -1
 	state = State.ATTACK
 	state_t = 0.0
 	play("howl", true)
 
+func partner(who:String)->void:
+	var life:=get_node_or_null("VidaFlor")
+	if life:
+		life._restore()
+	hunting=null
+	bite_target=null
+	sheet=who
+	_info=Sheets.meta(who)
+	body.texture=Sheets.texture("isis") if who=="isis" else preload("res://scripts/figurino_flor.gd").sheet("")
+	body.frame=0
+	body.hframes=int(_info.cols)
+	body.vframes=int(_info.rows)
+	Outfit.apply(self)
+	set_state(State.IDLE,"jump" if height>0 else "idle")
+
 func tick(delta: float, isis: Player, enemies: Array[Enemy]) -> void:
+	if _movimento71!=null:_movimento71.tick(delta)
+	if sheet=="isis":
+		anim_t+=delta
+		if isis.state==State.ATTACK and isis.move.get("duet",false) and isis.state_t<0.4:
+			facing=1 if isis.world_x>world_x else -1
+			play("toss" if has_anim("toss") else "idle")
+		else:
+			follow(delta,isis,false)
+		return
 	anim_t += delta
 	state_t += delta
 	moon_cd = maxf(moon_cd - delta, 0.0)
@@ -127,17 +149,24 @@ func follow(delta: float, isis: Player, animate: bool = true) -> void:
 		anim_t += delta
 	if anim == "happy" and animate:
 		return
-	var goal_x := isis.world_x - isis.facing * LEASH
-	var far := absf(goal_x - world_x) + absf(isis.world_z + 6.0 - world_z)
-	if far < 12.0 and anim == "idle":
-		facing = 1 if isis.world_x > world_x else -1
+	# Nas conversas a dupla para onde estiver. Não andar para fora do apoio.
+	if animate:
+		if anim=="walk" and height<=0: play("idle")
 		return
-	if goal_x != world_x:
-		facing = 1 if goal_x > world_x else -1
-	# Quanto mais longe, mais rápido ela corre.
-	if _run_to(delta, goal_x, minf(isis.world_z + 6.0, Z_MAX), 1.0 + far / 80.0, 4.0):
-		facing = 1 if isis.world_x > world_x else -1
+	if not guide.is_finite(): return
+	var step := guide-Vector2(world_x,world_z)
+	var far := step.length()
+	if far<(2.0 if anim=="walk" else 8.0):
+		if absf(isis.world_x-world_x)>5: facing = 1 if isis.world_x>world_x else -1
 		play("idle")
+		return
+	if absf(step.x)>1.5: facing = 1 if step.x>0 else -1
+	var pace := clampf(0.48+far/37.0,0.55,2.25)
+	var before := Vector2(world_x,world_z)
+	_run_to(delta,guide.x,guide.y,pace,0)
+	# A passada acompanha o deslocamento real também nas diagonais.
+	var rate := clampf(before.distance_to(Vector2(world_x,world_z))/maxf(delta*100,0.001),0.48,1.72)
+	anim_t = maxf(0.0,anim_t+delta*(rate-1))
 
 ## Corre até o ponto; devolve true ao chegar.
 func _run_to(delta: float, x: float, z: float, pace: float, near: float) -> bool:

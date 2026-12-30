@@ -1,6 +1,7 @@
 extends SceneTree
 ## Um robô joga a fase inteira pelas mesmas entradas do jogador.
 ## godot --headless --fixed-fps 60 -s tests/test_playthrough.gd [-- --shots=pasta --cada=45 --lento --ate=segundos]
+## ARMA=foice e ROUPA=gata (variáveis de ambiente) jogam com uma arma e uma roupa da loja.
 ## --demo começa mostrando os movimentos da Isis (andar, virar, correr, pular) antes de lutar.
 ## --onda=5 começa direto naquela onda, para olhar uma cena sem jogar tudo antes.
 ## --lento imita quem está aprendendo: reage devagar, para no meio e bate com menos ritmo.
@@ -22,6 +23,7 @@ var seen: Dictionary = {}
 var moves: Dictionary = {}
 
 func _init() -> void:
+	Save.on = false          # o teste nunca mexe no jogo salvo de verdade
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			shots = a.trim_prefix("--shots=")
@@ -37,6 +39,10 @@ func _init() -> void:
 
 func _run() -> void:
 	seed(int(OS.get_environment("SEMENTE")) if OS.has_environment("SEMENTE") else 11)
+	if OS.has_environment("ARMA"):
+		Save.data["weapon"] = OS.get_environment("ARMA")
+	if OS.has_environment("ROUPA"):
+		Save.data["outfit"] = OS.get_environment("ROUPA")
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	game.bot = _bot
@@ -64,6 +70,9 @@ func _run() -> void:
 		still += 1
 		if still > 3600:
 			print("TRAVOU em ", mark, " isis x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d %s" % [game.player.world_x, game.player.world_z, game.player.ground, game.player.height, game.player.state, game.player.anim])
+			for t in game.tasks:
+				if not t["done"]:
+					print("  tarefa aberta: %s %s x=%.0f altura=%.0f" % [t["set"], t["kind"], t["x"], t["h"]])
 			for e in game.enemies:
 				print("  %s x=%.0f z=%.0f chão=%.0f altura=%.0f estado=%d vida=%d morto=%s" % [e.kind, e.world_x, e.world_z, e.ground, e.height, e.state, e.hp, e.dead])
 			break
@@ -77,10 +86,12 @@ func _run() -> void:
 			root.get_texture().get_image().save_png("%s/%05d.png" % [shots, frame])
 		if game.mode == 4 and game.mode_t > 1.0:
 			break
-	var won: bool = game.mode == 4
+	print("Filmes da sessao: ", game.cinema.seen)
+	var won: bool = game.mode == 4 and (from_wave > 0 or game.cinema.seen == 15)
 	print("derrotas vistas: ", ", ".join(seen.keys()))
 	print("golpes usados: ", ", ".join(moves.keys()))
 	print("FIM modo=%d tempo=%.0fs vidas=%d continues=%d pontos=%d sequencia=%d curados=%d" % [game.mode, game.play_time, game.lives, game.continues, game.score, game.best_hits, game.rescued])
+	print("moedas nesta partida: %d (carteira %d), pontos do mapa abertos: %d" % [game.coin_count, Save.data["wallet"], Save.data["places"]])
 	print("PLAYTHROUGH_OK" if won else "PLAYTHROUGH_FALHOU")
 	game.queue_free()
 	await process_frame
@@ -157,6 +168,11 @@ func _bot() -> Dictionary:
 			continue
 		if best == null or absf(e.world_x - p.world_x) < absf(best.world_x - p.world_x):
 			best = e
+	if best != null and still > 900 and p.ground > best.ground + 10.0:
+		# Em cima de uma peça, atirando por cima do zumbi: desce.
+		out["dir"] = Vector2(signf(best.world_x - p.world_x), signf(best.world_z - p.world_z))
+		out["run"] = true
+		return out
 	if best == null:
 		# Sem zumbi por perto: pega o que estiver no chão, quebra a caixa do caminho e segue.
 		out["dir"] = Vector2(1, 0)
@@ -393,6 +409,10 @@ func _climb(out: Dictionary, p: Player, task: Dictionary) -> Dictionary:
 	var at := lids.find(p.plat) if p.plat != null else -1
 	if not task.is_empty() and absf(float(task["h"]) - p.ground) < 6.0 and p.height <= 0.0:
 		return _pull(out, p, task)
+	if not task.is_empty() and float(task["h"]) < p.ground - 6.0:
+		# Passou de uma válvula sem fechar: desce andando na direção dela.
+		out["dir"] = Vector2(signf(float(task["x"]) - p.world_x), 0.0)
+		return out
 	if climb_at != at and p.height <= 0.0:
 		climb_at = at
 	var up: Dictionary = lids[climb_at + 1] if climb_at + 1 < lids.size() else {}
@@ -406,6 +426,9 @@ func _climb(out: Dictionary, p: Player, task: Dictionary) -> Dictionary:
 		edge = (p.plat["x"] + p.plat["w"] - p.world_x) if dx > 0.0 else (p.world_x - p.plat["x"])
 	if p.height <= 0.0 and absf(36.0 - p.world_z) < 10.0 and (edge < 8.0 or absf(dx) < 30.0):
 		out["jump"] = frame % 5 == 0
+	# Tampa alta demais para um pulo só: segundo pulo no alto do primeiro.
+	if p.height > 0.0 and p.vy < 30.0 and not p.air_jumped and not up.is_empty() and float(up["top"]) > p.ground + p.height - 4.0:
+		out["jump"] = true
 	if frame % 14 == 0 and p.height <= 0.0:
 		for e in game.enemies:
 			if not e.dead and absf(e.world_x - p.world_x) < 34.0 and e.height < 40.0 and absf(e.ground + e.height - p.ground) < 40.0:
