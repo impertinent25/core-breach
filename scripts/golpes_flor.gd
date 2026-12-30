@@ -9,7 +9,7 @@ const ROTAS := {
 	"lua":{"anim":"pounce","around":true,"reach":39.0,"dmg":5,"step":122.0,"lift":190.0,"fx":"moon","finish":"BOTE DA LUA"},
 	"aurora":{"anim":"howl","from":1,"to":2,"around":true,"reach":54.0,"z_tol":20.0,"dmg":6,"knock":155.0,"step":0.0,"lift":160.0,"fx":"howl","finish":"AURORA","swing":"uivo"},
 	"volta":{"anim":"roll","from":1,"to":5,"cancel":6,"around":true,"reach":40.0,"step":92.0,"dmg":4,"lift":120.0,"fx":"moon","finish":"CAUDA DE LUA"},
-	"ar":{"anim":"bite","air":true,"from":0,"to":2,"cancel":3,"tall":51.0,"top":22.0,"dmg":2,"knock":42.0,"fx":"bite"},
+	"ar":{"anim":"bite","air":true,"from":0,"to":2,"cancel":3,"tall":51.0,"top":22.0,"dmg":2,"knock":42.0,"step":46.0,"fx":"bite"},
 	"cometa":{"anim":"roll","air":true,"from":0,"to":5,"around":true,"reach":37.0,"dmg":4,"lift":150.0,"fx":"star","finish":"GIRO CELESTE"},
 	"mergulho":{"anim":"pounce","air":true,"from":0,"to":6,"tall":51.0,"top":18.0,"dmg":4,"step":0.0,"fx":"leap","finish":"QUEDA DE LUA"},
 	"pouso":{"anim":"roll","from":0,"to":2,"reach":42.0,"around":true,"step":0.0,"dmg":3,"lift":125.0,"fx":"moon","finish":"ONDA LUNAR"},

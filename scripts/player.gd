@@ -56,7 +56,7 @@ const MOVES := {
 ## Brinquedos: quantas vezes dá para usar e que gesto a Isis faz.
 ## Golpes da Maria Flor, quando é ela quem joga (ver CenaEspelho).
 const FLOR_MOVES := {
-	"bite": {"anim": "bite", "from": 1, "to": 3, "cancel": 4, "reach": 34.0, "top": 34.0, "tall": 34.0, "dmg": 3, "knock": 60.0, "lift": 0.0, "step": 46.0, "z_tol": 12.0, "sound": "mordida", "swing": "vento", "next": {"m": "bite"}},
+	"bite": {"anim": "bite", "from": 1, "to": 3, "cancel": 4, "reach": 34.0, "top": 34.0, "tall": 34.0, "dmg": 3, "knock": 60.0, "lift": 0.0, "step": 50.2, "z_tol": 12.0, "sound": "mordida", "swing": "vento", "next": {"m": "bite"}},
 	"pounce": {"anim": "pounce", "from": 2, "to": 6, "cancel": 7, "reach": 34.0, "top": 38.0, "tall": 38.0, "dmg": 4, "knock": 170.0, "lift": 150.0, "step": 190.0, "z_tol": 13.0, "sound": "final", "swing": "latido", "heavy": true, "next": {"m": "bite"}},
 	"howl": {"anim": "howl", "from": 99, "to": 99, "cancel": 99, "step": 0.0, "swing": "latido", "next": {}},
 }
@@ -698,10 +698,10 @@ func _link_flor(dir: Vector2, heavy: bool) -> void:
 		linked["knock"] = 155.0
 		linked["heavy"] = true
 	else:
-		linked["step"] = float(linked.step)*1.25
+		linked["step"] = 75.0 if is_loba() else 57.5
+		linked["speed"] = 1.18
+		linked["agil"] = 1.18
 	start_move(linked)
-	if not heavy and flor_finish.is_empty():
-		anim_rate = 1.18
 
 func _tick_flor(delta: float, dir: Vector2) -> void:
 	if state != State.ATTACK:
@@ -737,7 +737,7 @@ func _tick_flor(delta: float, dir: Vector2) -> void:
 			return
 		var f := frame_index()
 		if f <= int(move["to"]) and height <= 0.0:
-			world_x += facing * float(move["step"]) * delta
+			world_x += facing * float(move["step"]) * arranque(delta) * delta
 		if anim == "howl":
 			if state_t > 0.75:
 				set_state(State.IDLE, "idle")
@@ -1111,7 +1111,8 @@ func fila(k: String) -> float:
 	return BUFFER_GOLPE if k in ["attack", "strong", "toy"] and (serie.index > 0 or state == State.ATTACK) else BUFFER
 
 ## Relógio do golpe, a pedido do autor: preparo e contato seguram a pose, o borrão passa rápido.
-## Só freia, nunca acelera. Quem depende do tempo por outro caminho (queda, carga, tiro, vários acertos) fica igual.
+## Só freia, nunca acelera. Quem depende do tempo por outro caminho (queda, carga, tiro, vários acertos, carrinho) fica igual.
+## "agil" apressa também as poses seguradas: é o que deixa a mordida encadeada mais viva que a primeira.
 func _ritmo() -> float:
 	if state != State.ATTACK or anim != move.get("anim", ""):
 		return anim_rate
@@ -1124,7 +1125,7 @@ func _ritmo() -> float:
 	var n := int(a["n"])
 	var to := mini(int(move["to"]), n - 1)
 	var base := float(move.get("speed", 1.0))
-	if from < 1 or from >= n or (f == from - 1 and from > 1):
+	if anim == "dash" or from < 1 or from >= n or (f == from - 1 and from > 1):
 		return base
 	var pose := minf(0.06, 0.18 / maxi(1, n - 1 - to))
 	if f < from:
@@ -1133,7 +1134,7 @@ func _ritmo() -> float:
 		pose = 0.18 / (to - from + 1)
 	if move.get("serie", 0) == 10:
 		pose *= 1.25
-	return minf(base, 1.0 / (float(a["fps"]) * pose))
+	return minf(base, float(move.get("agil", 1.0)) / (float(a["fps"]) * pose))
 
 func _tick_attack(delta: float, dir: Vector2) -> void:
 	var f := frame_index()

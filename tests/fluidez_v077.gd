@@ -170,6 +170,29 @@ func run()->void:
 		check(absf(p.world_x-x0-reto)<.01 and reto>3.,"%s anda %.3f, antes %.3f"%[id,p.world_x-x0,reto])
 		check(passos[0]>passos[-1]*3.,id+" arranca e freia")
 
+	# O ritmo lento muda só o tempo: estas são as distâncias medidas antes dele (3be8fce).
+	var mordida:=0
+	for caso in [["isis","dash",26.3],["flor","bite",9.2],["flor","pounce",63.333],["flor","liga",9.583],["loba","bite",16.],["loba","pounce",20.533],["loba","liga",17.5]]:
+		p.become(caso[0])
+		p.world_x=165.
+		if caso[1]=="liga":
+			p.flor_chain=1
+			p.flor_finish=""
+			p._link_flor(Vector2.ZERO,false)
+		else:
+			p.start_move(p._named("dash") if caso[1]=="dash" else p._flor_move(caso[1]))
+		var quadros:=0
+		while p.state==Actor.State.ATTACK and quadros<90:
+			p.tick(DT,{"dir":Vector2.ZERO})
+			quadros+=1
+		check(absf(p.world_x-165.-caso[2])<.05,"%s %s anda %.3f, antes %.3f"%[caso[0],caso[1],p.world_x-165.,caso[2]])
+		if caso[1]=="bite":mordida=quadros
+		if caso[1]=="liga":
+			# Antes do ritmo lento a encadeada durava 18 quadros na Flor e 20 na loba.
+			check(quadros<=mordida-3 and quadros>=22,"%s encadeada mais ágil: %d contra %d"%[caso[0],quadros,mordida])
+	p.become("isis")
+	p.world_x=165.
+
 	# A série de socos não atravessa quem está na frente.
 	for outro in g.enemies:outro.world_z=50.
 	for caso in [[true,26.],[false,6.]]:
